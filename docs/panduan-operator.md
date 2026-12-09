@@ -113,6 +113,17 @@ website, nama kepala desa, dan logo. Logo berformat PNG, JPG,
 atau WebP. Simpan setelah mengubah; draf isian yang belum
 tersimpan tidak menimpa data server yang lebih baru.
 
+## Kategori master
+
+Menu **Kategori Master** (izin pengaturan) berisi pilihan kategori
+data penduduk per jenis: agama, pendidikan, pekerjaan, status
+perkawinan, hubungan keluarga, golongan darah, disabilitas, dan
+status domisili. Tambah atau ubah nama/urutan sesuai kebutuhan desa.
+Kategori yang sudah dipakai penduduk tidak dapat dihapus permanen;
+**nonaktifkan** saja agar tidak lagi ditawarkan pada formulir dan
+import, sementara data lama dan statistik tetap utuh. Kategori
+nonaktif dapat diaktifkan kembali.
+
 ## Akun pengguna (admin)
 
 Menu **Akun Pengguna** hanya untuk admin.
