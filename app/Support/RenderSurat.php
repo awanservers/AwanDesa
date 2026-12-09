@@ -1,0 +1,363 @@
+<?php
+
+namespace App\Support;
+
+use DateTimeImmutable;
+use DateTimeInterface;
+
+/**
+ * Render template redaksi surat ber-placeholder menjadi HTML aman.
+ *
+ * Template adalah teks polos dengan penanda {{nama}}; template tidak
+ * pernah dieksekusi sebagai kode dan tidak boleh memuat HTML — teks
+ * template maupun nilai isian selalu di-escape. Placeholder hanya
+ * dari daftar putih daftarPlaceholder() ditambah {{isian_<kunci>}}
+ * untuk field tambahan jenis surat; placeholder asing dibiarkan
+ * tampil apa adanya agar kesalahan terlihat, dan penolakan resminya
+ * terjadi saat jenis surat disimpan lewat placeholderTakDikenal().
+ *
+ * Baris kosong (mis. agama/pekerjaan pada surat sumber manual yang
+ * datanya tidak lengkap) tidak meninggalkan label menggantung:
+ * baris berlabel yang seluruh placeholder-nya kosong dihilangkan,
+ * dan segmen sejenis ", Dusun {{dusun}}" / " RT {{rt}}" dibuang
+ * beserta pemisahnya. Template teks tetap tanpa kondisional; aturan
+ * ini murni pembersihan hasil render.
+ *
+ * Kelas murni tanpa akses DB. Pemanggil (service penerbitan)
+ * menyiapkan nilai; tanggal boleh DateTime atau string Y-m-d dan
+ * akan ditampilkan dalam bahasa Indonesia, umur dihitung dari
+ * tanggal_lahir ke tanggal_surat bila tidak diberikan eksplisit.
+ */
+class RenderSurat
+{
+    /** @var list<string> */
+    private const PLACEHOLDER = [
+        'nama', 'nik', 'tempat_lahir', 'tanggal_lahir', 'umur',
+        'jenis_kelamin', 'agama', 'pekerjaan', 'status_perkawinan',
+        'alamat', 'dusun', 'rw', 'rt', 'keperluan', 'nama_desa',
+        'kecamatan', 'kabupaten', 'tanggal_surat', 'nomor_surat',
+        'nama_kepala_desa',
+    ];
+
+    /** @var array<int, string> */
+    private const NAMA_BULAN = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+        9 => 'September', 10 => 'Oktober', 11 => 'November',
+        12 => 'Desember',
+    ];
+
+    // Grammar placeholder tunggal untuk renderer dan validator:
+    // hanya spasi/tab sebaris di dalam kurung, tanpa newline, agar
+    // yang lolos validasi selalu benar-benar diganti saat render.
+    private const POLA_PLACEHOLDER = '/\{\{[ \t]*([a-z][a-z0-9_]*)[ \t]*\}\}/';
+
+    /**
+     * Placeholder daftar putih (tanpa awalan isian_ field tambahan).
+     *
+     * @return list<string>
+     */
+    public static function daftarPlaceholder(): array
+    {
+        return self::PLACEHOLDER;
+    }
+
+    /**
+     * Render template menjadi HTML: paragraf dipisah baris kosong
+     * menjadi <p>, baris tunggal di dalam paragraf menjadi <br>.
+     *
+     * @param  array<string, mixed>  $nilai  kunci placeholder / isian_<kunci>
+     */
+    public static function render(string $template, array $nilai): string
+    {
+        $nilai = self::siapkanNilai($nilai);
+        $template = str_replace(["\r\n", "\r"], "\n", $template);
+
+        $paragrafHtml = [];
+        foreach (preg_split('/\n[ \t]*\n/', $template) ?: [] as $paragraf) {
+            $barisHtml = [];
+            foreach (explode("\n", $paragraf) as $baris) {
+                $hasil = self::renderBaris($baris, $nilai);
+                if ($hasil !== null) {
+                    $barisHtml[] = $hasil;
+                }
+            }
+            if ($barisHtml !== []) {
+                $paragrafHtml[] = '<p>'.implode('<br>', $barisHtml).'</p>';
+            }
+        }
+
+        return implode('', $paragrafHtml);
+    }
+
+    /**
+     * Placeholder template yang tidak dikenal: di luar daftar putih
+     * dan bukan isian_<kunci> dari field tambahan jenis surat.
+     * Penanda tak seimbang ({{ tanpa }}) dan kurung tunggal {nama}
+     * juga dilaporkan. Hasil unik, urut kemunculan.
+     *
+     * @param  array<int, mixed>  $fieldTambahan  daftar definisi
+     *                                            [{kunci, label, tipe, wajib}] atau daftar kunci polos
+     * @return list<string>
+     */
+    public static function placeholderTakDikenal(
+        string $template,
+        array $fieldTambahan,
+    ): array {
+        $dikenal = array_fill_keys(self::PLACEHOLDER, true);
+        foreach ($fieldTambahan as $field) {
+            $kunci = is_array($field) ? ($field['kunci'] ?? null) : $field;
+            // Kunci di luar [a-z0-9_]+ (huruf besar, tanda hubung)
+            // tidak akan pernah cocok grammar render, jadi
+            // placeholder-nya dilaporkan asing, bukan diterima.
+            if (is_string($kunci)
+                && preg_match('/^[a-z0-9_]+$/', $kunci)) {
+                $dikenal['isian_'.$kunci] = true;
+            }
+        }
+
+        $asing = [];
+        preg_match_all('/\{\{(.*?)\}\}/s', $template, $cocok);
+        foreach ($cocok[1] as $isi) {
+            // Hanya bentuk persis grammar render yang sah; isi
+            // ber-newline atau berkarakter lain ditolak walau
+            // namanya dikenal, karena render tidak menggantinya.
+            $sah = preg_match(
+                '/^[ \t]*([a-z][a-z0-9_]*)[ \t]*$/',
+                $isi,
+                $bagian,
+            ) && isset($dikenal[$bagian[1]]);
+            $nama = trim($isi);
+            if (! $sah && ! in_array($nama, $asing, true)) {
+                $asing[] = $nama;
+            }
+        }
+
+        $sisa = preg_replace('/\{\{.*?\}\}/s', '', $template) ?? '';
+        if (preg_match('/\{\{[^{}]*|\}\}/', $sisa, $takSeimbang)) {
+            $asing[] = trim($takSeimbang[0]);
+        } elseif (preg_match_all('/\{[^{}]*\}/', $sisa, $tunggal)) {
+            foreach ($tunggal[0] as $penanda) {
+                if (! in_array($penanda, $asing, true)) {
+                    $asing[] = $penanda;
+                }
+            }
+        }
+
+        return $asing;
+    }
+
+    /**
+     * Tanggal bahasa Indonesia, mis. "9 Desember 2026". String yang
+     * bukan Y-m-d (mis. sudah terformat) diteruskan apa adanya.
+     */
+    public static function formatTanggalIndonesia(
+        DateTimeInterface|string|null $tanggal,
+    ): string {
+        if ($tanggal === null) {
+            return '';
+        }
+        if ($tanggal instanceof DateTimeInterface) {
+            return $tanggal->format('j').' '
+                .self::NAMA_BULAN[(int) $tanggal->format('n')].' '
+                .$tanggal->format('Y');
+        }
+
+        $terparse = self::parseTanggal($tanggal);
+
+        return $terparse !== null
+            ? self::formatTanggalIndonesia($terparse)
+            : trim($tanggal);
+    }
+
+    /**
+     * Umur tahun penuh dari tanggal lahir ke tanggal acuan (bawaan
+     * hari ini). Null bila tanggal lahir kosong/tidak sah atau
+     * sesudah tanggal acuan.
+     */
+    public static function hitungUmur(
+        DateTimeInterface|string|null $tanggalLahir,
+        DateTimeInterface|string|null $acuan = null,
+    ): ?int {
+        $lahir = self::parseTanggal($tanggalLahir);
+        if ($lahir === null) {
+            return null;
+        }
+        $acuanTanggal = $acuan === null
+            ? new DateTimeImmutable('today')
+            : self::parseTanggal($acuan);
+        if ($acuanTanggal === null || $lahir > $acuanTanggal) {
+            return null;
+        }
+
+        return $lahir->diff($acuanTanggal)->y;
+    }
+
+    /**
+     * Normalisasi nilai: DateTime dan string Y-m-d pada kunci
+     * bertanggal menjadi tanggal Indonesia; umur diisi dari
+     * tanggal_lahir bila pemanggil tidak memberikannya.
+     *
+     * @param  array<string, mixed>  $nilai
+     * @return array<string, string>
+     */
+    private static function siapkanNilai(array $nilai): array
+    {
+        $umurEksplisit = array_key_exists('umur', $nilai)
+            && $nilai['umur'] !== null && $nilai['umur'] !== '';
+        if (! $umurEksplisit) {
+            $umur = self::hitungUmur(
+                self::sebagaiTanggal($nilai['tanggal_lahir'] ?? null),
+                self::sebagaiTanggal($nilai['tanggal_surat'] ?? null),
+            );
+            if ($umur !== null) {
+                $nilai['umur'] = $umur;
+            }
+        }
+
+        $hasil = [];
+        foreach ($nilai as $kunci => $isi) {
+            if ($isi instanceof DateTimeInterface) {
+                $hasil[$kunci] = self::formatTanggalIndonesia($isi);
+            } elseif (is_string($isi) && str_contains($kunci, 'tanggal')) {
+                $hasil[$kunci] = self::formatTanggalIndonesia($isi);
+            } elseif (is_scalar($isi)) {
+                $hasil[$kunci] = (string) $isi;
+            } else {
+                $hasil[$kunci] = '';
+            }
+        }
+
+        return $hasil;
+    }
+
+    private static function sebagaiTanggal(
+        mixed $isi,
+    ): DateTimeInterface|string|null {
+        return $isi instanceof DateTimeInterface || is_string($isi)
+            ? $isi
+            : null;
+    }
+
+    private static function parseTanggal(
+        DateTimeInterface|string|null $tanggal,
+    ): ?DateTimeImmutable {
+        if ($tanggal instanceof DateTimeInterface) {
+            return DateTimeImmutable::createFromInterface($tanggal)
+                ->setTime(0, 0);
+        }
+        if (! is_string($tanggal)
+            || ! preg_match(
+                '/^(\d{4})-(\d{2})-(\d{2})(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/',
+                trim($tanggal),
+                $bagian,
+            )
+            || ! checkdate((int) $bagian[2], (int) $bagian[3], (int) $bagian[1])) {
+            return null;
+        }
+
+        return new DateTimeImmutable(
+            "{$bagian[1]}-{$bagian[2]}-{$bagian[3]}",
+        );
+    }
+
+    /**
+     * Render satu baris; null bila baris dihilangkan (kosong atau
+     * label yang seluruh placeholder-nya kosong).
+     *
+     * @param  array<string, string>  $nilai
+     */
+    private static function renderBaris(string $baris, array $nilai): ?string
+    {
+        preg_match_all(self::POLA_PLACEHOLDER, $baris, $cocok);
+        $namaPlaceholder = $cocok[1];
+
+        $kosong = [];
+        $adaTerisiAtauAsing = false;
+        foreach ($namaPlaceholder as $nama) {
+            if (! self::dikenal($nama)) {
+                $adaTerisiAtauAsing = true;
+            } elseif (trim($nilai[$nama] ?? '') === '') {
+                $kosong[$nama] = true;
+            } else {
+                $adaTerisiAtauAsing = true;
+            }
+        }
+
+        if ($namaPlaceholder !== [] && ! $adaTerisiAtauAsing) {
+            $sisaTeks = trim(preg_replace(
+                self::POLA_PLACEHOLDER,
+                '',
+                $baris,
+            ) ?? '');
+            // "Agama:" / "Umur:  tahun" / "Tempat/Tanggal Lahir: ,"
+            // tanpa nilai tidak dicetak.
+            if (preg_match(
+                '/^[^:]{1,60}:\s*(?:tahun)?[\s.,;\/()\[\]-]*$/i',
+                $sisaTeks,
+            ) || preg_match('/^[\s.,;:\/()\[\]-]*$/', $sisaTeks)) {
+                return null;
+            }
+        }
+
+        foreach (array_keys($kosong) as $nama) {
+            // Buang segmen berlabel satu kata beserta pemisahnya:
+            // ", Dusun {{dusun}}", ", Desa {{nama_desa}}", ", {{x}}".
+            $baris = preg_replace(
+                '/,[ \t]*(?:[A-Za-z]+[ \t]+)?\{\{[ \t]*'.$nama.'[ \t]*\}\}/',
+                '',
+                $baris,
+            ) ?? $baris;
+            // Sisa segmen tanpa koma di depan: " RT {{rt}} RW {{rw}}".
+            $baris = preg_replace(
+                '/[ \t]+(?:RT|RW|Dusun|Desa)[ \t]+\{\{[ \t]*'.$nama.'[ \t]*\}\}/',
+                '',
+                $baris,
+            ) ?? $baris;
+        }
+
+        // ENT_SUBSTITUTE: UTF-8 tidak valid diganti U+FFFD, bukan
+        // mengosongkan seluruh nilai/template diam-diam.
+        $terEscape = htmlspecialchars(
+            $baris,
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8',
+        );
+        $hasil = preg_replace_callback(
+            self::POLA_PLACEHOLDER,
+            fn (array $m): string => self::dikenal($m[1])
+                ? htmlspecialchars(
+                    $nilai[$m[1]] ?? '',
+                    ENT_QUOTES | ENT_SUBSTITUTE,
+                    'UTF-8',
+                )
+                : $m[0],
+            $terEscape,
+        ) ?? $terEscape;
+
+        // Pembersihan pemisah yang tertinggal placeholder kosong.
+        $hasil = preg_replace('/:\s*,\s*/', ': ', $hasil) ?? $hasil;
+        $hasil = preg_replace('/,\s*,/', ',', $hasil) ?? $hasil;
+        $hasil = preg_replace('/\s+([.,])/', '$1', $hasil) ?? $hasil;
+        $hasil = preg_replace('/[ \t]{2,}/', ' ', $hasil) ?? $hasil;
+        $hasil = trim($hasil);
+
+        // Periksa ulang sesudah pembersihan segmen: baris alamat
+        // katalog yang semua placeholder-nya kosong menyisakan
+        // "Alamat:" saja dan harus hilang, bukan menggantung.
+        // Baris label tanpa placeholder (mis. "Kepala Desa:")
+        // tidak disentuh karena namaPlaceholder-nya kosong.
+        if ($namaPlaceholder !== [] && ! $adaTerisiAtauAsing
+            && preg_match('/^[^:]{1,60}:[\s.,;\/()\[\]-]*$/', $hasil)) {
+            return null;
+        }
+
+        return $hasil === '' ? null : $hasil;
+    }
+
+    private static function dikenal(string $nama): bool
+    {
+        return in_array($nama, self::PLACEHOLDER, true)
+            || (str_starts_with($nama, 'isian_') && $nama !== 'isian_');
+    }
+}
