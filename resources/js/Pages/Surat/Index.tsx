@@ -105,7 +105,7 @@ export default function Index() {
         }
         setGalatMuat(false);
         router.get(
-            '/surat',
+            '/admin/surat',
             { ...cari },
             {
                 preserveState: true,
@@ -122,7 +122,7 @@ export default function Index() {
         setGalatTanggal({});
         setGalatMuat(false);
         router.get(
-            '/surat',
+            '/admin/surat',
             {},
             {
                 preserveState: true,
@@ -156,7 +156,7 @@ export default function Index() {
                 <div className="flex flex-wrap gap-2">
                     {izin.ekspor && (
                         <a
-                            href={`/surat/ekspor${parameterEkspor ? `?${parameterEkspor}` : ''}`}
+                            href={`/admin/surat/ekspor${parameterEkspor ? `?${parameterEkspor}` : ''}`}
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             Ekspor CSV
@@ -164,14 +164,14 @@ export default function Index() {
                     )}
                     {izin.ubah && (
                         <Link
-                            href="/surat/jenis"
+                            href="/admin/surat/jenis"
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             Kelola Jenis Surat
                         </Link>
                     )}
                     {izin.tambah && (
-                        <Link href="/surat/buat" className={buttonVariants()}>
+                        <Link href="/admin/surat/buat" className={buttonVariants()}>
                             Buat Surat
                         </Link>
                     )}
@@ -324,7 +324,7 @@ export default function Index() {
                                 </Button>
                             ) : izin.tambah ? (
                                 <Link
-                                    href="/surat/buat"
+                                    href="/admin/surat/buat"
                                     className={buttonVariants()}
                                 >
                                     Buat Surat
@@ -351,7 +351,7 @@ export default function Index() {
                                 <TableRow key={baris.id}>
                                     <TableCell className="font-medium">
                                         <Link
-                                            href={`/surat/${baris.id}`}
+                                            href={`/admin/surat/${baris.id}`}
                                             className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                         >
                                             {baris.nomor_lengkap}
@@ -392,7 +392,7 @@ export default function Index() {
                                     <TableCell>
                                         <div className="flex flex-wrap justify-end gap-1">
                                             <Link
-                                                href={`/surat/${baris.id}`}
+                                                href={`/admin/surat/${baris.id}`}
                                                 className={buttonVariants({
                                                     variant: 'outline',
                                                     size: 'sm',
@@ -401,7 +401,7 @@ export default function Index() {
                                                 Detail
                                             </Link>
                                             <Link
-                                                href={`/surat/${baris.id}/cetak?dari=arsip`}
+                                                href={`/admin/surat/${baris.id}/cetak?dari=arsip`}
                                                 className={buttonVariants({
                                                     variant: 'outline',
                                                     size: 'sm',
