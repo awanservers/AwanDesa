@@ -27,49 +27,74 @@
 
 @push('gaya')
 <style>
-    .sampul { background: #ffffff; border-bottom: 1px solid var(--garis); }
-    .sampul-isi {
-        display: grid; grid-template-columns: 1fr 1.15fr; gap: 36px;
-        align-items: center; padding-top: 40px; padding-bottom: 40px;
+    /* Hero sampul penuh: foto memenuhi latar, teks di atasnya,
+       header floating melayang di atas hero (margin negatif
+       sebesar tinggi header). Tanpa foto: latar hijau desa
+       bertekstur lingkaran halus, tinggi lebih ringkas, bukan
+       kotak placeholder raksasa pucat. */
+    .sampul {
+        position: relative; overflow: hidden; isolation: isolate;
+        margin-top: calc(-1 * var(--tinggi-kepala));
+        background: var(--aksen-gelap); color: #ffffff;
     }
+    .sampul-foto {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover; z-index: -2;
+    }
+    .sampul::after {
+        content: ""; position: absolute; inset: 0; z-index: -1;
+        background: linear-gradient(100deg, rgba(10, 38, 22, .88) 0%, rgba(10, 38, 22, .62) 52%, rgba(10, 38, 22, .18) 100%);
+    }
+    .sampul.tanpa-foto::after {
+        background:
+            radial-gradient(circle at 88% 18%, rgba(255,255,255,.14) 0 130px, transparent 131px),
+            radial-gradient(circle at 78% 88%, rgba(255,255,255,.10) 0 190px, transparent 191px),
+            linear-gradient(115deg, #0d3d20 0%, var(--aksen-gelap) 55%, var(--aksen) 130%);
+    }
+    .sampul-isi {
+        display: flex; flex-direction: column; justify-content: flex-end;
+        min-height: clamp(430px, 62vh, 580px);
+        padding-top: calc(var(--tinggi-kepala) + 48px); padding-bottom: 52px;
+    }
+    .sampul.tanpa-foto .sampul-isi { min-height: clamp(360px, 48vh, 460px); }
     .sampul .wilayah-atas {
-        margin: 0 0 10px; font-weight: 700; color: var(--aksen);
-        text-transform: uppercase; letter-spacing: .06em; font-size: 13px;
+        margin: 0 0 14px; font-weight: 700; color: #cdeeda;
+        text-transform: uppercase; letter-spacing: .07em; font-size: 13px;
     }
     .sampul h1 {
         margin: 0 0 14px; font-family: Georgia, "Times New Roman", serif;
-        font-size: clamp(34px, 5vw, 52px); line-height: 1.12; color: var(--navy);
-        letter-spacing: -.01em; overflow-wrap: break-word;
+        font-size: clamp(36px, 5.5vw, 58px); line-height: 1.1; color: #ffffff;
+        letter-spacing: -.01em; overflow-wrap: break-word; max-width: 19ch;
+        text-shadow: 0 2px 18px rgba(0,0,0,.35);
     }
-    .sampul .pengantar { margin: 0 0 24px; font-size: 18px; color: var(--tinta-lembut); max-width: 46ch; }
+    .sampul .pengantar {
+        margin: 0 0 26px; font-size: 18px; color: #eef6ef; max-width: 52ch;
+        text-shadow: 0 1px 10px rgba(0,0,0,.4);
+    }
     .sampul-aksi { display: flex; flex-wrap: wrap; gap: 12px; }
     .tombol {
-        display: inline-flex; align-items: center; min-height: 48px;
-        padding: 10px 20px; border-radius: 8px; font-weight: 700;
-        text-decoration: none; border: 2px solid var(--aksen);
+        display: inline-flex; align-items: center; min-height: 50px;
+        padding: 11px 22px; border-radius: 999px; font-weight: 700;
+        text-decoration: none; border: 2px solid transparent;
     }
-    .tombol-utama { background: var(--aksen); color: #ffffff; }
-    .tombol-utama:hover { background: var(--aksen-gelap); border-color: var(--aksen-gelap); color: #ffffff; }
-    .tombol-kedua { background: #ffffff; color: var(--aksen-gelap); }
-    .tombol-kedua:hover { background: var(--aksen-muda); color: var(--aksen-gelap); }
-    .sampul figure { margin: 0; }
-    .sampul figure img {
-        display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
-        object-fit: cover; border-radius: 14px;
-    }
-    .sampul-kosong {
-        display: flex; flex-direction: column; justify-content: center; gap: 8px;
-        aspect-ratio: 4 / 3; padding: 28px; border-radius: 14px;
-        background: var(--aksen-muda); color: var(--aksen-gelap);
-    }
-    .sampul-kosong .nama {
-        font-family: Georgia, "Times New Roman", serif;
-        font-size: clamp(26px, 4vw, 38px); font-weight: 700; line-height: 1.15;
-    }
-    .sampul-kosong p { margin: 0; }
+    .tombol-utama { background: #ffffff; color: var(--aksen-gelap); }
+    .tombol-utama:hover { background: var(--aksen-muda); color: var(--aksen-gelap); }
+    .tombol-kedua { background: rgba(255,255,255,.12); color: #ffffff; border-color: rgba(255,255,255,.65); }
+    .tombol-kedua:hover { background: rgba(255,255,255,.22); color: #ffffff; }
+    .sampul a:focus-visible { outline-color: #ffffff; }
 
-    .sambutan-isi { display: grid; grid-template-columns: 220px 1fr; gap: 32px; }
-    .sambutan-isi h2 { margin: 0; font-size: 26px; color: var(--navy); line-height: 1.3; }
+    .sambutan-kartu {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 18px; box-shadow: var(--bayang-kartu);
+        padding: 30px 34px; position: relative; overflow: hidden;
+    }
+    .sambutan-kartu::before {
+        content: "\201C"; position: absolute; top: -18px; right: 22px;
+        font-family: Georgia, serif; font-size: 130px; line-height: 1;
+        color: var(--aksen-muda); pointer-events: none;
+    }
+    .sambutan-isi { display: grid; grid-template-columns: 220px 1fr; gap: 32px; position: relative; }
+    .sambutan-isi h2 { margin: 0; font-size: 25px; color: var(--navy); line-height: 1.3; }
     .sambutan-teks {
         margin: 0; font-family: Georgia, "Times New Roman", serif;
         font-size: 20px; line-height: 1.65; white-space: pre-line;
@@ -101,7 +126,9 @@
 
     .artikel-utama {
         display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px;
-        padding-bottom: 28px; border-bottom: 1px solid var(--garis);
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 18px; box-shadow: var(--bayang-kartu);
+        padding: 22px; margin-bottom: 18px; align-items: center;
     }
     .artikel-utama img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
@@ -114,7 +141,9 @@
     .kategori { font-weight: 700; color: var(--aksen); font-size: 14px; }
     .artikel-baris {
         display: grid; grid-template-columns: 180px 1fr; gap: 20px;
-        padding: 20px 0; border-bottom: 1px solid var(--garis);
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 16px; box-shadow: var(--bayang-kartu);
+        padding: 16px; margin-bottom: 14px; align-items: center;
     }
     .artikel-baris img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
@@ -126,13 +155,16 @@
     .artikel-baris p { margin: 0; color: var(--tinta-lembut); }
     /* Artikel tanpa foto sampul tampil teks saja selebar bacaan,
        bukan kotak kosong besar. */
-    .artikel-utama.tanpa-gambar { grid-template-columns: 1fr; max-width: 760px; }
+    .artikel-utama.tanpa-gambar { grid-template-columns: 1fr; }
     .artikel-baris.tanpa-gambar { grid-template-columns: 1fr; }
 
     .dua-kolom { display: grid; grid-template-columns: 1fr 1.25fr; gap: 44px; }
-    .daftar { margin: 0; padding: 0; list-style: none; }
-    .daftar li { padding: 16px 0; border-bottom: 1px solid var(--garis); }
-    .daftar li:first-child { padding-top: 0; }
+    .daftar { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+    .daftar li {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-left: 5px solid var(--aksen); border-radius: 14px;
+        box-shadow: var(--bayang-kartu); padding: 16px 18px;
+    }
     .daftar h3 { margin: 2px 0 6px; font-size: 19px; line-height: 1.35; color: var(--navy); }
     .daftar p { margin: 0; color: var(--tinta-lembut); }
     .daftar .lokasi { font-weight: 600; color: var(--tinta); }
@@ -140,18 +172,23 @@
     .galeri-isi {
         display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
     }
-    .galeri-isi figure { margin: 0; }
+    .galeri-isi figure {
+        margin: 0; background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 14px; box-shadow: var(--bayang-kartu);
+        padding: 8px 8px 4px;
+    }
     .galeri-isi figure:first-child { grid-column: span 2; grid-row: span 2; }
     .galeri-isi img {
         display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
         object-fit: cover; border-radius: 10px;
     }
     .galeri-isi figcaption {
-        margin-top: 8px; font-size: 14px; color: var(--tinta-lembut);
+        margin: 8px 4px 6px; font-size: 14px; color: var(--tinta-lembut);
     }
 
     @media (max-width: 820px) {
-        .sampul-isi { grid-template-columns: 1fr; gap: 24px; padding-top: 28px; padding-bottom: 28px; }
+        .sampul-isi { padding-bottom: 38px; }
+        .sambutan-kartu { padding: 24px 22px; }
         .sambutan-isi { grid-template-columns: 1fr; gap: 14px; }
         .pita-angka-isi { grid-template-columns: repeat(2, 1fr); }
         .artikel-utama { grid-template-columns: 1fr; }
@@ -168,38 +205,31 @@
 @endpush
 
 @section('isi')
-    <section class="sampul" aria-labelledby="judul-beranda">
+    <section class="sampul{{ $sampul_url ? '' : ' tanpa-foto' }}" aria-labelledby="judul-beranda">
+        @if ($sampul_url)
+            <img class="sampul-foto" src="{{ $sampul_url }}" alt=""
+                width="1600" height="1000" fetchpriority="high">
+        @endif
         <div class="wadah sampul-isi">
-            <div>
-                @if ($wilayah !== '')
-                    <p class="wilayah-atas">{{ $wilayah }}</p>
-                @endif
-                <h1 id="judul-beranda">Selamat datang di {{ $namaDesa }}</h1>
-                <p class="pengantar">
-                    Website resmi pemerintah desa: profil, artikel kegiatan,
-                    agenda, pengumuman, statistik, dan galeri foto desa.
-                </p>
-                <div class="sampul-aksi">
-                    <a class="tombol tombol-utama" href="#pengumuman">Lihat pengumuman</a>
-                    <a class="tombol tombol-kedua" href="{{ route('publik.profil') }}">Profil desa</a>
-                </div>
+            @if ($wilayah !== '')
+                <p class="wilayah-atas">{{ $wilayah }}</p>
+            @endif
+            <h1 id="judul-beranda">Selamat datang di {{ $namaDesa }}</h1>
+            <p class="pengantar">
+                Website resmi pemerintah desa: profil, artikel kegiatan,
+                agenda, pengumuman, statistik, dan galeri foto desa.
+            </p>
+            <div class="sampul-aksi">
+                <a class="tombol tombol-utama" href="#pengumuman">Lihat pengumuman</a>
+                <a class="tombol tombol-kedua" href="{{ route('publik.profil') }}">Profil desa</a>
             </div>
-            <figure>
-                @if ($sampul_url)
-                    <img src="{{ $sampul_url }}" alt="Foto sampul {{ $namaDesa }}"
-                        width="1200" height="900" fetchpriority="high">
-                @else
-                    <div class="sampul-kosong">
-                        <span class="nama">{{ $namaDesa }}</span>
-                        <p>Foto sampul beranda belum diunggah operator.</p>
-                    </div>
-                @endif
-            </figure>
         </div>
     </section>
 
     <section class="bagian" aria-labelledby="judul-sambutan">
-        <div class="wadah sambutan-isi">
+        <div class="wadah">
+          <div class="@if ($desa?->sambutan_kepala_desa) sambutan-kartu @endif">
+            <div class="sambutan-isi">
             <h2 id="judul-sambutan">Sambutan Kepala Desa</h2>
             <div>
                 @if ($desa?->sambutan_kepala_desa)
@@ -212,6 +242,8 @@
                     <p class="kosong">Sambutan kepala desa belum diisi operator.</p>
                 @endif
             </div>
+            </div>
+          </div>
         </div>
     </section>
 

@@ -33,7 +33,7 @@
     .artikel-detail figure { margin: 24px 0; }
     .artikel-detail figure img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
-        object-fit: cover; border-radius: 12px;
+        object-fit: cover; border-radius: 16px; box-shadow: var(--bayang-kartu);
     }
     .isi-artikel { font-size: 17px; line-height: 1.75; }
     .isi-artikel p { margin: 0 0 18px; overflow-wrap: break-word; }
@@ -44,9 +44,11 @@
     }
 
     .artikel-lain { margin-top: 8px; }
-    .artikel-lain ul { margin: 0; padding: 0; list-style: none; }
-    .artikel-lain li { padding: 16px 0; border-bottom: 1px solid var(--garis); }
-    .artikel-lain li:first-child { padding-top: 0; }
+    .artikel-lain ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+    .artikel-lain li {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 14px; box-shadow: var(--bayang-kartu); padding: 16px 18px;
+    }
     .artikel-lain h3 { margin: 2px 0 6px; font-size: 19px; line-height: 1.35; color: var(--navy); }
     .artikel-lain h3 a { color: inherit; text-decoration: none; }
     .artikel-lain h3 a:hover { color: var(--aksen-gelap); text-decoration: underline; }

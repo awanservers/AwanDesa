@@ -30,17 +30,26 @@
 @push('gaya')
 <style>
     .statistik-ringkasan {
-        display: flex; flex-wrap: wrap; gap: 12px 48px;
-        margin: 32px 0 0; padding: 24px 0;
-        border-top: 2px solid var(--garis);
-        border-bottom: 2px solid var(--garis);
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 14px; margin: 32px 0 0;
+    }
+    .statistik-ringkasan p {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 14px; box-shadow: var(--bayang-kartu);
+        padding: 18px 20px;
     }
     .statistik-ringkasan .angka {
         display: block; font-size: 36px; font-weight: 700;
         line-height: 1.1; color: var(--navy);
     }
     .statistik-ringkasan .label { color: var(--tinta-lembut); font-size: 14px; }
-    .statistik-tabel { width: 100%; border-collapse: collapse; max-width: 760px; }
+    .statistik-tabel {
+        width: 100%; border-collapse: collapse; max-width: 820px;
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 14px; box-shadow: var(--bayang-kartu);
+    }
+    .statistik-tabel th:first-child, .statistik-tabel td:first-child { padding-left: 18px; }
+    .statistik-tabel th:last-child, .statistik-tabel td:last-child { padding-right: 18px; }
     .statistik-tabel th, .statistik-tabel td {
         padding: 10px 12px 10px 0; text-align: left;
         border-bottom: 1px solid var(--garis); vertical-align: middle;

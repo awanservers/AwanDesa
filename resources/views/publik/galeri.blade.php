@@ -19,14 +19,17 @@
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
         margin-top: 28px;
     }
-    .galeri-isi figure { margin: 0; }
+    .galeri-isi figure {
+        margin: 0; background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 14px; box-shadow: var(--bayang-kartu); padding: 8px 8px 4px;
+    }
     .galeri-isi figure:first-child { grid-column: span 2; }
     .galeri-isi img {
         display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
         object-fit: cover; border-radius: 10px;
     }
     .galeri-isi figcaption {
-        margin-top: 8px; font-size: 14px; color: var(--tinta-lembut);
+        margin: 8px 4px 6px; font-size: 14px; color: var(--tinta-lembut);
     }
     .galeri-kosong { margin-top: 28px; }
 

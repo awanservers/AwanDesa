@@ -15,11 +15,13 @@
 
 @push('gaya')
 <style>
-    .agenda-daftar { margin: 0; padding: 0; list-style: none; }
+    .agenda-daftar { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
     .agenda-daftar li {
-        padding: 18px 0; border-bottom: 1px solid var(--garis);
+        background: #ffffff; border: 1px solid var(--garis);
+        border-left: 5px solid var(--aksen); border-radius: 14px;
+        box-shadow: var(--bayang-kartu); padding: 16px 18px;
     }
-    .agenda-daftar li:first-child { padding-top: 4px; }
+    .agenda-lampau li { border-left-color: var(--garis); }
     .agenda-daftar h3 {
         margin: 4px 0 6px; font-size: 20px; line-height: 1.3;
         color: var(--navy); overflow-wrap: break-word;
