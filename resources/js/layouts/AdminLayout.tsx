@@ -1,11 +1,15 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    ArchiveRestoreIcon,
+    ChartColumnIcon,
     HouseIcon,
+    IdCardIcon,
     LandmarkIcon,
     LogOutIcon,
     MapPinIcon,
     MenuIcon,
     MoonIcon,
+    PackageOpenIcon,
     SunIcon,
     UserRoundIcon,
     UsersIcon,
@@ -38,6 +42,20 @@ function useMenu() {
     if (izin.includes('keluarga.lihat')) {
         menu.push({ label: 'Keluarga', href: '/keluarga', ikon: UsersRoundIcon });
     }
+    if (izin.includes('perangkat.lihat')) {
+        menu.push({
+            label: 'Perangkat Desa',
+            href: '/perangkat',
+            ikon: IdCardIcon,
+        });
+    }
+    if (izin.includes('statistik.lihat')) {
+        menu.push({
+            label: 'Statistik',
+            href: '/statistik',
+            ikon: ChartColumnIcon,
+        });
+    }
     if (izin.includes('wilayah.lihat')) {
         menu.push({ label: 'Wilayah', href: '/wilayah', ikon: MapPinIcon });
     }
@@ -53,6 +71,16 @@ function useMenu() {
             label: 'Akun Pengguna',
             href: '/pengaturan/akun',
             ikon: UsersIcon,
+        });
+        menu.push({
+            label: 'Backup & Restore',
+            href: '/pengaturan/backup',
+            ikon: ArchiveRestoreIcon,
+        });
+        menu.push({
+            label: 'Update Aplikasi',
+            href: '/pengaturan/update',
+            ikon: PackageOpenIcon,
         });
     }
     return menu;
