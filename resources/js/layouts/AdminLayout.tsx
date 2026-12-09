@@ -1,5 +1,13 @@
-import { Link, usePage } from '@inertiajs/react';
-import { HouseIcon, MenuIcon, MoonIcon, SunIcon, XIcon } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    HouseIcon,
+    LogOutIcon,
+    MenuIcon,
+    MoonIcon,
+    SunIcon,
+    UsersIcon,
+    XIcon,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
@@ -12,7 +20,35 @@ import type { PropsBersama } from '@/types';
  * belum dibangun tidak ditampilkan sebagai menu mati; tambahkan entri
  * di sini bersamaan dengan rutenya pada task berikutnya.
  */
-const menu = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
+const menuDasar = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
+
+/** Menu hanya rute nyata; Akun hanya tampil untuk admin. */
+function useMenu() {
+    const { auth } = usePage<PropsBersama>().props;
+    if (auth?.user?.peran === 'admin') {
+        return [
+            ...menuDasar,
+            { label: 'Akun Pengguna', href: '/pengaturan/akun', ikon: UsersIcon },
+        ];
+    }
+    return menuDasar;
+}
+
+function TombolKeluar({ className }: { className?: string }) {
+    return (
+        <button
+            type="button"
+            onClick={() => router.post('/logout')}
+            className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+                className,
+            )}
+        >
+            <LogOutIcon className="size-5" aria-hidden="true" />
+            <span>Keluar</span>
+        </button>
+    );
+}
 
 function TombolTema({ className }: { className?: string }) {
     const { tema, toggleTema } = useTheme();
@@ -53,6 +89,7 @@ function Merek() {
 
 function Navigasi({ onPindah }: { onPindah?: () => void }) {
     const { url } = usePage();
+    const menu = useMenu();
 
     return (
         <nav aria-label="Menu utama">
@@ -145,6 +182,17 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                         className="border-t border-sidebar-border px-4 py-3"
                     >
                         <Navigasi onPindah={() => setMenuTerbuka(false)} />
+                        {auth?.user && (
+                            <div className="mt-2 flex items-center justify-between gap-2 border-t border-sidebar-border pt-2">
+                                <p className="min-w-0 truncate text-sm">
+                                    {auth.user.name}
+                                    <span className="block truncate text-sidebar-muted-foreground">
+                                        {auth.user.username}
+                                    </span>
+                                </p>
+                                <TombolKeluar className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+                            </div>
+                        )}
                     </div>
                 )}
             </header>
@@ -166,8 +214,9 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                             {auth.user.name}
                         </p>
                         <p className="truncate text-sm text-sidebar-muted-foreground">
-                            {auth.user.email}
+                            {auth.user.username}
                         </p>
+                        <TombolKeluar className="-ml-3 mt-1 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
                     </div>
                 )}
             </aside>
