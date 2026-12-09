@@ -37,12 +37,13 @@
 @push('gaya')
 <style>
     .profil-identitas {
-        display: grid; grid-template-columns: 400px 1fr; gap: 44px;
-        align-items: start;
+        display: grid; grid-template-columns: 400px 1fr; gap: 28px;
+        align-items: stretch;
     }
     .identitas-desa {
         background: #ffffff; border: 1px solid var(--garis);
-        border-radius: 12px; padding: 8px 24px;
+        border-radius: 16px; box-shadow: var(--bayang-kartu);
+        padding: 8px 24px; height: 100%;
     }
     .identitas-desa dl { margin: 0; }
     .identitas-desa .baris {
@@ -52,21 +53,29 @@
     .identitas-desa .baris:last-child { border-bottom: 0; }
     .identitas-desa dt { font-weight: 700; color: var(--aksen-gelap); }
     .identitas-desa dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .profil-teks {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 16px; box-shadow: var(--bayang-kartu);
+        padding: 24px 28px; height: 100%;
+        display: flex; flex-direction: column; justify-content: center;
+    }
     .profil-teks p { margin: 0 0 16px; max-width: 62ch; }
     .profil-teks p:last-child { margin-bottom: 0; }
 
     .kepala-desa {
-        display: grid; grid-template-columns: 240px 1fr; gap: 32px;
+        display: grid; grid-template-columns: 132px 1fr; gap: 26px;
         align-items: center; background: #ffffff;
         border: 1px solid var(--garis); border-left: 6px solid var(--aksen);
-        border-radius: 12px; padding: 28px; margin-bottom: 28px;
+        border-radius: 18px; box-shadow: var(--bayang-kartu);
+        padding: 26px 30px; margin-bottom: 24px;
     }
     .kepala-desa figure, .perangkat-satu figure { margin: 0; }
     .kepala-desa img {
-        display: block; width: 100%; height: auto; aspect-ratio: 4 / 5;
-        object-fit: cover; border-radius: 10px;
+        display: block; width: 132px; height: 132px;
+        object-fit: cover; border-radius: 50%;
+        border: 4px solid var(--aksen-muda);
     }
-    .kepala-desa .inisial { width: 100%; aspect-ratio: 4 / 5; border-radius: 10px; }
+    .kepala-desa .inisial { width: 132px; height: 132px; border-radius: 50%; font-size: 44px; }
     .kepala-desa .jabatan {
         margin: 0 0 6px; font-weight: 700; color: var(--aksen);
         text-transform: uppercase; letter-spacing: .06em; font-size: 13px;
@@ -77,9 +86,10 @@
     }
     .inisial {
         display: flex; align-items: center; justify-content: center;
-        background: var(--aksen-muda); color: var(--aksen-gelap);
+        background: linear-gradient(140deg, var(--aksen) 0%, var(--aksen-gelap) 100%);
+        color: #ffffff;
         font-family: Georgia, "Times New Roman", serif;
-        font-size: 56px; font-weight: 700; line-height: 1;
+        font-weight: 700; line-height: 1;
     }
 
     .perangkat-kisi {
@@ -87,16 +97,18 @@
     }
     .perangkat-satu {
         background: #ffffff; border: 1px solid var(--garis);
-        border-radius: 12px; padding: 16px;
+        border-radius: 16px; box-shadow: var(--bayang-kartu);
+        padding: 22px 16px; text-align: center;
     }
     .perangkat-satu img {
-        display: block; width: 100%; height: auto; aspect-ratio: 4 / 5;
-        object-fit: cover; border-radius: 8px; margin-bottom: 14px;
+        display: block; width: 88px; height: 88px; object-fit: cover;
+        border-radius: 50%; border: 3px solid var(--aksen-muda);
+        margin: 0 auto 14px;
     }
     .perangkat-satu .inisial {
-        width: 100%; aspect-ratio: 4 / 5; border-radius: 8px; margin-bottom: 14px;
+        width: 88px; height: 88px; border-radius: 50%;
+        margin: 0 auto 14px; font-size: 30px;
     }
-    .perangkat-satu .inisial { font-size: 44px; }
     .perangkat-satu h3 { margin: 0; font-size: 18px; line-height: 1.35; color: var(--navy); }
     .perangkat-satu p { margin: 2px 0 0; color: var(--tinta-lembut); font-size: 15px; }
 
@@ -105,13 +117,14 @@
         .perangkat-kisi { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 640px) {
-        .kepala-desa { grid-template-columns: 150px 1fr; gap: 20px; padding: 20px; }
+        .kepala-desa { grid-template-columns: 96px 1fr; gap: 18px; padding: 20px; }
+        .kepala-desa img, .kepala-desa .inisial { width: 96px; height: 96px; font-size: 34px; }
         .perangkat-kisi { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 420px) {
         .identitas-desa .baris { grid-template-columns: 1fr; gap: 2px; }
-        .kepala-desa { grid-template-columns: 1fr; }
-        .kepala-desa figure { max-width: 200px; }
+        .kepala-desa { grid-template-columns: 84px 1fr; }
+        .kepala-desa img, .kepala-desa .inisial { width: 84px; height: 84px; }
     }
 </style>
 @endpush
