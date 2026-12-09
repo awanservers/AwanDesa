@@ -192,7 +192,7 @@ interface AdminLayoutProps {
 }
 
 export default function AdminLayout({ judul, children }: AdminLayoutProps) {
-    const { auth } = usePage<PropsBersama>().props;
+    const { auth, versi_app } = usePage<PropsBersama>().props;
     const [menuTerbuka, setMenuTerbuka] = useState(false);
 
     return (
@@ -248,6 +248,9 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                                 <TombolKeluar className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
                             </div>
                         )}
+                        <p className="mt-2 px-1 text-xs text-sidebar-muted-foreground">
+                            AwanDesa versi {versi_app}
+                        </p>
                     </div>
                 )}
             </header>
@@ -272,6 +275,9 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                             {auth.user.username}
                         </p>
                         <TombolKeluar className="-ml-3 mt-1 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+                        <p className="mt-2 text-xs text-sidebar-muted-foreground">
+                            AwanDesa versi {versi_app}
+                        </p>
                     </div>
                 )}
             </aside>
