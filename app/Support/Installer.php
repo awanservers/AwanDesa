@@ -366,6 +366,9 @@ class Installer
             'DB_PASSWORD' => (string) ($data['db_password'] ?? ''),
             'SESSION_DRIVER' => 'database',
             'SESSION_LIFETIME' => '120',
+            'SESSION_SECURE_COOKIE' => str_starts_with(
+                strtolower($appUrl), 'https://'
+            ) ? 'true' : 'false',
             'CACHE_STORE' => 'database',
             'QUEUE_CONNECTION' => 'database',
             'FILESYSTEM_DISK' => 'local',
