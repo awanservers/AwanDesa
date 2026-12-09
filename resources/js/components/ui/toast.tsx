@@ -15,6 +15,7 @@ function Toaster(props: ComponentProps<typeof Sonner>) {
         <Sonner
             theme={tema}
             position="bottom-right"
+            mobileOffset={{ bottom: '6rem' }}
             closeButton
             toastOptions={{
                 classNames: {
