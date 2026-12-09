@@ -1,2 +1,7 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /pemulihan-admin
+Disallow: /install
+Disallow: /verifikasi/
