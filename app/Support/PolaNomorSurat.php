@@ -66,8 +66,11 @@ class PolaNomorSurat
 
     /**
      * Periksa pola; null bila sah, selain itu pesan bahasa Indonesia
-     * untuk ditampilkan ke admin. Pola wajib memuat {nomor_urut},
-     * penanda harus dikenal, dan kurung kurawal harus seimbang.
+     * untuk ditampilkan ke admin. Pola wajib memuat {kode},
+     * {nomor_urut}, dan {tahun} — penghitung berjalan per kode
+     * klasifikasi per tahun, jadi tanpa {kode}/{tahun} nomor
+     * lengkap bisa identik antar-kode atau antar-tahun. Penanda
+     * harus dikenal dan kurung kurawal harus seimbang.
      */
     public static function validasi(string $pola): ?string
     {
@@ -94,9 +97,18 @@ class PolaNomorSurat
             }
         }
 
-        if (! str_contains($pola, '{nomor_urut}')) {
-            return 'Pola nomor surat harus memuat penanda {nomor_urut} '
-                .'agar nomor tidak berulang.';
+        $kurang = [];
+        foreach (['kode', 'nomor_urut', 'tahun'] as $wajib) {
+            if (! str_contains($pola, '{'.$wajib.'}')) {
+                $kurang[] = '{'.$wajib.'}';
+            }
+        }
+        if ($kurang !== []) {
+            return 'Pola nomor surat harus memuat penanda '
+                .implode(', ', $kurang)
+                .' agar nomor lengkap tidak berulang antar kode '
+                .'klasifikasi dan tahun. Contoh pola yang sah: '
+                .self::POLA_BAWAAN.'.';
         }
 
         return null;
