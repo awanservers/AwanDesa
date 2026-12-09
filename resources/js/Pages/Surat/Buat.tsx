@@ -646,7 +646,7 @@ export default function Buat() {
                         </Link>
                     )}
                     {!formKosong(data) && (
-                        <Button type="button" variant="ghost" onClick={mulaiBaru}>
+                        <Button type="button" variant="outline" onClick={mulaiBaru}>
                             Mulai baru
                         </Button>
                     )}
