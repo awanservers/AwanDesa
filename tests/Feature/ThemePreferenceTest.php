@@ -19,7 +19,7 @@ class ThemePreferenceTest extends TestCase
         $this->assertSame('dark', $user->fresh()->tema);
 
         $this->actingAs($user)
-            ->patch('/pengaturan/tema', ['tema' => 'light'])
+            ->patch('/admin/pengaturan/tema', ['tema' => 'light'])
             ->assertRedirect();
 
         $this->assertSame('light', $user->fresh()->tema);
@@ -30,7 +30,7 @@ class ThemePreferenceTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->patch('/pengaturan/tema', ['tema' => 'ungu'])
+            ->patch('/admin/pengaturan/tema', ['tema' => 'ungu'])
             ->assertSessionHasErrors('tema');
 
         $this->assertSame('dark', $user->fresh()->tema);
@@ -38,7 +38,7 @@ class ThemePreferenceTest extends TestCase
 
     public function test_tamu_tidak_bisa_mengubah_tema(): void
     {
-        $this->patch('/pengaturan/tema', ['tema' => 'light'])
+        $this->patch('/admin/pengaturan/tema', ['tema' => 'light'])
             ->assertRedirect('/login');
     }
 
@@ -47,7 +47,7 @@ class ThemePreferenceTest extends TestCase
         $this->withoutVite();
         $user = User::factory()->create(['tema' => 'light']);
 
-        $this->actingAs($user)->get('/')
+        $this->actingAs($user)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Beranda')
@@ -58,8 +58,8 @@ class ThemePreferenceTest extends TestCase
     {
         $this->withoutVite();
 
-        // Beranda terproteksi; halaman login menerima auth.user null.
-        $this->get('/')->assertRedirect('/login');
+        // Beranda panel terproteksi; halaman login menerima auth.user null.
+        $this->get('/admin')->assertRedirect('/login');
         $this->get('/login')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
