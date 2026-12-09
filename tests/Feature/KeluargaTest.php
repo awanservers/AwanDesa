@@ -286,4 +286,71 @@ class KeluargaTest extends TestCase
                 ->has('keluarga.data', 1)
                 ->where('keluarga.data.0.id', $keluarga->id));
     }
+
+    public function test_oracle_nik_cari_anggota_dan_nik_masked_keluarga(): void
+    {
+        $this->withoutVite();
+        $keluarga = Keluarga::factory()->create();
+        $anggota = Penduduk::factory()->create([
+            'keluarga_id' => $keluarga->id, 'nama' => 'Anggota Oracle',
+        ]);
+        $bebas = Penduduk::factory()->create(['nama' => 'Calon Oracle']);
+
+        // Keluarga tambah/ubah tanpa penduduk.lihat: nama saja,
+        // NIK persis tidak menemukan apa pun, nik_masked null.
+        $tanpaNik = User::factory()->operatorDenganIzin([
+            'keluarga.lihat', 'keluarga.tambah', 'keluarga.ubah',
+        ])->create();
+        $this->actingAs($tanpaNik)
+            ->get("/keluarga/cari-anggota?q={$bebas->nik}")
+            ->assertOk()->assertJsonCount(0);
+        $respons = $this->actingAs($tanpaNik)
+            ->get('/keluarga/cari-anggota?q=Oracle');
+        $respons->assertOk();
+        foreach ($respons->json() as $baris) {
+            $this->assertNull($baris['nik_masked']);
+        }
+        $respons->assertDontSee($bebas->nik);
+
+        // Detail dan form ubah konsisten: nik_masked null tanpa
+        // penduduk.lihat, tersamar dengan izin itu.
+        $this->actingAs($tanpaNik)->get("/keluarga/{$keluarga->id}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('keluarga.anggota.0.nik_masked', null)
+                ->where('izin.penduduk_lihat', false));
+        $this->actingAs($tanpaNik)->get("/keluarga/{$keluarga->id}/ubah")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('anggota_terpilih.0.nik_masked', null));
+
+        $denganNik = User::factory()->operatorDenganIzin([
+            'keluarga.lihat', 'keluarga.ubah', 'penduduk.lihat',
+        ])->create();
+        $this->actingAs($denganNik)
+            ->get("/keluarga/cari-anggota?q={$bebas->nik}")
+            ->assertOk()
+            ->assertJsonPath('0.id', $bebas->id)
+            ->assertJsonPath('0.nik_masked', Penduduk::samarkan($bebas->nik));
+        $this->actingAs($denganNik)->get("/keluarga/{$keluarga->id}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where(
+                    'keluarga.anggota.0.nik_masked',
+                    Penduduk::samarkan($anggota->nik),
+                )
+                ->where('izin.penduduk_lihat', true));
+        $this->actingAs($denganNik)->get("/keluarga/{$keluarga->id}/ubah")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where(
+                    'anggota_terpilih.0.nik_masked',
+                    Penduduk::samarkan($anggota->nik),
+                ));
+
+        // Autocomplete dibatasi throttle per akun.
+        $pemindai = User::factory()->operatorDenganIzin(['keluarga.ubah'])->create();
+        for ($i = 0; $i < 60; $i++) {
+            $this->actingAs($pemindai)->get('/keluarga/cari-anggota?q=x')
+                ->assertOk();
+        }
+        $this->actingAs($pemindai)->get('/keluarga/cari-anggota?q=x')
+            ->assertStatus(429);
+    }
 }
