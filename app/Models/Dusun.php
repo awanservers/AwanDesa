@@ -26,4 +26,12 @@ class Dusun extends Model
     {
         return $this->hasMany(Rw::class);
     }
+
+    /**
+     * @return HasMany<Penduduk, $this>
+     */
+    public function penduduk(): HasMany
+    {
+        return $this->hasMany(Penduduk::class);
+    }
 }
