@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
 use App\Models\Permission;
@@ -120,6 +121,13 @@ class BackupTest extends TestCase
         }
         $this->assertContains('manifest.json', $namaEntri);
         $this->assertContains('database/pengaturan_desa.json', $namaEntri);
+        // Tabel surat fase 2 ikut terbackup.
+        foreach ([
+            'jenis_surat', 'surat', 'penghitung_nomor_surat',
+            'jenis_surat_baku_terhapus',
+        ] as $tabelSurat) {
+            $this->assertContains("database/{$tabelSurat}.json", $namaEntri);
+        }
         $this->assertContains('berkas/privat/foto-penduduk/1.jpg', $namaEntri);
         foreach ($namaEntri as $entri) {
             $this->assertStringNotContainsString('.env', $entri);
@@ -130,6 +138,12 @@ class BackupTest extends TestCase
         $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
         $this->assertSame('backup', $manifest['jenis']);
         $this->assertSame(config('awandesa.versi'), $manifest['versi_app']);
+        foreach ([
+            'jenis_surat', 'surat', 'penghitung_nomor_surat',
+            'jenis_surat_baku_terhapus',
+        ] as $tabelSurat) {
+            $this->assertContains($tabelSurat, $manifest['tabel']);
+        }
         foreach ($manifest['berkas'] as $entri => $checksum) {
             $this->assertSame($checksum, hash('sha256', (string) $zip->getFromName($entri)), $entri);
         }
@@ -633,6 +647,7 @@ class BackupTest extends TestCase
                 ]);
                 KategoriReferensi::where('jenis', 'agama')
                     ->where('kode', 'hindu')->delete();
+                JenisSurat::where('kunci_baku', 'umum')->delete();
             },
         ));
 
@@ -647,6 +662,9 @@ class BackupTest extends TestCase
         $this->assertDatabaseMissing('permissions', ['name' => 'wilayah.ekspor']);
         $this->assertDatabaseHas('kategori_referensi', [
             'jenis' => 'agama', 'kode' => 'hindu', 'aktif' => true,
+        ]);
+        $this->assertDatabaseHas('jenis_surat', [
+            'kunci_baku' => 'umum', 'aktif' => true,
         ]);
     }
 }
