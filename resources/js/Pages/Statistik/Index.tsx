@@ -46,7 +46,7 @@ export default function StatistikIndex({
     function terapkan(event: FormEvent) {
         event.preventDefault();
         router.get(
-            '/statistik',
+            '/admin/statistik',
             tanggal ? { tanggal } : {},
             { preserveState: true, preserveScroll: true },
         );
