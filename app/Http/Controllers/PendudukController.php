@@ -12,6 +12,7 @@ use App\Support\FotoPenduduk;
 use App\Support\KategoriReferensi;
 use App\Support\OpsiWilayah;
 use App\Support\PelanggaranUnik;
+use App\Support\TautanPerangkat;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -380,6 +381,13 @@ class PendudukController extends Controller
                 'nik' => [Penduduk::samarkan($terkunci->nik), null],
                 'alasan_hapus' => [null, $alasan],
             ]);
+            // Tautan perangkat aktif ke penduduk terhapus dilepas
+            // dalam transaksi yang sama, tercatat di audit.
+            TautanPerangkat::lepasPenduduk(
+                $request->user(),
+                $terkunci,
+                'Data penduduk dihapus.',
+            );
         }, 3);
 
         return redirect()->route('penduduk.index')
