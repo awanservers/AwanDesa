@@ -7,6 +7,7 @@ use Database\Factories\RtFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Rt extends Model
 {
@@ -26,5 +27,13 @@ class Rt extends Model
     public function rw(): BelongsTo
     {
         return $this->belongsTo(Rw::class);
+    }
+
+    /**
+     * @return HasMany<Penduduk, $this>
+     */
+    public function penduduk(): HasMany
+    {
+        return $this->hasMany(Penduduk::class);
     }
 }
