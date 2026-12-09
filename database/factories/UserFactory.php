@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\User;
+use App\Support\KatalogIzin;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -26,6 +27,7 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'username' => fake()->unique()->userName(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
@@ -41,5 +43,42 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    public function admin(): static
+    {
+        return $this->denganPeran('admin');
+    }
+
+    public function operator(): static
+    {
+        return $this->denganPeran('operator');
+    }
+
+    public function denganPeran(string $peran): static
+    {
+        return $this->afterCreating(function (User $user) use ($peran): void {
+            $user->sinkronPeran($peran);
+        });
+    }
+
+    /**
+     * Operator dengan izin langsung tertentu.
+     *
+     * @param  list<string>  $izin
+     */
+    public function operatorDenganIzin(array $izin): static
+    {
+        return $this->operator()->afterCreating(function (User $user) use ($izin): void {
+            $user->sinkronIzin($izin);
+        });
+    }
+
+    /** Operator yang memegang semua izin katalog kecuali satu izin. */
+    public function operatorTanpaIzin(string $izin): static
+    {
+        $semua = array_values(array_diff(KatalogIzin::semua(), [$izin]));
+
+        return $this->operatorDenganIzin($semua);
     }
 }
