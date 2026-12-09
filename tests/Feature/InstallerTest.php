@@ -307,6 +307,8 @@ class InstallerTest extends TestCase
         $this->assertSame($this->sqlitePath, $env['DB_DATABASE']);
         $this->assertSame($sandiDb, $env['DB_PASSWORD']);
         $this->assertSame('database', $env['SESSION_DRIVER']);
+        // APP_URL https: cookie sesi wajib Secure.
+        $this->assertSame('true', $env['SESSION_SECURE_COOKIE']);
         $this->assertSame('database', $env['CACHE_STORE']);
         $this->assertSame('database', $env['QUEUE_CONNECTION']);
         $this->assertSame('tetap', $env['KUNCI_KHUSUS']);
