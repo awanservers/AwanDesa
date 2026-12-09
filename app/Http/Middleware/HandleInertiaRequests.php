@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * The root template that's loaded on the first page visit.
+     *
+     * @see https://inertiajs.com/server-side-setup#root-template
+     *
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    /**
+     * Determines the current asset version.
+     *
+     * @see https://inertiajs.com/asset-versioning
+     */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Define the props that are shared by default.
+     *
+     * @see https://inertiajs.com/shared-data
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        $user = $request->user();
+        $user?->loadMissing(['roles.permissions', 'permissions']);
+
+        return [
+            ...parent::share($request),
+            'auth' => [
+                // Hanya kolom aman untuk menu/tampilan; kata sandi dan
+                // token tidak pernah dibagikan ke frontend.
+                'user' => $user === null ? null : [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'username' => $user->username,
+                    'email' => $user->email,
+                    'tema' => $user->tema ?? 'dark',
+                    'peran' => $user->peran(),
+                    'izin' => $user->izinEfektif(),
+                ],
+            ],
+            'flash' => [
+                'status' => $request->session()->get('status'),
+            ],
+            // Nomor versi tampil di panel agar operator dan admin
+            // tahu persis rilis yang berjalan saat meminta bantuan.
+            'versi_app' => (string) config('awandesa.versi', '1.0.0'),
+        ];
+    }
+}
