@@ -179,9 +179,8 @@ export default function Index() {
                 {izin.hapus && (
                     <Button
                         type="button"
-                        variant="ghost"
+                        variant="destructive-outline"
                         size="sm"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() =>
                             setTargetHapus({ jenis, id, label: labelHapus })
                         }

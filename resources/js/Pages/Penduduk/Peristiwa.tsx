@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import { InputTanggal } from '@/components/input-tanggal';
 import { Kolom, PilihanWilayah } from '@/components/kolom-form';
 import { DaftarRiwayat } from '@/components/riwayat-peristiwa';
 import { Badge } from '@/components/ui/badge';
@@ -114,12 +115,11 @@ function FormKoreksi({
                     label="Tanggal peristiwa"
                     galat={galat.tanggal}
                 >
-                    <Input
+                    <InputTanggal
                         id={`koreksi-tanggal-${item.id}`}
-                        type="date"
                         value={form.data.tanggal}
                         aria-invalid={Boolean(galat.tanggal)}
-                        onChange={(e) => form.setData('tanggal', e.target.value)}
+                        onChange={(iso) => form.setData('tanggal', iso)}
                     />
                 </Kolom>
                 <Kolom
@@ -301,7 +301,7 @@ export default function Peristiwa() {
                         <Badge
                             variant={
                                 penduduk.status_aktif === 'aktif'
-                                    ? 'secondary'
+                                    ? 'sukses'
                                     : 'outline'
                             }
                         >
@@ -365,13 +365,12 @@ export default function Peristiwa() {
                                         : undefined
                                 }
                             >
-                                <Input
+                                <InputTanggal
                                     id="tanggal"
-                                    type="date"
                                     value={form.data.tanggal}
                                     aria-invalid={Boolean(galat.tanggal)}
-                                    onChange={(e) =>
-                                        form.setData('tanggal', e.target.value)
+                                    onChange={(iso) =>
+                                        form.setData('tanggal', iso)
                                     }
                                 />
                             </Kolom>

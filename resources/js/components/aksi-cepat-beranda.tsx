@@ -14,6 +14,11 @@ export interface IzinBeranda {
  * operator, ditampilkan hanya bila izinnya ada. Kartu surat
  * terbit memakai angka nyata dari server (null bila tanpa izin
  * surat.lihat, kartunya tidak ditampilkan sama sekali).
+ *
+ * Tombol dan kartu surat terbit satu baris sama tinggi dan sama
+ * lebar (flex-1), mengisi penuh lebar konten; di layar sempit
+ * bertumpuk selebar layar. Jumlah petak mengikuti izin, jadi
+ * lebarnya selalu proporsional tanpa ruang kosong di kanan.
  */
 export function AksiCepatBeranda({
     izin,
@@ -29,34 +34,39 @@ export function AksiCepatBeranda({
 
     return (
         <div className="mt-6 flex flex-wrap items-stretch gap-3">
-            {adaAksi && (
-                <div className="flex flex-wrap items-center gap-2">
-                    {izin.penduduk_tambah && (
-                        <Button asChild className="min-h-11">
-                            <Link href="/penduduk/tambah">
-                                Tambah Penduduk
-                            </Link>
-                        </Button>
-                    )}
-                    {izin.surat_tambah && (
-                        <Button asChild variant="outline" className="min-h-11">
-                            <Link href="/surat/buat">Buat Surat</Link>
-                        </Button>
-                    )}
-                </div>
+            {izin.penduduk_tambah && (
+                <Button
+                    asChild
+                    className="min-h-20 flex-1 basis-52 rounded-xl px-5 text-base"
+                >
+                    <Link href="/penduduk/tambah">Tambah Penduduk</Link>
+                </Button>
+            )}
+            {izin.surat_tambah && (
+                <Button
+                    asChild
+                    variant="outline"
+                    className="min-h-20 flex-1 basis-52 rounded-xl px-5 text-base"
+                >
+                    <Link href="/surat/buat">Buat Surat</Link>
+                </Button>
             )}
             {suratTerbit !== null && (
-                <div className="flex items-center gap-4 rounded-xl border bg-card px-5 py-3 text-card-foreground">
+                <div className="flex min-h-20 flex-1 basis-52 items-center justify-between gap-4 rounded-xl border bg-card px-5 py-3 text-card-foreground">
                     <div>
                         <p className="text-sm text-muted-foreground">
                             Surat terbit
                         </p>
-                        <p className="text-2xl leading-tight font-bold tabular-nums">
+                        <p className="text-3xl leading-tight font-bold tabular-nums">
                             {angka(suratTerbit)}
                         </p>
                     </div>
                     {izin.surat_lihat && (
-                        <Button asChild variant="link" className="min-h-11 px-0">
+                        <Button
+                            asChild
+                            variant="link"
+                            className="shrink-0 px-0 font-medium underline underline-offset-4"
+                        >
                             <Link href="/surat">Lihat arsip surat</Link>
                         </Button>
                     )}

@@ -293,7 +293,7 @@ export default function Index() {
                                     <TableCell className="font-medium">
                                         <Link
                                             href={`/penduduk/${baris.id}`}
-                                            className="underline-offset-4 hover:underline"
+                                            className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                         >
                                             {baris.nama}
                                         </Link>
@@ -323,7 +323,7 @@ export default function Index() {
                                         <Badge
                                             variant={
                                                 baris.status_aktif === 'aktif'
-                                                    ? 'secondary'
+                                                    ? 'sukses'
                                                     : 'outline'
                                             }
                                         >
@@ -359,9 +359,8 @@ export default function Index() {
                                             {izin.hapus && (
                                                 <Button
                                                     type="button"
-                                                    variant="ghost"
+                                                    variant="destructive-outline"
                                                     size="sm"
-                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                                     onClick={() => {
                                                         setGalatHapus(undefined);
                                                         setTargetHapus(baris);

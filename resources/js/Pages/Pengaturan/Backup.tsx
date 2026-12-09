@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { PilihBerkas } from '@/components/pilih-berkas';
 import { StatusProses } from '@/components/status-proses';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import AdminLayout from '@/layouts/AdminLayout';
+import { formatTanggalWaktu } from '@/lib/tipe-data';
 import type { PropsBersama } from '@/types';
 
 interface BerkasBackup {
@@ -200,7 +201,7 @@ export default function Backup() {
                     dipulihkan.
                 </p>
                 {pekerjaan ? (
-                    <div className="mt-4 max-w-xl">
+                    <div className="mt-4 max-w-3xl">
                         <p className="text-sm">
                             Backup {pekerjaan.jenis} berjalan:{' '}
                             {pekerjaan.persen}%
@@ -263,7 +264,7 @@ export default function Backup() {
                 ) : (
                     <form
                         onSubmit={buatBackup}
-                        className="mt-4 grid max-w-xl gap-4"
+                        className="mt-4 grid items-end gap-4 sm:grid-cols-2"
                     >
                         <div>
                             <Label htmlFor="jenis">Jenis backup</Label>
@@ -317,6 +318,7 @@ export default function Backup() {
                             <Button
                                 type="submit"
                                 disabled={formBuat.processing}
+                                className="w-full sm:w-auto"
                             >
                                 {formBuat.processing && (
                                     <LoaderCircleIcon
@@ -360,16 +362,14 @@ export default function Backup() {
                                             ? 'Pengaman'
                                             : 'Biasa'}{' '}
                                         ·{' '}
-                                        {new Date(
-                                            berkas.dibuat,
-                                        ).toLocaleString('id-ID')}{' '}
+                                        {formatTanggalWaktu(berkas.dibuat)}{' '}
                                         · {formatUkuran(berkas.ukuran)} ·
                                         versi {berkas.versi_app}
                                     </p>
                                 </div>
                                 <a
                                     href={`/pengaturan/backup/${berkas.nama}/unduh`}
-                                    className="inline-flex min-h-11 items-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent"
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                                 >
                                     Unduh
                                 </a>
@@ -407,13 +407,13 @@ export default function Backup() {
                 )}
                 <form
                     onSubmit={restore}
-                    className="mt-4 grid max-w-xl gap-4"
+                    className="mt-4 grid items-end gap-4 sm:grid-cols-2"
                 >
                     {daftarGalatRestore.length > 0 &&
                         !formRestore.processing && (
                             <div
                                 role="alert"
-                                className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+                                className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive sm:col-span-2"
                             >
                                 <p className="font-medium">
                                     Restore belum dijalankan:
@@ -425,7 +425,7 @@ export default function Backup() {
                                 </ul>
                             </div>
                         )}
-                    <div>
+                    <div className="sm:col-span-2">
                         <Label htmlFor="paket-restore">Paket backup (.zip)</Label>
                         <div className="mt-1">
                             <PilihBerkas
@@ -512,6 +512,7 @@ export default function Backup() {
                     </div>
                     {formRestore.processing && (
                         <StatusProses
+                            className="sm:col-span-2"
                             tahap={
                                 persenRestore !== null && persenRestore < 100
                                     ? `Mengunggah paket backup… ${persenRestore}%`
@@ -529,6 +530,7 @@ export default function Backup() {
                             type="submit"
                             variant="destructive"
                             disabled={formRestore.processing}
+                            className="w-full sm:w-auto"
                         >
                             {formRestore.processing && (
                                 <LoaderCircleIcon

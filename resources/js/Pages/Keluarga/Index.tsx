@@ -138,12 +138,16 @@ export default function Index() {
                 onSubmit={terapkan}
                 className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 lg:grid-cols-3"
             >
-                <Kolom id="q" label="Cari nomor KK, kepala, atau alamat">
+                <Kolom
+                    id="q"
+                    label="Cari nomor KK, kepala, atau alamat"
+                    className="sm:col-span-2 lg:col-span-1"
+                >
                     <Input
                         id="q"
                         value={cari.q}
                         onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Ketik nama kepala, alamat, atau nomor KK lengkap"
+                        placeholder="Nama kepala, alamat, atau nomor KK"
                     />
                 </Kolom>
                 <PilihanWilayah
@@ -216,7 +220,7 @@ export default function Index() {
                                     <TableCell className="font-medium">
                                         <Link
                                             href={`/keluarga/${baris.id}`}
-                                            className="underline-offset-4 hover:underline"
+                                            className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                         >
                                             {baris.kepala ?? 'Belum ditentukan'}
                                         </Link>
@@ -275,9 +279,8 @@ export default function Index() {
                                             {izin.hapus && (
                                                 <Button
                                                     type="button"
-                                                    variant="ghost"
+                                                    variant="destructive-outline"
                                                     size="sm"
-                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                                     onClick={() => {
                                                         setGalatHapus(undefined);
                                                         setTargetHapus(baris);

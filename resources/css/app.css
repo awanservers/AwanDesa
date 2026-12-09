@@ -57,6 +57,10 @@
     --accent-foreground: oklch(0.32 0.06 220);
     --destructive: oklch(0.52 0.2 27);
     --destructive-foreground: oklch(1 0 0);
+    /* Badge status positif (Aktif/Terbit): hijau lembut, teks gelap
+       9,6:1 di light dan 10,1:1 di dark, di atas WCAG AA. */
+    --sukses: oklch(0.92 0.05 160);
+    --sukses-foreground: oklch(0.32 0.09 160);
     --border: oklch(0.88 0.02 240);
     /* Batas input cukup gelap untuk ambang kontras non-teks 3:1. */
     --input: oklch(0.62 0.03 240);
@@ -95,6 +99,8 @@
     --accent-foreground: oklch(0.9 0.05 200);
     --destructive: oklch(0.704 0.191 22.216);
     --destructive-foreground: oklch(0.18 0.05 25);
+    --sukses: oklch(0.28 0.07 160);
+    --sukses-foreground: oklch(0.88 0.08 160);
     --border: oklch(1 0 0 / 12%);
     --input: oklch(1 0 0 / 40%);
     --ring: oklch(0.7 0.12 200);
@@ -137,6 +143,8 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
+    --color-sukses: var(--sukses);
+    --color-sukses-foreground: var(--sukses-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);

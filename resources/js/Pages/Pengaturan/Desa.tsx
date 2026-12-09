@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import KopSurat from '@/Components/KopSurat';
+import { PilihBerkas } from '@/components/pilih-berkas';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -378,13 +379,17 @@ export default function Desa() {
 
                         <div className="flex flex-col gap-2">
                             <Label htmlFor="logo">Logo desa (opsional)</Label>
-                            <Input
+                            <PilihBerkas
                                 key={kunciLogo}
                                 id="logo"
-                                type="file"
                                 accept="image/png,image/jpeg,image/webp"
-                                onChange={(e) => {
-                                    const berkas = e.target.files?.[0] ?? null;
+                                berkas={form.data.logo}
+                                ariaInvalid={Boolean(galat.logo)}
+                                ariaDescribedBy={
+                                    galat.logo ? 'galat-logo' : 'bantuan-logo'
+                                }
+                                teksKosong="Belum ada logo dipilih"
+                                onPilih={(berkas) => {
                                     form.setData({
                                         ...form.data,
                                         logo: berkas,
@@ -393,10 +398,6 @@ export default function Desa() {
                                             : form.data.hapus_logo,
                                     });
                                 }}
-                                aria-invalid={Boolean(galat.logo)}
-                                aria-describedby={
-                                    galat.logo ? 'galat-logo' : 'bantuan-logo'
-                                }
                             />
                             <p
                                 id="bantuan-logo"

@@ -128,7 +128,7 @@ export default function Detail() {
 
             <Link
                 href="/surat"
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
                 <ArrowLeftIcon aria-hidden="true" />
                 Kembali ke Arsip Surat
@@ -147,7 +147,7 @@ export default function Detail() {
                     </p>
                     <div className="mt-3 flex flex-wrap gap-1">
                         <Badge
-                            variant={dibatalkan ? 'destructive' : 'secondary'}
+                            variant={dibatalkan ? 'destructive' : 'sukses'}
                         >
                             {dibatalkan ? 'Dibatalkan' : 'Terbit'}
                         </Badge>

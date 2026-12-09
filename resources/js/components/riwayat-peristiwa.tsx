@@ -77,6 +77,8 @@ interface DaftarRiwayatProps {
     riwayat: RiwayatPeristiwa[];
     /** Aksi per baris, misalnya tombol koreksi pada halaman peristiwa. */
     renderAksi?: (item: RiwayatPeristiwa) => ReactNode;
+    /** Kelas tambahan keadaan kosong, misalnya padding lebih ringkas di kartu detail. */
+    kelasKosong?: string;
 }
 
 /*
@@ -84,13 +86,14 @@ interface DaftarRiwayatProps {
  * dibatalkan tetap tampil dengan tanda jelas, karena riwayat tidak
  * dihapus; koreksi dan alasannya ikut terbaca.
  */
-function DaftarRiwayat({ riwayat, renderAksi }: DaftarRiwayatProps) {
+function DaftarRiwayat({ riwayat, renderAksi, kelasKosong }: DaftarRiwayatProps) {
     if (riwayat.length === 0) {
         return (
             <DataState
                 keadaan="kosong"
                 judul="Belum ada peristiwa tercatat"
                 keterangan="Kelahiran, meninggal, pindah, dan perubahan data penting akan tampil di sini setelah dicatat."
+                className={kelasKosong}
             />
         );
     }

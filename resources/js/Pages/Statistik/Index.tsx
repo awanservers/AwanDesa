@@ -16,7 +16,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { InputTanggal } from '@/components/input-tanggal';
 import { Label } from '@/components/ui/label';
 import AdminLayout from '@/layouts/AdminLayout';
 import { cn } from '@/lib/utils';
@@ -58,7 +58,7 @@ export default function StatistikIndex({
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 Statistik penduduk
             </h1>
-            <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-2xl leading-relaxed text-pretty text-muted-foreground">
                 Status penduduk adalah data terkini, bukan potret pada
                 tanggal acuan. Tanggal acuan (
                 {tanggalIndonesia(ringkasan.tanggal_acuan)}) hanya menentukan
@@ -73,18 +73,17 @@ export default function StatistikIndex({
             >
                 <div className="space-y-2">
                     <Label htmlFor="tanggal-acuan">Tanggal acuan</Label>
-                    <Input
+                    <InputTanggal
                         id="tanggal-acuan"
-                        type="date"
                         value={tanggal}
                         min="1900-01-01"
                         max="2100-12-31"
-                        onChange={(event) => setTanggal(event.target.value)}
+                        onChange={setTanggal}
                         aria-invalid={errors.tanggal ? true : undefined}
                         aria-describedby={
                             errors.tanggal ? 'galat-tanggal' : undefined
                         }
-                        className="min-h-11 w-auto"
+                        className="w-48"
                     />
                 </div>
                 <Button type="submit" variant="outline">
@@ -131,8 +130,8 @@ export default function StatistikIndex({
                     </CardTitle>
                     <CardDescription>
                         {kategori === 'umur'
-                            ? 'Kelompok umur lima tahunan dihitung dari tanggal lahir terhadap tanggal acuan.'
-                            : 'Kategori mengikuti data master yang dapat disesuaikan admin; kategori tanpa penduduk tampil dengan jumlah nol di tabel.'}
+                            ? 'Kelompok umur lima tahunan dihitung dari tanggal lahir terhadap tanggal acuan. Panjang batang adalah persen dari total penduduk aktif; kelompok tanpa penduduk tampil dengan jumlah nol di grafik dan tabel.'
+                            : 'Kategori mengikuti data master yang dapat disesuaikan admin. Panjang batang adalah persen dari total penduduk aktif; kategori tanpa penduduk tampil dengan jumlah nol di grafik dan tabel.'}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -144,7 +143,9 @@ export default function StatistikIndex({
                 </CardContent>
             </Card>
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            {/* items-start: tiap kartu setinggi isinya, kartu yang
+                daftarnya lebih pendek tidak meregang kosong separuh. */}
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
                 <Card>
                     <CardHeader>
                         <CardTitle>

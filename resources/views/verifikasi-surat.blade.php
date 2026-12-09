@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Verifikasi Surat</title>
+    <title>Verifikasi Surat — AwanDesa</title>
     {{-- Blade mandiri tanpa aset build, sama seperti halaman installer,
          tetapi terang: halaman ini dibuka warga dari QR surat cetak. --}}
     <style>
@@ -18,6 +18,18 @@
         }
         .wadah { max-width: 560px; margin: 0 auto; }
         header { margin-bottom: 18px; }
+        .merek {
+            display: flex; align-items: center; gap: 10px;
+            margin-bottom: 18px;
+        }
+        .merek-tanda {
+            display: flex; align-items: center; justify-content: center;
+            width: 38px; height: 38px; border-radius: 9px;
+            background: #16283f; color: #7dd3d8;
+            font-size: 20px; font-weight: 800; line-height: 1;
+        }
+        .merek-nama { font-size: 19px; font-weight: 800; color: #16283f; line-height: 1.2; }
+        .merek-sub { font-size: 13px; color: #43524a; }
         h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.01em; }
         .pengantar { margin: 0; color: #43524a; }
         .kartu {
@@ -51,6 +63,13 @@
 <body>
 <div class="wadah">
     <header>
+        <div class="merek">
+            <span class="merek-tanda" aria-hidden="true">A</span>
+            <span>
+                <span class="merek-nama">AwanDesa</span><br>
+                <span class="merek-sub">Sistem informasi desa</span>
+            </span>
+        </div>
         <h1>Verifikasi keaslian surat</h1>
         <p class="pengantar">Halaman ini menunjukkan apakah surat desa yang Anda pegang tercatat diterbitkan.</p>
     </header>
@@ -101,6 +120,7 @@
 
     <footer>
         <p>Data yang ditampilkan hanya ringkasan surat. Jika data di halaman ini tidak sama dengan surat yang Anda pegang, hubungi kantor desa penerbit.</p>
+        <p style="margin-top: 8px;">Halaman verifikasi resmi AwanDesa.</p>
     </footer>
 </div>
 </body>

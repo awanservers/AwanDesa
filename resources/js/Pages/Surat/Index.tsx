@@ -1,6 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import {
+    apakahTanggalIsoSah,
+    InputTanggal,
+} from '@/components/input-tanggal';
 import { Kolom } from '@/components/kolom-form';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants, Button } from '@/components/ui/button';
@@ -66,6 +70,10 @@ export default function Index() {
     const { surat, filter, jenis, izin, flash } =
         usePage<PropsBersama & IndexProps>().props;
     const [cari, setCari] = useState<Filter>(filter);
+    const [galatTanggal, setGalatTanggal] = useState<{
+        dari?: string;
+        sampai?: string;
+    }>({});
     const [memuat, setMemuat] = useState(false);
     const [galatMuat, setGalatMuat] = useState(false);
 
@@ -80,6 +88,21 @@ export default function Index() {
 
     function terapkan(event: FormEvent) {
         event.preventDefault();
+        // Tanggal tidak sah (mis. 31/02/2026) ditolak di sini dengan
+        // pesan, bukan diterapkan lalu dibuang diam-diam server.
+        const pesan =
+            'Tanggal tidak sah. Periksa hari, bulan, dan tahunnya, contoh 31/12/2026.';
+        const galat: typeof galatTanggal = {};
+        if (cari.dari !== '' && !apakahTanggalIsoSah(cari.dari)) {
+            galat.dari = pesan;
+        }
+        if (cari.sampai !== '' && !apakahTanggalIsoSah(cari.sampai)) {
+            galat.sampai = pesan;
+        }
+        setGalatTanggal(galat);
+        if (galat.dari || galat.sampai) {
+            return;
+        }
         setGalatMuat(false);
         router.get(
             '/surat',
@@ -96,6 +119,7 @@ export default function Index() {
 
     function aturUlang() {
         setCari(FILTER_KOSONG);
+        setGalatTanggal({});
         setGalatMuat(false);
         router.get(
             '/surat',
@@ -204,24 +228,46 @@ export default function Index() {
                         <option value="dibatalkan">Dibatalkan</option>
                     </NativeSelect>
                 </Kolom>
-                <Kolom id="dari" label="Terbit dari tanggal">
-                    <Input
+                <Kolom
+                    id="dari"
+                    label="Terbit dari tanggal"
+                    galat={galatTanggal.dari}
+                >
+                    <InputTanggal
                         id="dari"
-                        type="date"
                         value={cari.dari}
-                        onChange={(e) =>
-                            setCari({ ...cari, dari: e.target.value })
+                        aria-invalid={Boolean(galatTanggal.dari)}
+                        aria-describedby={
+                            galatTanggal.dari ? 'galat-dari' : undefined
                         }
+                        onChange={(iso) => {
+                            setCari({ ...cari, dari: iso });
+                            setGalatTanggal((sebelumnya) => ({
+                                ...sebelumnya,
+                                dari: undefined,
+                            }));
+                        }}
                     />
                 </Kolom>
-                <Kolom id="sampai" label="Sampai tanggal">
-                    <Input
+                <Kolom
+                    id="sampai"
+                    label="Sampai tanggal"
+                    galat={galatTanggal.sampai}
+                >
+                    <InputTanggal
                         id="sampai"
-                        type="date"
                         value={cari.sampai}
-                        onChange={(e) =>
-                            setCari({ ...cari, sampai: e.target.value })
+                        aria-invalid={Boolean(galatTanggal.sampai)}
+                        aria-describedby={
+                            galatTanggal.sampai ? 'galat-sampai' : undefined
                         }
+                        onChange={(iso) => {
+                            setCari({ ...cari, sampai: iso });
+                            setGalatTanggal((sebelumnya) => ({
+                                ...sebelumnya,
+                                sampai: undefined,
+                            }));
+                        }}
                     />
                 </Kolom>
                 <div className="flex flex-wrap items-end gap-2">
@@ -306,7 +352,7 @@ export default function Index() {
                                     <TableCell className="font-medium">
                                         <Link
                                             href={`/surat/${baris.id}`}
-                                            className="underline-offset-4 hover:underline"
+                                            className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                         >
                                             {baris.nomor_lengkap}
                                         </Link>
@@ -335,7 +381,7 @@ export default function Index() {
                                             variant={
                                                 baris.status === 'dibatalkan'
                                                     ? 'destructive'
-                                                    : 'secondary'
+                                                    : 'sukses'
                                             }
                                         >
                                             {baris.status === 'dibatalkan'
@@ -357,7 +403,7 @@ export default function Index() {
                                             <Link
                                                 href={`/surat/${baris.id}/cetak?dari=arsip`}
                                                 className={buttonVariants({
-                                                    variant: 'ghost',
+                                                    variant: 'outline',
                                                     size: 'sm',
                                                 })}
                                             >

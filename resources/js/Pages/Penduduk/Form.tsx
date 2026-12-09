@@ -1,7 +1,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { InputTanggal } from '@/components/input-tanggal';
 import { Kolom, PilihanWilayah } from '@/components/kolom-form';
+import { PilihBerkas } from '@/components/pilih-berkas';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -339,16 +341,19 @@ export default function Form() {
                     className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-6"
                 >
                     <h2 className="text-lg font-bold">Identitas</h2>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    {penduduk && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Nama, NIK, jenis kelamin, serta tempat dan
+                            tanggal lahir adalah data penting: ubah lewat
+                            peristiwa perubahan data di halaman peristiwa
+                            penduduk.
+                        </p>
+                    )}
+                    <div className="mt-4 grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                         <Kolom
                             id="nama"
                             label="Nama lengkap"
                             galat={galat.nama}
-                            bantuan={
-                                penduduk
-                                    ? 'Nama, NIK, jenis kelamin, serta tempat dan tanggal lahir adalah data penting: ubah lewat peristiwa perubahan data di halaman peristiwa penduduk.'
-                                    : undefined
-                            }
                         >
                             <Input
                                 id="nama"
@@ -405,7 +410,7 @@ export default function Form() {
                                 id="status_aktif"
                                 label="Status aktif"
                                 galat={galat.status_aktif}
-                                bantuan="Status hanya berubah lewat peristiwa penduduk: meninggal, pindah keluar, atau pindah datang."
+                                bantuan="Berubah lewat peristiwa penduduk."
                             >
                                 <p
                                     id="status_aktif"
@@ -421,7 +426,7 @@ export default function Form() {
                                 id="peristiwa_jenis"
                                 label="Pencatatan awal"
                                 galat={galat.peristiwa_jenis}
-                                bantuan="Kelahiran dan pindah datang langsung tercatat sebagai peristiwa pertama penduduk ini."
+                                bantuan="Tercatat sebagai peristiwa pertama."
                             >
                                 <NativeSelect
                                     id="peristiwa_jenis"
@@ -455,17 +460,16 @@ export default function Form() {
                                             : undefined
                                     }
                                 >
-                                    <Input
+                                    <InputTanggal
                                         id="peristiwa_tanggal"
-                                        type="date"
                                         value={form.data.peristiwa_tanggal}
                                         aria-invalid={Boolean(
                                             galat.peristiwa_tanggal,
                                         )}
-                                        onChange={(e) =>
+                                        onChange={(iso) =>
                                             form.setData(
                                                 'peristiwa_tanggal',
-                                                e.target.value,
+                                                iso,
                                             )
                                         }
                                     />
@@ -511,14 +515,13 @@ export default function Form() {
                             label="Tanggal lahir"
                             galat={galat.tanggal_lahir}
                         >
-                            <Input
+                            <InputTanggal
                                 id="tanggal_lahir"
                                 readOnly={Boolean(penduduk)}
-                                type="date"
                                 value={form.data.tanggal_lahir}
                                 aria-invalid={Boolean(galat.tanggal_lahir)}
-                                onChange={(e) =>
-                                    form.setData('tanggal_lahir', e.target.value)
+                                onChange={(iso) =>
+                                    form.setData('tanggal_lahir', iso)
                                 }
                             />
                         </Kolom>
@@ -530,7 +533,7 @@ export default function Form() {
                     className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-6"
                 >
                     <h2 className="text-lg font-bold">Kategori</h2>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="mt-4 grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                         {KATEGORI_WAJIB.map(([kolom, jenis, label]) => (
                             <Kolom
                                 key={kolom}
@@ -593,7 +596,7 @@ export default function Form() {
                             pada menu Wilayah terlebih dahulu.
                         </p>
                     )}
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="mt-4 grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                         <PilihanWilayah
                             wilayah={wilayah}
                             nilai={form.data}
@@ -606,7 +609,7 @@ export default function Form() {
                             id="cari_keluarga"
                             label="Keluarga (opsional)"
                             galat={galat.keluarga_id}
-                            bantuan="Cari dari nama kepala, alamat, atau nomor KK lengkap. Kosongkan bila belum terdaftar dalam KK."
+                            bantuan="Kosongkan bila belum terdaftar dalam KK."
                         >
                             {form.data.keluarga_id !== '' ? (
                                 <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border border-input px-3 py-2">
@@ -684,7 +687,7 @@ export default function Form() {
                             />
                         </Kolom>
                     </div>
-                    <div className="mt-4 flex flex-col gap-3">
+                    <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-3">
                         {(
                             [
                                 ['domisili_luar', 'Domisili di luar desa'],
@@ -718,7 +721,7 @@ export default function Form() {
                     className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-6"
                 >
                     <h2 className="text-lg font-bold">Data Tambahan</h2>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div className="mt-4 grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                         <Kolom id="nama_ayah" label="Nama ayah (opsional)" galat={galat.nama_ayah}>
                             <Input
                                 id="nama_ayah"
@@ -753,13 +756,14 @@ export default function Form() {
                                     className="size-24 rounded-md border border-border object-cover"
                                 />
                             )}
-                            <Input
+                            <PilihBerkas
                                 id="foto"
-                                type="file"
                                 accept="image/jpeg,image/png,image/webp"
-                                aria-invalid={Boolean(galat.foto)}
-                                onChange={(e) =>
-                                    form.setData('foto', e.target.files?.[0] ?? null)
+                                berkas={form.data.foto}
+                                ariaInvalid={Boolean(galat.foto)}
+                                teksKosong="Belum ada foto dipilih"
+                                onPilih={(berkas) =>
+                                    form.setData('foto', berkas)
                                 }
                             />
                             <p className="text-sm text-muted-foreground">

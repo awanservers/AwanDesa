@@ -432,9 +432,8 @@ export default function Form() {
                                         </label>
                                         <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="destructive-outline"
                                             size="sm"
-                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                             onClick={() =>
                                                 form.setData(
                                                     'field_tambahan',

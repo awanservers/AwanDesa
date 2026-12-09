@@ -56,6 +56,24 @@ export function formatTanggal(iso: string | null): string {
     });
 }
 
+/** Tanggal + jam Indonesia eksplisit, mis. "9 Desember 2026 pukul 23.05". */
+export function formatTanggalWaktu(iso: string | null): string {
+    if (!iso) {
+        return '-';
+    }
+    const waktu = new Date(iso);
+    if (Number.isNaN(waktu.getTime())) {
+        return iso;
+    }
+    return waktu.toLocaleString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
+
 export const LABEL_PERISTIWA: Record<string, string> = {
     lahir: 'Kelahiran',
     meninggal: 'Meninggal dunia',

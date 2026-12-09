@@ -173,7 +173,7 @@ export default function Detail() {
                                             {izin.penduduk_lihat ? (
                                                 <Link
                                                     href={`/penduduk/${anggota.id}`}
-                                                    className="underline-offset-4 hover:underline"
+                                                    className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                                 >
                                                     {anggota.nama}
                                                 </Link>

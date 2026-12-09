@@ -65,7 +65,11 @@ export function tanggalIndonesia(iso: string): string {
 
 /*
  * Grafik batang CSS dari angka yang sama dengan tabel pendampingnya.
- * Batang hanya untuk perbandingan cepat; nilai persis selalu terbaca
+ * Lebar batang adalah persen sebenarnya dari total penduduk aktif:
+ * trek penuh berarti 100%, jadi kategori 37,9% hanya mengisi 37,9%
+ * trek, bukan memenuhi trek karena ia yang terbesar. Kategori
+ * berjumlah nol tetap tampil dengan trek kosong, sama seperti di
+ * tabel, supaya tidak hilang diam-diam. Nilai persis selalu terbaca
  * sebagai teks dan di tabel, sehingga tidak bergantung pada warna
  * atau panjang batang saja.
  */
@@ -88,13 +92,10 @@ export function GrafikKategori({
         );
     }
 
-    const terbesar = Math.max(...baris.map((satu) => satu.jumlah), 1);
-    const tampil = baris.filter((satu) => satu.jumlah > 0);
-
     return (
         <div>
             <ul className="space-y-3" aria-label={`Grafik ${judul}`}>
-                {tampil.map((satu) => (
+                {baris.map((satu) => (
                     <li
                         key={satu.id}
                         className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1"
@@ -115,7 +116,7 @@ export function GrafikKategori({
                             <span
                                 className="block h-full rounded-full bg-primary"
                                 style={{
-                                    width: `${Math.max((satu.jumlah / terbesar) * 100, 2)}%`,
+                                    width: `${Math.min(Math.max(satu.persen, 0), 100)}%`,
                                 }}
                             />
                         </span>
