@@ -245,4 +245,27 @@ class AuditLogTest extends TestCase
 
         return AuditLog::sole();
     }
+
+    public function test_audit_menyamarkan_kunci_sensitif_di_semua_tingkat(): void
+    {
+        $user = User::factory()->create();
+        $dusun = Dusun::factory()->create();
+        Audit::catat($user, 'ubah', $dusun, [
+            'nama' => ['Lama', 'Baru'],
+            'password' => ['sandi-lama', 'sandi-baru'],
+            'token_pemulihan' => [null, 'token-rahasia'],
+            'rincian' => ['api_key' => 'kunci-rahasia', 'catatan' => 'aman'],
+        ]);
+
+        $perubahan = AuditLog::sole()->perubahan;
+        $this->assertSame(['Lama', 'Baru'], $perubahan['nama']);
+        $this->assertSame('[disamarkan]', $perubahan['password']);
+        $this->assertSame('[disamarkan]', $perubahan['token_pemulihan']);
+        $this->assertSame('[disamarkan]', $perubahan['rincian']['api_key']);
+        $this->assertSame('aman', $perubahan['rincian']['catatan']);
+        $this->assertStringNotContainsString(
+            'rahasia',
+            (string) json_encode($perubahan),
+        );
+    }
 }
