@@ -22,7 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(
             fn (Request $request): string => route('login')
         );
-        $middleware->redirectUsersTo('/');
+        // Pengguna yang sudah login dan membuka halaman tamu (login)
+        // diarahkan ke panel; akar adalah halaman publik.
+        $middleware->redirectUsersTo('/admin');
         $middleware->alias([
             'admin' => EnsureAdmin::class,
         ]);
