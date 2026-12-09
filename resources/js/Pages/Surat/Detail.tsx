@@ -260,12 +260,12 @@ export default function Detail() {
                         template dan nilai isian selalu di-escape di
                         sana saat surat diterbitkan. */}
                     <div
-                        className="mt-6 text-[11.5pt] leading-relaxed break-words [&>p]:mb-3 [&>p]:text-justify"
+                        className="isi-surat mt-6 text-[11.5pt] leading-relaxed break-words"
                         dangerouslySetInnerHTML={{ __html: surat.isi_html }}
                     />
                     <div className="mt-8 flex justify-end">
-                        <div className="w-64 max-w-full">
-                            <p>
+                        <div className="w-fit max-w-full">
+                            <p className="whitespace-nowrap">
                                 {surat.kop.nama_desa ?? 'Desa'},{' '}
                                 {surat.tanggal_label}
                             </p>
