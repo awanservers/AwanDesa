@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Artikel;
 use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
@@ -103,7 +104,7 @@ class UpdateTest extends TestCase
     public function test_update_paket_checksum_salah_ditolak_tanpa_migrasi(): void
     {
         $this->actingAs(User::factory()->admin()->create())
-            ->post('/pengaturan/update', [
+            ->post('/admin/pengaturan/update', [
                 'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"], checksumRusak: true),
             ])
             ->assertSessionHasErrors('paket');
@@ -117,7 +118,7 @@ class UpdateTest extends TestCase
     public function test_update_valid_tanpa_backup_pengaman_ditolak(): void
     {
         $this->actingAs(User::factory()->admin()->create())
-            ->post('/pengaturan/update', [
+            ->post('/admin/pengaturan/update', [
                 'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
             ])
             ->assertSessionHasErrors('backup_pengaman');
@@ -134,7 +135,7 @@ class UpdateTest extends TestCase
         $admin = User::factory()->admin()->create();
         $pengaman = $this->buatPengaman();
 
-        $this->actingAs($admin)->post('/pengaturan/update', [
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket([
                 'app/Contoh.php' => "<?php // baru\n",
                 'app/Baru.php' => "<?php // berkas baru\n",
@@ -146,6 +147,45 @@ class UpdateTest extends TestCase
         $this->assertFileExists("{$this->akar}/aplikasi/app/Baru.php");
         $this->assertSame('1.1.0', PengaturanDesa::current()->versi_terpasang);
         $this->assertDatabaseHas('audit_log', ['aksi' => 'update.terpasang']);
+    }
+
+    public function test_update_tidak_menyentuh_foto_dan_data_konten(): void
+    {
+        // Foto konten publik dan baris artikelnya adalah data desa,
+        // bukan berkas aplikasi: paket update tidak boleh menimpa
+        // path storage, dan update sah tidak mengubahnya.
+        File::ensureDirectoryExists("{$this->akar}/publik/konten/artikel");
+        File::put(
+            "{$this->akar}/publik/konten/artikel/sampul.jpg",
+            'foto-sampul-artikel'
+        );
+        Artikel::factory()->terbit()->create([
+            'judul' => 'Panen Raya',
+            'foto_sampul_path' => 'konten/artikel/sampul.jpg',
+        ]);
+        $admin = User::factory()->admin()->create();
+        $pengaman = $this->buatPengaman();
+
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
+            'paket' => $this->paket([
+                'storage/app/public/konten/artikel/sampul.jpg' => 'timpaan',
+            ]),
+            'backup_pengaman' => $pengaman,
+        ])->assertSessionHasErrors('paket');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
+            'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            'foto-sampul-artikel',
+            File::get("{$this->akar}/publik/konten/artikel/sampul.jpg")
+        );
+        $this->assertDatabaseHas('artikel', [
+            'judul' => 'Panen Raya',
+            'foto_sampul_path' => 'konten/artikel/sampul.jpg',
+        ]);
     }
 
     public function test_update_versi_tidak_lebih_baru_dan_path_terlarang_ditolak(): void
@@ -160,12 +200,12 @@ class UpdateTest extends TestCase
             $this->paket(['storage/app/jahat.php' => 'x']),
             $this->paket(['app/Contoh.php' => 'x'], versi: 'bukan-versi'),
         ] as $paket) {
-            $this->actingAs($admin)->post('/pengaturan/update', [
+            $this->actingAs($admin)->post('/admin/pengaturan/update', [
                 'paket' => $paket, 'backup_pengaman' => $pengaman,
             ])->assertSessionHasErrors('paket');
         }
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/.env");
-        $this->assertSame('0.2.4', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.3.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_migrasi_gagal_mengembalikan_berkas_dan_menunjuk_backup(): void
@@ -176,7 +216,7 @@ class UpdateTest extends TestCase
             migrator: fn () => throw new RuntimeException('migrasi meledak'),
         ));
 
-        $respons = $this->actingAs($admin)->post('/pengaturan/update', [
+        $respons = $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket([
                 'app/Contoh.php' => "<?php // baru\n",
                 'app/Baru.php' => "<?php // berkas baru\n",
@@ -188,7 +228,7 @@ class UpdateTest extends TestCase
         $this->assertStringContainsString($pengaman, $pesan);
         $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/app/Baru.php");
-        $this->assertSame('0.2.4', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.3.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_tanda_tangan_wajib_bila_kunci_publik_dikonfigurasi(): void
@@ -197,14 +237,14 @@ class UpdateTest extends TestCase
         $pengaman = $this->buatPengaman();
 
         // Tanpa tanda tangan: ditolak.
-        $this->actingAs($admin)->post('/pengaturan/update', [
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket(['app/Contoh.php' => '<?php // baru
 '], manifestTambahan: ['tanda_tangan' => '']),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
 
         // Tanda tangan benar (bawaan helper): diterima.
-        $this->actingAs($admin)->post('/pengaturan/update', [
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket(['app/Contoh.php' => '<?php // baru
 ']),
             'backup_pengaman' => $pengaman,
@@ -218,19 +258,19 @@ class UpdateTest extends TestCase
         $pengaman = $this->buatPengaman();
         config(['awandesa.update_public_key' => null]);
 
-        $this->actingAs($admin)->post('/pengaturan/update', [
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket(['app/Contoh.php' => '<?php // baru
 ']),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
-        $this->assertSame('0.2.4', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.3.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_paket_update_kosong_ditolak(): void
     {
         $admin = User::factory()->admin()->create();
         $pengaman = $this->buatPengaman();
-        $this->actingAs($admin)->post('/pengaturan/update', [
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket([]),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
@@ -243,14 +283,14 @@ class UpdateTest extends TestCase
         $pengaman = $this->buatPengaman();
 
         parent::actingAs($admin);
-        $this->post('/pengaturan/update', [
+        $this->post('/admin/pengaturan/update', [
             'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
             'backup_pengaman' => $pengaman,
-        ])->assertRedirect('/konfirmasi-kata-sandi');
-        $this->from('/pengaturan/update')->get('/konfirmasi-kata-sandi')->assertOk();
-        $this->post('/konfirmasi-kata-sandi', ['password' => 'password'])
-            ->assertRedirect('/pengaturan/update');
-        $this->post('/pengaturan/update', [
+        ])->assertRedirect('/admin/konfirmasi-kata-sandi');
+        $this->from('/admin/pengaturan/update')->get('/admin/konfirmasi-kata-sandi')->assertOk();
+        $this->post('/admin/konfirmasi-kata-sandi', ['password' => 'password'])
+            ->assertRedirect('/admin/pengaturan/update');
+        $this->post('/admin/pengaturan/update', [
             'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasNoErrors();
@@ -277,7 +317,7 @@ class UpdateTest extends TestCase
             },
         ));
 
-        $this->actingAs($admin)->post('/pengaturan/update', [
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
             'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasNoErrors();
