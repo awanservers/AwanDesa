@@ -6,6 +6,7 @@ use App\Models\Dusun;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Support\Audit;
+use App\Support\NamaWilayah;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -283,7 +284,8 @@ class WilayahController extends Controller
             'nama.max' => "Nama maksimal {$maks} karakter.",
         ]);
 
-        $nama = trim($validated['nama']);
+        // "Dusun Krajan" tersimpan "Krajan" agar tidak tampil dobel.
+        $nama = NamaWilayah::normalisasi('dusun', $validated['nama']);
         if ($nama === '') {
             throw ValidationException::withMessages([
                 'nama' => 'Nama wajib diisi.',
@@ -312,7 +314,12 @@ class WilayahController extends Controller
             'nama.max' => 'Nama maksimal 50 karakter.',
         ]);
 
-        $nama = trim($validated['nama']);
+        // Anak dusun adalah RW, anak RW adalah RT; awalan jenisnya
+        // ("RW 001", "RT 099") tidak ikut tersimpan.
+        $nama = NamaWilayah::normalisasi(
+            $tabelInduk === 'dusun' ? 'rw' : 'rt',
+            $validated['nama'],
+        );
         if ($nama === '') {
             throw ValidationException::withMessages([
                 'nama' => 'Nama wajib diisi.',
