@@ -112,7 +112,9 @@ export default function Dashboard({
                         {angka(ringkasan.jumlah_rt)} RT.
                     </p>
 
-                    <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                    {/* items-start: kartu dusun setinggi isinya,
+                        tidak meregang mengikuti dua kartu kanan. */}
+                    <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
                         <Card>
                             <CardHeader>
                                 <CardTitle>
