@@ -21,7 +21,7 @@ class JenisSuratControllerTest extends TestCase
         return array_merge([
             'nama' => 'Surat Keterangan Bepergian',
             'kode_klasifikasi' => '470',
-            'template_redaksi' => "Yang bertanda tangan menerangkan bahwa {{nama}} "
+            'template_redaksi' => 'Yang bertanda tangan menerangkan bahwa {{nama}} '
                 ."bermaksud bepergian ke {{isian_tujuan}}.\n\n"
                 .'Surat ini dibuat untuk keperluan {{keperluan}}.',
             'field_tambahan' => [
@@ -67,14 +67,14 @@ class JenisSuratControllerTest extends TestCase
         // tanpa izin kelola jenis.
         $operator = User::factory()->operatorDenganIzin(['surat.lihat', 'surat.tambah'])->create();
 
-        $this->actingAs($operator)->get('/surat/jenis')->assertForbidden();
-        $this->actingAs($operator)->get('/surat/jenis/tambah')->assertForbidden();
-        $this->actingAs($operator)->post('/surat/jenis', $this->muatanSah())->assertForbidden();
-        $this->actingAs($operator)->get("/surat/jenis/{$jenis->id}/ubah")->assertForbidden();
-        $this->actingAs($operator)->put("/surat/jenis/{$jenis->id}", $this->muatanSah())->assertForbidden();
-        $this->actingAs($operator)->post("/surat/jenis/{$jenis->id}/nonaktifkan")->assertForbidden();
-        $this->actingAs($operator)->post("/surat/jenis/{$jenis->id}/aktifkan")->assertForbidden();
-        $this->actingAs($operator)->delete("/surat/jenis/{$jenis->id}")->assertForbidden();
+        $this->actingAs($operator)->get('/admin/surat/jenis')->assertForbidden();
+        $this->actingAs($operator)->get('/admin/surat/jenis/tambah')->assertForbidden();
+        $this->actingAs($operator)->post('/admin/surat/jenis', $this->muatanSah())->assertForbidden();
+        $this->actingAs($operator)->get("/admin/surat/jenis/{$jenis->id}/ubah")->assertForbidden();
+        $this->actingAs($operator)->put("/admin/surat/jenis/{$jenis->id}", $this->muatanSah())->assertForbidden();
+        $this->actingAs($operator)->post("/admin/surat/jenis/{$jenis->id}/nonaktifkan")->assertForbidden();
+        $this->actingAs($operator)->post("/admin/surat/jenis/{$jenis->id}/aktifkan")->assertForbidden();
+        $this->actingAs($operator)->delete("/admin/surat/jenis/{$jenis->id}")->assertForbidden();
 
         $this->assertSame(8, JenisSurat::count());
         $this->assertTrue($jenis->fresh()->aktif);
@@ -87,7 +87,7 @@ class JenisSuratControllerTest extends TestCase
         $pengelola = $this->pengelola();
         $jenis = JenisSurat::where('kunci_baku', 'kematian')->firstOrFail();
 
-        $this->actingAs($pengelola)->get('/surat/jenis')
+        $this->actingAs($pengelola)->get('/admin/surat/jenis')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Jenis/Index')
@@ -96,7 +96,7 @@ class JenisSuratControllerTest extends TestCase
                 ->where('jenis.0.baku', true)
                 ->where('jenis.0.jumlah_surat', 0));
 
-        $this->actingAs($pengelola)->get('/surat/jenis/tambah')
+        $this->actingAs($pengelola)->get('/admin/surat/jenis/tambah')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Jenis/Form')
@@ -104,7 +104,7 @@ class JenisSuratControllerTest extends TestCase
                 ->has('placeholder', 20)
                 ->where('placeholder.0.nama', 'nama'));
 
-        $this->actingAs($pengelola)->get("/surat/jenis/{$jenis->id}/ubah")
+        $this->actingAs($pengelola)->get("/admin/surat/jenis/{$jenis->id}/ubah")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Jenis/Form')
@@ -119,10 +119,10 @@ class JenisSuratControllerTest extends TestCase
 
         // kunci_baku kiriman tidak pernah dipercaya: jenis buatan desa
         // selalu bukan baku walau kuncinya meniru katalog.
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'kunci_baku' => 'domisili',
             'izinkan_nonaktif' => true,
-        ]))->assertRedirect('/surat/jenis')->assertSessionHasNoErrors();
+        ]))->assertRedirect('/admin/surat/jenis')->assertSessionHasNoErrors();
 
         $jenis = JenisSurat::where('nama', 'Surat Keterangan Bepergian')->firstOrFail();
         $this->assertNull($jenis->kunci_baku);
@@ -140,7 +140,7 @@ class JenisSuratControllerTest extends TestCase
     {
         $pengelola = $this->pengelola();
 
-        $respons = $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $respons = $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'template_redaksi' => 'Halo {{nama}}, email {{alamat_email}} dan {{isian_belum_ada}}.',
         ]));
         $respons->assertSessionHasErrors('template_redaksi');
@@ -152,10 +152,10 @@ class JenisSuratControllerTest extends TestCase
 
         // Grammar ketat Task 3: kurung tunggal dan newline di dalam
         // kurung juga ditolak, bukan lolos lalu tidak ter-render.
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'template_redaksi' => 'Halo {nama}.',
         ]))->assertSessionHasErrors('template_redaksi');
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'template_redaksi' => "Halo {{\nnama}}.",
         ]))->assertSessionHasErrors('template_redaksi');
     }
@@ -167,7 +167,7 @@ class JenisSuratControllerTest extends TestCase
         // Kunci di luar [a-z0-9_]+ tidak akan pernah cocok grammar
         // placeholder render.
         foreach (['Nama Tujuan', 'nama-tujuan', 'TUJUAN', ''] as $kunci) {
-            $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+            $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
                 'template_redaksi' => 'Halo {{nama}}.',
                 'field_tambahan' => [
                     ['kunci' => $kunci, 'label' => 'Tujuan', 'tipe' => 'teks', 'wajib' => true],
@@ -176,7 +176,7 @@ class JenisSuratControllerTest extends TestCase
         }
 
         // Kunci ganda dalam satu jenis.
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'field_tambahan' => [
                 ['kunci' => 'tujuan', 'label' => 'Tujuan', 'tipe' => 'teks', 'wajib' => true],
                 ['kunci' => 'tujuan', 'label' => 'Tujuan lain', 'tipe' => 'teks', 'wajib' => true],
@@ -184,7 +184,7 @@ class JenisSuratControllerTest extends TestCase
         ]))->assertSessionHasErrors('field_tambahan');
 
         // Tipe di luar teks/tanggal/angka.
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'field_tambahan' => [
                 ['kunci' => 'tujuan', 'label' => 'Tujuan', 'tipe' => 'berkas', 'wajib' => true],
             ],
@@ -192,7 +192,7 @@ class JenisSuratControllerTest extends TestCase
 
         // Field yang dirujuk redaksi wajib diisi, agar surat tidak
         // tercetak dengan lubang kosong.
-        $respons = $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $respons = $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'field_tambahan' => [
                 ['kunci' => 'tujuan', 'label' => 'Tujuan bepergian', 'tipe' => 'teks', 'wajib' => false],
             ],
@@ -209,14 +209,14 @@ class JenisSuratControllerTest extends TestCase
         $pengelola = $this->pengelola();
         KatalogJenisSurat::sinkronkan();
 
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah(['nama' => '']))
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah(['nama' => '']))
             ->assertSessionHasErrors('nama');
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah(['kode_klasifikasi' => '']))
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah(['kode_klasifikasi' => '']))
             ->assertSessionHasErrors('kode_klasifikasi');
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah(['template_redaksi' => '']))
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah(['template_redaksi' => '']))
             ->assertSessionHasErrors('template_redaksi');
         // Nama sama dengan jenis yang ada (beda huruf besar saja).
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah([
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah([
             'nama' => 'surat keterangan domisili',
         ]))->assertSessionHasErrors('nama');
     }
@@ -231,7 +231,7 @@ class JenisSuratControllerTest extends TestCase
         // Redaksi/kode/nama jenis baku boleh diubah admin, tetapi
         // izinkan_nonaktif dan kunci_baku terkunci di server walau
         // kiriman formulir memalsukannya.
-        $this->actingAs($pengelola)->put("/surat/jenis/{$kematian->id}", [
+        $this->actingAs($pengelola)->put("/admin/surat/jenis/{$kematian->id}", [
             'nama' => 'Surat Keterangan Kematian',
             'kode_klasifikasi' => '474.1',
             'template_redaksi' => $kematian->template_redaksi,
@@ -240,7 +240,7 @@ class JenisSuratControllerTest extends TestCase
             'kunci_baku' => 'domisili',
             'aktif' => true,
             'urutan' => $kematian->urutan,
-        ])->assertRedirect('/surat/jenis')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/surat/jenis')->assertSessionHasNoErrors();
 
         $kematian->refresh();
         $this->assertSame('474.1', $kematian->kode_klasifikasi);
@@ -250,7 +250,7 @@ class JenisSuratControllerTest extends TestCase
             'aksi' => 'jenis_surat_diubah', 'model_id' => $kematian->id,
         ]);
 
-        $this->actingAs($pengelola)->put("/surat/jenis/{$domisili->id}", [
+        $this->actingAs($pengelola)->put("/admin/surat/jenis/{$domisili->id}", [
             'nama' => 'Surat Keterangan Domisili',
             'kode_klasifikasi' => '470',
             'template_redaksi' => $domisili->template_redaksi,
@@ -271,8 +271,8 @@ class JenisSuratControllerTest extends TestCase
         KatalogJenisSurat::sinkronkan();
         $umum = JenisSurat::where('kunci_baku', 'umum')->firstOrFail();
 
-        $this->actingAs($pengelola)->delete("/surat/jenis/{$umum->id}")
-            ->assertRedirect('/surat/jenis')->assertSessionHasNoErrors();
+        $this->actingAs($pengelola)->delete("/admin/surat/jenis/{$umum->id}")
+            ->assertRedirect('/admin/surat/jenis')->assertSessionHasNoErrors();
 
         $this->assertNull(JenisSurat::find($umum->id));
         $this->assertDatabaseHas('jenis_surat_baku_terhapus', ['kunci_baku' => 'umum']);
@@ -293,7 +293,7 @@ class JenisSuratControllerTest extends TestCase
         $domisili = JenisSurat::where('kunci_baku', 'domisili')->firstOrFail();
         $this->buatSurat($domisili, $pengelola);
 
-        $respons = $this->actingAs($pengelola)->delete("/surat/jenis/{$domisili->id}");
+        $respons = $this->actingAs($pengelola)->delete("/admin/surat/jenis/{$domisili->id}");
         $respons->assertSessionHasErrors('jenis');
         $this->assertStringContainsString(
             'Nonaktifkan saja',
@@ -302,14 +302,14 @@ class JenisSuratControllerTest extends TestCase
         $this->assertNotNull(JenisSurat::find($domisili->id));
         $this->assertDatabaseMissing('jenis_surat_baku_terhapus', ['kunci_baku' => 'domisili']);
 
-        $this->actingAs($pengelola)->post("/surat/jenis/{$domisili->id}/nonaktifkan")
-            ->assertRedirect('/surat/jenis')->assertSessionHasNoErrors();
+        $this->actingAs($pengelola)->post("/admin/surat/jenis/{$domisili->id}/nonaktifkan")
+            ->assertRedirect('/admin/surat/jenis')->assertSessionHasNoErrors();
         $this->assertFalse($domisili->fresh()->aktif);
         $this->assertDatabaseHas('audit_log', [
             'aksi' => 'jenis_surat_dinonaktifkan', 'model_id' => $domisili->id,
         ]);
 
-        $this->actingAs($pengelola)->post("/surat/jenis/{$domisili->id}/aktifkan")
+        $this->actingAs($pengelola)->post("/admin/surat/jenis/{$domisili->id}/aktifkan")
             ->assertSessionHasNoErrors();
         $this->assertTrue($domisili->fresh()->aktif);
         $this->assertDatabaseHas('audit_log', [
@@ -320,11 +320,11 @@ class JenisSuratControllerTest extends TestCase
     public function test_hapus_jenis_buatan_belum_terpakai_tanpa_tombstone(): void
     {
         $pengelola = $this->pengelola();
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah())
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah())
             ->assertSessionHasNoErrors();
         $jenis = JenisSurat::where('nama', 'Surat Keterangan Bepergian')->firstOrFail();
 
-        $this->actingAs($pengelola)->delete("/surat/jenis/{$jenis->id}")
+        $this->actingAs($pengelola)->delete("/admin/surat/jenis/{$jenis->id}")
             ->assertSessionHasNoErrors();
         $this->assertNull(JenisSurat::find($jenis->id));
         $this->assertDatabaseCount('jenis_surat_baku_terhapus', 0);
@@ -333,13 +333,13 @@ class JenisSuratControllerTest extends TestCase
     public function test_ubah_label_dan_tipe_field_tanpa_ganti_kunci_tercatat_audit(): void
     {
         $pengelola = $this->pengelola();
-        $this->actingAs($pengelola)->post('/surat/jenis', $this->muatanSah())
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $this->muatanSah())
             ->assertSessionHasNoErrors();
         $jenis = JenisSurat::where('nama', 'Surat Keterangan Bepergian')->firstOrFail();
 
         // Kunci tetap 'tujuan', hanya label dan tipe yang berubah:
         // tetap perubahan nyata dan wajib masuk audit.
-        $this->actingAs($pengelola)->put("/surat/jenis/{$jenis->id}", $this->muatanSah([
+        $this->actingAs($pengelola)->put("/admin/surat/jenis/{$jenis->id}", $this->muatanSah([
             'field_tambahan' => [
                 ['kunci' => 'tujuan', 'label' => 'Kota tujuan', 'tipe' => 'angka', 'wajib' => true],
             ],
@@ -360,7 +360,7 @@ class JenisSuratControllerTest extends TestCase
         // Store tanpa kedua kolom: default aktif true, izinkan false.
         $muatan = $this->muatanSah();
         unset($muatan['aktif'], $muatan['izinkan_nonaktif']);
-        $this->actingAs($pengelola)->post('/surat/jenis', $muatan)
+        $this->actingAs($pengelola)->post('/admin/surat/jenis', $muatan)
             ->assertSessionHasNoErrors();
         $jenis = JenisSurat::where('nama', 'Surat Keterangan Bepergian')->firstOrFail();
         $this->assertTrue($jenis->aktif);
@@ -369,7 +369,7 @@ class JenisSuratControllerTest extends TestCase
         // Jenis buatan dinonaktifkan dan diizinkan untuk nonaktif,
         // lalu PUT tanpa kedua kolom tidak boleh mengubah keduanya.
         $jenis->update(['aktif' => false, 'izinkan_nonaktif' => true]);
-        $this->actingAs($pengelola)->put("/surat/jenis/{$jenis->id}", $muatan)
+        $this->actingAs($pengelola)->put("/admin/surat/jenis/{$jenis->id}", $muatan)
             ->assertSessionHasNoErrors();
         $jenis->refresh();
         $this->assertFalse($jenis->aktif);
@@ -389,7 +389,7 @@ class JenisSuratControllerTest extends TestCase
             $this->buatSurat($jenis, $pengelola);
         });
 
-        $respons = $this->actingAs($pengelola)->delete("/surat/jenis/{$umum->id}");
+        $respons = $this->actingAs($pengelola)->delete("/admin/surat/jenis/{$umum->id}");
         $respons->assertSessionHasErrors('jenis');
         $this->assertStringContainsString(
             'Nonaktifkan saja',
