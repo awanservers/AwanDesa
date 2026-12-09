@@ -14,12 +14,16 @@
 
 @push('gaya')
 <style>
-    .kontak-daftar { margin: 32px 0 0; max-width: 640px; }
+    .kontak-daftar {
+        margin: 32px 0 0; max-width: 680px; background: #ffffff;
+        border: 1px solid var(--garis); border-radius: 16px;
+        box-shadow: var(--bayang-kartu); padding: 6px 26px;
+    }
     .kontak-daftar .baris {
         display: grid; grid-template-columns: 180px 1fr; gap: 4px 24px;
         padding: 16px 0; border-bottom: 1px solid var(--garis);
     }
-    .kontak-daftar .baris:first-child { border-top: 2px solid var(--garis); }
+    .kontak-daftar .baris:last-child { border-bottom: 0; }
     .kontak-daftar dt { font-weight: 700; color: var(--navy); }
     .kontak-daftar dd { margin: 0; overflow-wrap: break-word; }
     .kontak-daftar a { display: inline-flex; align-items: center; min-height: 32px; }
