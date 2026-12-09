@@ -2,13 +2,13 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArchiveRestoreIcon,
     ChartColumnIcon,
+    EllipsisIcon,
     FileTextIcon,
     HouseIcon,
     IdCardIcon,
     LandmarkIcon,
     LogOutIcon,
     MapPinIcon,
-    MenuIcon,
     MoonIcon,
     NewspaperIcon,
     PackageOpenIcon,
@@ -19,7 +19,7 @@ import {
     UsersRoundIcon,
     XIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
 import { bersihkanSemuaDraf } from '@/lib/draf';
@@ -38,10 +38,20 @@ interface ItemMenu {
     ikon: typeof HouseIcon;
     /** Awalan URL yang menandai menu aktif, bila lebih luas dari href. */
     aktifPrefix?: string;
+    /** Label singkat untuk navigasi bawah HP. */
+    labelPendek?: string;
+    /** Menu utama navigasi bawah HP; sisanya masuk lembar Lainnya. */
+    utama?: boolean;
+}
+
+function itemAktif(item: ItemMenu, url: string): boolean {
+    return item.href === '/admin'
+        ? url === '/admin'
+        : url.startsWith(item.aktifPrefix ?? item.href);
 }
 
 const menuDasar: ItemMenu[] = [
-    { label: 'Beranda', href: '/admin', ikon: HouseIcon },
+    { label: 'Beranda', href: '/admin', ikon: HouseIcon, utama: true },
 ];
 
 /** Menu hanya rute nyata, tampil sesuai izin pengguna. */
@@ -50,7 +60,12 @@ function useMenu() {
     const izin = auth?.user?.izin ?? [];
     const menu: ItemMenu[] = [...menuDasar];
     if (izin.includes('penduduk.lihat')) {
-        menu.push({ label: 'Penduduk', href: '/admin/penduduk', ikon: UserRoundIcon });
+        menu.push({
+            label: 'Penduduk',
+            href: '/admin/penduduk',
+            ikon: UserRoundIcon,
+            utama: true,
+        });
     }
     if (izin.includes('keluarga.lihat')) {
         menu.push({ label: 'Keluarga', href: '/admin/keluarga', ikon: UsersRoundIcon });
@@ -80,6 +95,8 @@ function useMenu() {
                   : '/admin/surat/jenis',
             ikon: FileTextIcon,
             aktifPrefix: '/admin/surat',
+            labelPendek: 'Surat',
+            utama: true,
         });
     }
     if (izin.includes('konten.lihat')) {
@@ -88,6 +105,7 @@ function useMenu() {
             href: '/admin/konten/artikel',
             ikon: NewspaperIcon,
             aktifPrefix: '/admin/konten',
+            utama: true,
         });
     }
     if (izin.includes('statistik.lihat')) {
@@ -151,7 +169,13 @@ function TombolKeluar({ className }: { className?: string }) {
     );
 }
 
-function TombolTema({ className }: { className?: string }) {
+function TombolTema({
+    className,
+    ringkas = false,
+}: {
+    className?: string;
+    ringkas?: boolean;
+}) {
     const { tema, toggleTema } = useTheme();
     const gelap = tema === 'dark';
 
@@ -172,7 +196,7 @@ function TombolTema({ className }: { className?: string }) {
             ) : (
                 <MoonIcon className="size-5" aria-hidden="true" />
             )}
-            <span>{gelap ? 'Tema terang' : 'Tema gelap'}</span>
+            {!ringkas && <span>{gelap ? 'Tema terang' : 'Tema gelap'}</span>}
         </button>
     );
 }
@@ -196,10 +220,7 @@ function Navigasi({ onPindah }: { onPindah?: () => void }) {
         <nav aria-label="Menu utama">
             <ul className="flex flex-col gap-1">
                 {menu.map((item) => {
-                    const aktif =
-                        item.href === '/admin'
-                            ? url === '/admin'
-                            : url.startsWith(item.aktifPrefix ?? item.href);
+                    const aktif = itemAktif(item, url);
                     const Ikon = item.ikon;
 
                     return (
@@ -232,62 +253,122 @@ function Navigasi({ onPindah }: { onPindah?: () => void }) {
     );
 }
 
-interface AdminLayoutProps {
-    judul: string;
-    children: ReactNode;
-}
+/**
+ * Navigasi bawah HP ala aplikasi: menu utama sesuai izin plus
+ * Lainnya yang membuka lembar berisi menu sisanya, akun, dan Keluar.
+ * Sidebar hanya tampil di layar lebar.
+ */
+function NavigasiBawah() {
+    const { url, props } = usePage<PropsBersama>();
+    const { auth, versi_app } = props;
+    const menu = useMenu();
+    const utama = menu.filter((item) => item.utama);
+    const lainnya = menu.filter((item) => !item.utama);
+    const lainnyaAktif = lainnya.some((item) => itemAktif(item, url));
+    const [lembarTerbuka, setLembarTerbuka] = useState(false);
 
-export default function AdminLayout({ judul, children }: AdminLayoutProps) {
-    const { auth, versi_app } = usePage<PropsBersama>().props;
-    const [menuTerbuka, setMenuTerbuka] = useState(false);
+    useEffect(() => {
+        setLembarTerbuka(false);
+    }, [url]);
+
+    useEffect(() => {
+        if (!lembarTerbuka) {
+            return;
+        }
+        const onTombol = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setLembarTerbuka(false);
+            }
+        };
+        document.addEventListener('keydown', onTombol);
+        return () => document.removeEventListener('keydown', onTombol);
+    }, [lembarTerbuka]);
+
+    const kelasItem = (aktif: boolean) =>
+        cn(
+            'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors',
+            aktif
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                : 'text-sidebar-muted-foreground active:bg-sidebar-accent/60',
+        );
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <a
-                href="#isi"
-                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:text-primary-foreground"
-            >
-                Lewati ke isi
-            </a>
-
-            {/* Bilah atas HP: merek, tombol menu, dan toggle tema. */}
-            <header className="sticky top-0 z-40 bg-sidebar text-sidebar-foreground lg:hidden">
-                <div className="flex min-h-16 items-center justify-between gap-2 px-4">
-                    <Merek />
-                    <div className="flex items-center gap-2">
-                        <TombolTema className="border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
-                        <button
-                            type="button"
-                            onClick={() => setMenuTerbuka((v) => !v)}
-                            aria-expanded={menuTerbuka}
-                            aria-controls="menu-ponsel"
-                            aria-label={
-                                menuTerbuka ? 'Tutup menu' : 'Buka menu'
-                            }
-                            className="flex size-11 items-center justify-center rounded-md transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                        >
-                            {menuTerbuka ? (
-                                <XIcon className="size-6" aria-hidden="true" />
-                            ) : (
-                                <MenuIcon
-                                    className="size-6"
-                                    aria-hidden="true"
-                                />
-                            )}
-                        </button>
-                    </div>
-                </div>
-                {menuTerbuka && (
+        <div className="print:hidden lg:hidden">
+            {lembarTerbuka && (
+                <>
+                    <button
+                        type="button"
+                        aria-label="Tutup menu lainnya"
+                        onClick={() => setLembarTerbuka(false)}
+                        className="fixed inset-0 z-40 bg-black/50"
+                    />
                     <div
-                        id="menu-ponsel"
-                        className="border-t border-sidebar-border px-4 py-3"
+                        id="lembar-lainnya-panel"
+                        role="dialog"
+                        aria-label="Menu lainnya"
+                        className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-sidebar-border bg-sidebar p-3 text-sidebar-foreground shadow-2xl"
                     >
-                        <Navigasi onPindah={() => setMenuTerbuka(false)} />
+                        <div className="flex items-center justify-between px-1 pb-2">
+                            <p className="text-sm font-semibold">Menu lainnya</p>
+                            <button
+                                type="button"
+                                onClick={() => setLembarTerbuka(false)}
+                                aria-label="Tutup menu lainnya"
+                                className="flex size-10 items-center justify-center rounded-md transition-colors hover:bg-sidebar-accent"
+                            >
+                                <XIcon className="size-5" aria-hidden="true" />
+                            </button>
+                        </div>
+                        {lainnya.length > 0 ? (
+                            <nav aria-label="Menu lainnya">
+                                <ul className="grid grid-cols-2 gap-1.5">
+                                    {lainnya.map((item) => {
+                                        const aktif = itemAktif(item, url);
+                                        const Ikon = item.ikon;
+                                        return (
+                                            <li key={item.href}>
+                                                <Link
+                                                    href={item.href}
+                                                    onClick={() =>
+                                                        setLembarTerbuka(false)
+                                                    }
+                                                    aria-current={
+                                                        aktif
+                                                            ? 'page'
+                                                            : undefined
+                                                    }
+                                                    className={cn(
+                                                        'flex min-h-12 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors',
+                                                        aktif
+                                                            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                                            : 'text-sidebar-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+                                                    )}
+                                                >
+                                                    <Ikon
+                                                        className={cn(
+                                                            'size-5 shrink-0',
+                                                            aktif &&
+                                                                'text-sidebar-primary',
+                                                        )}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {item.label}
+                                                </Link>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </nav>
+                        ) : (
+                            <p className="px-1 py-2 text-sm text-sidebar-muted-foreground">
+                                Tidak ada menu tambahan untuk akun ini.
+                            </p>
+                        )}
                         {auth?.user && (
-                            <div className="mt-2 flex items-center justify-between gap-2 border-t border-sidebar-border pt-2">
-                                <p className="min-w-0 truncate text-sm">
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-sidebar-border pt-3">
+                                <p className="min-w-0 truncate px-1 text-sm font-semibold">
                                     {auth.user.name}
-                                    <span className="block truncate text-sidebar-muted-foreground">
+                                    <span className="block truncate font-normal text-sidebar-muted-foreground">
                                         {auth.user.username}
                                     </span>
                                 </p>
@@ -298,7 +379,96 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                             AwanDesa versi {versi_app}
                         </p>
                     </div>
-                )}
+                </>
+            )}
+
+            <nav
+                aria-label="Menu utama"
+                className="fixed inset-x-0 bottom-0 z-50 border-t border-sidebar-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-[0_-4px_24px_rgba(0,0,0,0.25)] backdrop-blur"
+            >
+                <ul className="mx-auto flex max-w-xl items-stretch gap-1 px-2 py-1.5">
+                    {utama.map((item) => {
+                        const aktif = itemAktif(item, url) && !lembarTerbuka;
+                        const Ikon = item.ikon;
+                        return (
+                            <li key={item.href} className="flex flex-1">
+                                <Link
+                                    href={item.href}
+                                    aria-current={aktif ? 'page' : undefined}
+                                    className={kelasItem(aktif)}
+                                >
+                                    <Ikon
+                                        className={cn(
+                                            'size-5 shrink-0',
+                                            aktif && 'text-sidebar-primary',
+                                        )}
+                                        aria-hidden="true"
+                                    />
+                                    {item.labelPendek ?? item.label}
+                                </Link>
+                            </li>
+                        );
+                    })}
+                    <li className="flex flex-1">
+                        <button
+                            type="button"
+                            onClick={() => setLembarTerbuka((v) => !v)}
+                            aria-expanded={lembarTerbuka}
+                            aria-controls="lembar-lainnya-panel"
+                            aria-current={
+                                lainnyaAktif && !lembarTerbuka
+                                    ? 'page'
+                                    : undefined
+                            }
+                            className={kelasItem(lainnyaAktif || lembarTerbuka)}
+                        >
+                            <EllipsisIcon
+                                className={cn(
+                                    'size-5 shrink-0',
+                                    (lainnyaAktif || lembarTerbuka) &&
+                                        'text-sidebar-primary',
+                                )}
+                                aria-hidden="true"
+                            />
+                            Lainnya
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    );
+}
+
+interface AdminLayoutProps {
+    judul: string;
+    children: ReactNode;
+}
+
+export default function AdminLayout({ judul, children }: AdminLayoutProps) {
+    const { auth, versi_app } = usePage<PropsBersama>().props;
+
+    return (
+        <div className="min-h-screen bg-background text-foreground">
+            <a
+                href="#isi"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:text-primary-foreground"
+            >
+                Lewati ke isi
+            </a>
+
+            {/* Bilah atas HP ringkas: merek, judul halaman, tema.
+                Navigasi pindah ke bar bawah ala aplikasi. */}
+            <header className="sticky top-0 z-40 bg-sidebar text-sidebar-foreground print:hidden lg:hidden">
+                <div className="flex min-h-14 items-center justify-between gap-2 px-4">
+                    <Merek />
+                    <p className="min-w-0 flex-1 truncate text-right text-sm font-medium text-sidebar-muted-foreground">
+                        {judul}
+                    </p>
+                    <TombolTema
+                        ringkas
+                        className="shrink-0 border-sidebar-border bg-transparent px-2.5 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    />
+                </div>
             </header>
 
             {/* Sidebar deep navy untuk layar lebar, sama di kedua tema. */}
@@ -333,10 +503,12 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                     <p className="text-base font-semibold">{judul}</p>
                     <TombolTema />
                 </header>
-                <main id="isi" className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+                <main id="isi" className="mx-auto w-full max-w-[88rem] px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 print:pb-6">
                     {children}
                 </main>
             </div>
+
+            <NavigasiBawah />
 
             <Toaster />
         </div>

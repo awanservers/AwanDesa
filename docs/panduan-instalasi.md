@@ -1,7 +1,7 @@
 # Panduan Instalasi AwanDesa di cPanel / DirectAdmin
 
 AwanDesa dipasang dari satu berkas zip rilis, misalnya
-`AwanDesa-v0.3.2.zip`. Server tidak memerlukan Node, Composer, atau
+`AwanDesa-v0.3.3.zip`. Server tidak memerlukan Node, Composer, atau
 queue worker. Semua kebutuhan aplikasi sudah ada di dalam zip.
 
 Waktu pemasangan sekitar 15 menit bila database dan domain sudah
@@ -43,7 +43,7 @@ aplikasi lain.
 1. Buka **File Manager**, masuk ke folder `public_html` domain yang
    akan dipakai. Untuk subdomain, masuk ke folder document root
    subdomain tersebut.
-2. Unggah `AwanDesa-v0.3.2.zip`, lalu ekstrak di folder itu
+2. Unggah `AwanDesa-v0.3.3.zip`, lalu ekstrak di folder itu
    (klik kanan, **Extract**). Setelah ekstrak, folder berisi antara
    lain `app`, `public`, `storage`, `vendor`, dan `.htaccess`.
    Hapus berkas zip setelah ekstrak selesai.
@@ -162,7 +162,7 @@ halaman masuk di `/login`:
    lewat `https://domain-desa.example/login` dengan akun admin;
    panel operator di `https://domain-desa.example/admin` harus
    tampil (Beranda/Dashboard), dan nomor versi aplikasi terlihat
-   di bagian bawah menu samping, misalnya "AwanDesa versi 0.3.2".
+   di bagian bawah menu samping, misalnya "AwanDesa versi 0.3.3".
 2. Buka menu **Wilayah** dan buat dusun pertama, atau buka
    **Penduduk**, lalu **Import**, unduh template Excel resmi, dan
    coba import data contoh dari template tersebut.

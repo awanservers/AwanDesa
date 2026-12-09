@@ -163,4 +163,29 @@ class PanelAdminTest extends TestCase
             route('verifikasi-surat', 'abc123')
         );
     }
+
+    public function test_navigasi_bawah_panel_hp_dan_lembar_lainnya(): void
+    {
+        // Permintaan pengguna v0.3.3: panel HP menu bawah ala
+        // aplikasi seperti publik, bukan hamburger.
+        $layout = file_get_contents(resource_path('js/layouts/AdminLayout.tsx'));
+
+        // Menu utama bawah sesuai izin + Lainnya; label Surat singkat.
+        foreach (["labelPendek: 'Surat'", 'utama: true', 'Lainnya', 'lembar-lainnya-panel'] as $penanda) {
+            $this->assertStringContainsString($penanda, $layout);
+        }
+        // Menu tanpa izin tidak tampil: menu dibangun dari izin dan
+        // dipisah utama/lainnya, bukan daftar tetap.
+        $this->assertStringContainsString("izin.includes('penduduk.lihat')", $layout);
+        $this->assertStringContainsString('menu.filter((item) => item.utama)', $layout);
+        $this->assertStringContainsString('menu.filter((item) => !item.utama)', $layout);
+        // Hamburger lama hilang, sidebar hanya layar lebar.
+        $this->assertStringNotContainsString('menu-ponsel', $layout);
+        $this->assertStringContainsString('hidden w-64', $layout);
+        $this->assertStringContainsString('lg:flex', $layout);
+        // Aman notch, ruang bawah isi, tidak ikut cetak.
+        $this->assertStringContainsString('safe-area-inset-bottom', $layout);
+        $this->assertStringContainsString('print:hidden lg:hidden', $layout);
+        $this->assertStringContainsString('print:pb-6', $layout);
+    }
 }
