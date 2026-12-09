@@ -1,6 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 
 import {
+    AksiCepatBeranda,
+    type IzinBeranda,
+} from '@/components/aksi-cepat-beranda';
+import {
     DaftarJumlah,
     GrafikKategori,
     angka,
@@ -21,8 +25,8 @@ import AdminLayout from '@/layouts/AdminLayout';
 interface DashboardProps {
     ringkasan: RingkasanStatistik;
     nama_desa: string | null;
-    izin: {
-        penduduk_tambah: boolean;
+    surat_terbit: number | null;
+    izin: IzinBeranda & {
         keluarga_lihat: boolean;
         penduduk_lihat: boolean;
     };
@@ -31,6 +35,7 @@ interface DashboardProps {
 export default function Dashboard({
     ringkasan,
     nama_desa,
+    surat_terbit,
     izin,
 }: DashboardProps) {
     const kosong =
@@ -72,6 +77,8 @@ export default function Dashboard({
                 </Button>
             </div>
 
+            <AksiCepatBeranda izin={izin} suratTerbit={surat_terbit} />
+
             {kosong ? (
                 <Card className="mt-6">
                     <CardContent>
@@ -79,15 +86,6 @@ export default function Dashboard({
                             keadaan="kosong"
                             judul="Data desa belum diisi"
                             keterangan="Dashboard menampilkan angka setelah penduduk dan keluarga dicatat. Mulai dari menambah penduduk pertama."
-                            aksi={
-                                izin.penduduk_tambah ? (
-                                    <Button asChild className="mt-2">
-                                        <Link href="/penduduk/tambah">
-                                            Tambah penduduk
-                                        </Link>
-                                    </Button>
-                                ) : undefined
-                            }
                         />
                     </CardContent>
                 </Card>
