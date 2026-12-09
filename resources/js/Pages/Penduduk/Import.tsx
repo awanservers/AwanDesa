@@ -2,6 +2,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { Kolom } from '@/components/kolom-form';
+import { PilihBerkas } from '@/components/pilih-berkas';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -232,13 +233,14 @@ export default function Import() {
                         galat={form.errors.berkas}
                         bantuan="Berkas disimpan sementara di penyimpanan privat dan dibersihkan setelah import selesai, gagal, atau dibatalkan."
                     >
-                        <input
+                        <PilihBerkas
                             id="berkas"
-                            type="file"
                             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm"
-                            onChange={(e) =>
-                                form.setData('berkas', e.target.files?.[0] ?? null)
+                            berkas={form.data.berkas}
+                            ariaInvalid={Boolean(form.errors.berkas)}
+                            teksKosong="Belum ada berkas Excel dipilih"
+                            onPilih={(berkas) =>
+                                form.setData('berkas', berkas)
                             }
                         />
                     </Kolom>
@@ -352,7 +354,18 @@ export default function Import() {
                         <h2 id="judul-pratinjau" className="text-lg font-semibold">
                             3. Pratinjau dan hasil: {job.nama_berkas}
                         </h2>
-                        <Badge>{LABEL_STATUS[job.status] ?? job.status}</Badge>
+                        <Badge
+                            variant={
+                                job.status === 'selesai'
+                                    ? 'sukses'
+                                    : job.status === 'gagal' ||
+                                        job.status === 'dibatalkan'
+                                      ? 'destructive'
+                                      : 'outline'
+                            }
+                        >
+                            {LABEL_STATUS[job.status] ?? job.status}
+                        </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                         Mode duplikat:{' '}
@@ -605,7 +618,7 @@ export default function Import() {
                                         <TableCell>
                                             <Link
                                                 href={`/penduduk/import/${item.id}`}
-                                                className="font-medium underline-offset-4 hover:underline"
+                                                className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                             >
                                                 {item.nama_berkas}
                                             </Link>
