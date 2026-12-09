@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
 use App\Models\Permission;
@@ -148,7 +149,7 @@ class UpdateTest extends TestCase
         $pengaman = $this->buatPengaman();
 
         foreach ([
-            $this->paket(['app/Contoh.php' => 'x'], versi: '1.0.0'),
+            $this->paket(['app/Contoh.php' => 'x'], versi: '0.2.0'),
             $this->paket(['.env' => 'APP_KEY=jahat']),
             $this->paket(['../jahat.php' => 'x']),
             $this->paket(['storage/app/jahat.php' => 'x']),
@@ -159,7 +160,7 @@ class UpdateTest extends TestCase
             ])->assertSessionHasErrors('paket');
         }
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/.env");
-        $this->assertSame('1.0.0', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.2.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_migrasi_gagal_mengembalikan_berkas_dan_menunjuk_backup(): void
@@ -182,7 +183,7 @@ class UpdateTest extends TestCase
         $this->assertStringContainsString($pengaman, $pesan);
         $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/app/Baru.php");
-        $this->assertSame('1.0.0', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.2.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_tanda_tangan_wajib_bila_kunci_publik_dikonfigurasi(): void
@@ -217,7 +218,7 @@ class UpdateTest extends TestCase
 ']),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
-        $this->assertSame('1.0.0', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.2.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_paket_update_kosong_ditolak(): void
@@ -267,6 +268,7 @@ class UpdateTest extends TestCase
                 ]);
                 KategoriReferensi::where('jenis', 'agama')
                     ->where('kode', 'hindu')->delete();
+                JenisSurat::where('kunci_baku', 'umum')->delete();
             },
         ));
 
@@ -279,6 +281,9 @@ class UpdateTest extends TestCase
         $this->assertDatabaseMissing('permissions', ['name' => 'keluarga.ekspor']);
         $this->assertDatabaseHas('kategori_referensi', [
             'jenis' => 'agama', 'kode' => 'hindu', 'aktif' => true,
+        ]);
+        $this->assertDatabaseHas('jenis_surat', [
+            'kunci_baku' => 'umum', 'aktif' => true,
         ]);
     }
 }
