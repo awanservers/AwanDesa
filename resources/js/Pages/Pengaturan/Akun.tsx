@@ -205,7 +205,7 @@ export default function Akun() {
                                 <TableCell>
                                     <Badge
                                         variant={
-                                            item.aktif ? 'default' : 'secondary'
+                                            item.aktif ? 'sukses' : 'outline'
                                         }
                                     >
                                         {item.aktif ? 'Aktif' : 'Nonaktif'}
