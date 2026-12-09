@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\KategoriReferensi as Kategori;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -63,18 +65,108 @@ class KategoriReferensi
         ],
     ];
 
+    /** @var array<string, string> jenis => label Bahasa Indonesia */
+    public const LABEL = [
+        'agama' => 'Agama',
+        'pendidikan' => 'Pendidikan',
+        'pekerjaan' => 'Pekerjaan',
+        'status_perkawinan' => 'Status Perkawinan',
+        'hubungan_keluarga' => 'Hubungan Keluarga',
+        'golongan_darah' => 'Golongan Darah',
+        'disabilitas' => 'Disabilitas',
+        'status_domisili' => 'Status Domisili',
+    ];
+
+    /** @var array<string, string> jenis => kolom penduduk pemakainya */
+    public const KOLOM_PENDUDUK = [
+        'agama' => 'agama_id',
+        'pendidikan' => 'pendidikan_id',
+        'pekerjaan' => 'pekerjaan_id',
+        'status_perkawinan' => 'status_perkawinan_id',
+        'hubungan_keluarga' => 'hubungan_keluarga_id',
+        'golongan_darah' => 'golongan_darah_id',
+        'disabilitas' => 'disabilitas_id',
+        'status_domisili' => 'status_domisili_id',
+    ];
+
+    /**
+     * Berapa baris penduduk (termasuk terhapus lunak, karena FK
+     * restrict) memakai kategori ini. Kategori terpakai tidak boleh
+     * dihapus permanen, hanya dinonaktifkan.
+     */
+    public static function jumlahTerpakai(Kategori $kategori): int
+    {
+        $kolom = self::KOLOM_PENDUDUK[$kategori->jenis] ?? null;
+        if ($kolom === null) {
+            return 0;
+        }
+
+        return DB::table('penduduk')->where($kolom, $kategori->id)->count();
+    }
+
     public static function kode(string $nama): string
     {
         return Str::slug($nama);
     }
 
+    /** Apakah kategori ini termasuk daftar baku jenisnya. */
+    public static function baku(Kategori $kategori): bool
+    {
+        foreach (self::BAKU[$kategori->jenis] ?? [] as $nama) {
+            if (self::kode($nama) === $kategori->kode) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Catat penghapusan keras kategori baku agar sinkronisasi
+     * update/restore tidak menghidupkannya lagi.
+     */
+    public static function catatTerhapus(Kategori $kategori): void
+    {
+        if (! self::baku($kategori) || ! Schema::hasTable('kategori_baku_terhapus')) {
+            return;
+        }
+        DB::table('kategori_baku_terhapus')->insertOrIgnore([
+            'jenis' => $kategori->jenis,
+            'kode' => $kategori->kode,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /** Admin membuat ulang kategori yang pernah dihapus: lupakan tombstone-nya. */
+    public static function lupakanTerhapus(string $jenis, string $kode): void
+    {
+        if (Schema::hasTable('kategori_baku_terhapus')) {
+            DB::table('kategori_baku_terhapus')
+                ->where('jenis', $jenis)->where('kode', $kode)->delete();
+        }
+    }
+
     /** Buat kategori awal yang belum ada; perubahan admin tidak ditimpa. */
     public static function sinkronkan(): void
     {
+        // Migrasi awal memanggil sinkronkan sebelum tabel tombstone
+        // dibuat; pada tahap itu belum ada penghapusan yang dicatat.
+        $terhapus = Schema::hasTable('kategori_baku_terhapus')
+            ? DB::table('kategori_baku_terhapus')
+                ->get(['jenis', 'kode'])
+                ->map(fn ($baris): string => $baris->jenis.'|'.$baris->kode)
+                ->flip()
+            : collect();
+
         foreach (self::BAKU as $jenis => $daftar) {
             foreach ($daftar as $urutan => $nama) {
+                $kode = self::kode($nama);
+                if ($terhapus->has($jenis.'|'.$kode)) {
+                    continue;
+                }
                 Kategori::firstOrCreate(
-                    ['jenis' => $jenis, 'kode' => self::kode($nama)],
+                    ['jenis' => $jenis, 'kode' => $kode],
                     ['nama' => $nama, 'urutan' => $urutan + 1, 'aktif' => true],
                 );
             }
@@ -84,6 +176,8 @@ class KategoriReferensi
     /** Ambil satu kategori baku, buat bila belum ada (untuk factory). */
     public static function ambil(string $jenis, string $nama): Kategori
     {
+        // Pembuatan eksplisit mengalahkan tombstone penghapusan lama.
+        self::lupakanTerhapus($jenis, self::kode($nama));
         $urutan = array_search($nama, self::BAKU[$jenis] ?? [], true);
 
         return Kategori::firstOrCreate(
