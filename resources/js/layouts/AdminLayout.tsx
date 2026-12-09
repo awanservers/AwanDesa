@@ -1,7 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     HouseIcon,
+    LandmarkIcon,
     LogOutIcon,
+    MapPinIcon,
     MenuIcon,
     MoonIcon,
     SunIcon,
@@ -11,6 +13,7 @@ import {
 import { useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
+import { bersihkanSemuaDrafPengaturan } from '@/lib/draf';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type { PropsBersama } from '@/types';
@@ -22,23 +25,39 @@ import type { PropsBersama } from '@/types';
  */
 const menuDasar = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
 
-/** Menu hanya rute nyata; Akun hanya tampil untuk admin. */
+/** Menu hanya rute nyata, tampil sesuai izin pengguna. */
 function useMenu() {
     const { auth } = usePage<PropsBersama>().props;
-    if (auth?.user?.peran === 'admin') {
-        return [
-            ...menuDasar,
-            { label: 'Akun Pengguna', href: '/pengaturan/akun', ikon: UsersIcon },
-        ];
+    const izin = auth?.user?.izin ?? [];
+    const menu = [...menuDasar];
+    if (izin.includes('wilayah.lihat')) {
+        menu.push({ label: 'Wilayah', href: '/wilayah', ikon: MapPinIcon });
     }
-    return menuDasar;
+    if (izin.includes('pengaturan.lihat')) {
+        menu.push({
+            label: 'Pengaturan Desa',
+            href: '/pengaturan/desa',
+            ikon: LandmarkIcon,
+        });
+    }
+    if (auth?.user?.peran === 'admin') {
+        menu.push({
+            label: 'Akun Pengguna',
+            href: '/pengaturan/akun',
+            ikon: UsersIcon,
+        });
+    }
+    return menu;
 }
 
 function TombolKeluar({ className }: { className?: string }) {
     return (
         <button
             type="button"
-            onClick={() => router.post('/logout')}
+            onClick={() => {
+                bersihkanSemuaDrafPengaturan();
+                router.post('/logout');
+            }}
             className={cn(
                 'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
                 className,
