@@ -71,6 +71,17 @@ function kertasTersimpan(): Kertas {
  * bawah nomor beserta alasan), bukan hanya banner layar, agar
  * cetakan ulangnya tidak beredar sebagai surat sah. Cetak ulang
  * dari arsip ditandai sebagai cetakan arsip di layar saja.
+ *
+ * Pas satu halaman: area cetak A4 sesudah margin @page hanya
+ * 267 mm, sedangkan jarak layar (leading 1,625, mt besar, ruang
+ * tanda tangan h-20, footer mt-10) membuat surat baku 270 mm
+ * sehingga footer QR terdorong ke halaman 2. Karena itu jarak
+ * cetak dirapatkan lewat varian print: (leading 1,5, margin
+ * antarblok lebih kecil, ruang tanda tangan h-16, QR 20 mm)
+ * tanpa mengecilkan huruf isi 11,5pt. Pembungkus min-h-screen
+ * juga dimatikan saat cetak (100vh setinggi kertas bisa
+ * menambah halaman kosong). Surat berredaksi sangat panjang
+ * tetap boleh mengalir ke halaman 2 secara wajar.
  */
 export default function Cetak(props: Props) {
     const { flash } = usePage<PropsBersama>().props;
@@ -121,7 +132,7 @@ export default function Cetak(props: Props) {
     }
 
     return (
-        <div className="min-h-screen bg-background text-foreground print:bg-white">
+        <div className="min-h-screen bg-background text-foreground print:min-h-0 print:bg-white">
             <Head
                 title={`Cetak ${props.jenis_nama ?? 'Surat'} ${props.nomor_lengkap ?? ''}`.trim()}
             />
@@ -284,7 +295,7 @@ export default function Cetak(props: Props) {
                         </div>
                     )}
                     <KopSurat kop={props.kop} />
-                    <h2 className="mt-6 text-center text-base font-bold tracking-wide uppercase underline sm:text-lg">
+                    <h2 className="mt-6 text-center text-base font-bold tracking-wide uppercase underline sm:text-lg print:mt-4">
                         {props.jenis_nama}
                     </h2>
                     <p className="mt-1 text-center text-sm">
@@ -306,10 +317,10 @@ export default function Cetak(props: Props) {
                         template dan nilai isian selalu di-escape di
                         sana saat surat diterbitkan. */}
                     <div
-                        className="isi-surat mt-6 text-[11.5pt] leading-relaxed break-words"
+                        className="isi-surat mt-6 text-[11.5pt] leading-relaxed break-words print:mt-4 print:leading-normal"
                         dangerouslySetInnerHTML={{ __html: props.isi_html }}
                     />
-                    <div className="mt-8 flex justify-end break-inside-avoid">
+                    <div className="mt-8 flex justify-end break-inside-avoid print:mt-6">
                         {/* Lebar mengikuti baris tempat-tanggal agar
                             tidak patah dua baris. */}
                         <div className="w-fit max-w-full">
@@ -321,21 +332,21 @@ export default function Cetak(props: Props) {
                                 <p>{props.penandatangan.keterangan}</p>
                             )}
                             <p>{props.penandatangan.jabatan}</p>
-                            <div aria-hidden="true" className="h-20" />
+                            <div aria-hidden="true" className="h-20 print:h-16" />
                             <p className="font-bold underline">
                                 {props.penandatangan.nama}
                             </p>
                         </div>
                     </div>
 
-                    <footer className="mt-10 flex items-end gap-3 break-inside-avoid">
+                    <footer className="mt-10 flex items-end gap-3 break-inside-avoid print:mt-6">
                         {qrUrl && (
                             <img
                                 src={qrUrl}
                                 alt={`QR verifikasi surat nomor ${props.nomor_lengkap ?? ''}`.trim()}
                                 width={88}
                                 height={88}
-                                className="size-[22mm] shrink-0"
+                                className="size-[22mm] shrink-0 print:size-[20mm]"
                             />
                         )}
                         <div className="min-w-0 text-[9pt] leading-snug">

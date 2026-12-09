@@ -264,6 +264,17 @@
     padding-left: 0.5rem;
 }
 
+/*
+ * Cetak: jarak antarparagraf dirapatkan agar surat baku pas satu
+ * halaman A4 (area cetak 267 mm); huruf tidak dikecilkan.
+ */
+@media print {
+    .isi-surat > p,
+    .isi-surat > table.tabel-identitas {
+        margin-bottom: 0.5rem;
+    }
+}
+
 /* Animasi dialog dan popover: singkat, hanya memandu perhatian ke
    elemen yang baru muncul. Dimatikan oleh aturan reduced-motion di atas. */
 @keyframes awandesa-masuk {
