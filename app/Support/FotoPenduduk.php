@@ -6,6 +6,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -18,21 +19,36 @@ class FotoPenduduk
 {
     private const MAKS_SISI = 1200;
 
+    /**
+     * Batas total piksel sebelum decode GD. Foto HP wajar (12 MP)
+     * lolos; berkas kecil berdimensi raksasa (decompression bomb)
+     * ditolak dari kepala berkasnya sebelum GD mengalokasikan
+     * memori sebesar dimensinya di hosting bersama.
+     */
+    private const MAKS_PIKSEL = 20_000_000;
+
     private const DIREKTORI = 'penduduk/foto';
 
     /**
-     * Proses dan simpan foto; mengembalikan path di disk privat.
+     * Proses dan simpan foto; mengembalikan path di disk tujuan.
      * Direktori dapat diganti modul lain (mis. foto perangkat desa)
-     * dengan perlakuan privat dan strip EXIF yang sama.
+     * dengan perlakuan privat dan strip EXIF yang sama. Foto konten
+     * publik memakai disk public lewat FotoKonten, tetap dengan
+     * encode ulang yang sama; foto penduduk tidak pernah ke sana.
      */
     public static function simpan(
         UploadedFile $berkas,
         string $direktori = self::DIREKTORI,
+        string $disk = 'privat',
+        string $kolomKesalahan = 'foto',
+        int $maksSisi = self::MAKS_SISI,
     ): string {
         $isi = self::encodeUlang(
             (string) file_get_contents($berkas->getRealPath()),
             $berkas->getMimeType(),
             $berkas->getRealPath(),
+            $kolomKesalahan,
+            $maksSisi,
         );
         $ekstensi = match ($berkas->getMimeType()) {
             'image/png' => 'png',
@@ -40,7 +56,20 @@ class FotoPenduduk
             default => 'jpg',
         };
         $path = $direktori.'/'.Str::uuid().'.'.$ekstensi;
-        Storage::disk('privat')->put($path, $isi);
+        // Disk dikonfigurasi throw=false, jadi kegagalan tulis
+        // (mis. folder tidak dapat ditulis) hanya tampak sebagai
+        // put=false. Tanpa cek ini pemanggil menyimpan path yang
+        // berkasnya tidak ada dan melaporkan sukses palsu.
+        try {
+            $tersimpan = Storage::disk($disk)->put($path, $isi);
+        } catch (Throwable) {
+            $tersimpan = false;
+        }
+        if ($tersimpan !== true) {
+            throw ValidationException::withMessages([
+                $kolomKesalahan => 'Foto gagal disimpan. Coba lagi; bila berulang, hubungi admin.',
+            ]);
+        }
 
         return $path;
     }
@@ -73,10 +102,13 @@ class FotoPenduduk
             try {
                 $isi = Storage::disk('privat')->get($path);
                 if ($isi !== null && self::memuatExif($isi)) {
-                    Storage::disk('privat')->put(
+                    $tersimpan = Storage::disk('privat')->put(
                         $path,
                         self::encodeUlang($isi, self::mimeDariPath($path)),
                     );
+                    if ($tersimpan !== true) {
+                        throw new RuntimeException('Gagal menulis foto privat.');
+                    }
                     $dipindah++;
                 }
             } catch (Throwable) {
@@ -100,10 +132,14 @@ class FotoPenduduk
         if ($isi === null) {
             return false;
         }
-        Storage::disk('privat')->put(
+        $tersimpan = Storage::disk('privat')->put(
             $path,
             self::encodeUlang($isi, self::mimeDariPath($path)),
         );
+        if ($tersimpan !== true) {
+            // Berkas publik jangan dihapus: itu satu-satunya salinan.
+            return false;
+        }
         Storage::disk('public')->delete($path);
 
         return true;
@@ -122,9 +158,15 @@ class FotoPenduduk
         return self::pindahDariPublik($path);
     }
 
+    /**
+     * Hapus foto privat (penduduk/perangkat) dari kedua disk.
+     * Path di luar kedua direktori itu — termasuk traversal seperti
+     * perangkat/foto/../../penduduk/foto/... dari data rusak atau
+     * hasil import — tidak pernah dihapus lewat jalur ini.
+     */
     public static function hapus(?string $path): void
     {
-        if ($path === null) {
+        if (! PathFoto::sah($path, ['penduduk/foto/', 'perangkat/foto/'])) {
             return;
         }
         Storage::disk('privat')->delete($path);
@@ -151,11 +193,30 @@ class FotoPenduduk
         string $mentah,
         ?string $mime,
         ?string $pathUntukExif = null,
+        string $kolomKesalahan = 'foto',
+        int $maksSisi = self::MAKS_SISI,
     ): string {
+        // Baca dimensi dari kepala berkas sebelum decode: SVG dan
+        // berkas bukan gambar tidak terbaca di sini, dan dimensi
+        // raksasa ditolak sebelum GD mengalokasikan memori.
+        $ukuran = @getimagesizefromstring($mentah);
+        if ($ukuran === false) {
+            throw ValidationException::withMessages([
+                $kolomKesalahan => 'Foto tidak dapat diproses. Gunakan gambar JPG, PNG, atau WebP yang valid.',
+            ]);
+        }
+        if ($ukuran[0] * $ukuran[1] > self::MAKS_PIKSEL) {
+            throw ValidationException::withMessages([
+                $kolomKesalahan => 'Foto terlalu besar: dimensinya melebihi '
+                    .intdiv(self::MAKS_PIKSEL, 1_000_000)
+                    .' megapiksel. Perkecil foto lalu unggah lagi.',
+            ]);
+        }
+
         $gambar = @imagecreatefromstring($mentah);
         if ($gambar === false) {
             throw ValidationException::withMessages([
-                'foto' => 'Foto tidak dapat diproses. Gunakan gambar JPG, PNG, atau WebP yang valid.',
+                $kolomKesalahan => 'Foto tidak dapat diproses. Gunakan gambar JPG, PNG, atau WebP yang valid.',
             ]);
         }
 
@@ -177,7 +238,7 @@ class FotoPenduduk
 
         $lebar = imagesx($gambar);
         $tinggi = imagesy($gambar);
-        $skala = min(1, self::MAKS_SISI / max($lebar, $tinggi));
+        $skala = min(1, $maksSisi / max($lebar, $tinggi));
         if ($skala < 1) {
             $kecil = imagescale(
                 $gambar,
@@ -208,7 +269,7 @@ class FotoPenduduk
 
         if (! $berhasil || $isi === false || $isi === '') {
             throw ValidationException::withMessages([
-                'foto' => 'Foto tidak dapat diproses. Gunakan gambar JPG, PNG, atau WebP yang valid.',
+                $kolomKesalahan => 'Foto tidak dapat diproses. Gunakan gambar JPG, PNG, atau WebP yang valid.',
             ]);
         }
 
