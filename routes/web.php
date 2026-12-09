@@ -10,6 +10,7 @@ use App\Http\Controllers\InstallerController;
 use App\Http\Controllers\KeluargaController;
 use App\Http\Controllers\PendudukController;
 use App\Http\Controllers\Pengaturan\AkunController;
+use App\Http\Controllers\Pengaturan\KategoriController;
 use App\Http\Controllers\Pengaturan\TemaController;
 use App\Http\Controllers\PengaturanDesaController;
 use App\Http\Controllers\PerangkatDesaController;
@@ -88,6 +89,28 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('can:pengaturan.ubah')
         ->name('pengaturan.desa.update');
 
+    // Kategori master penduduk: lihat/ubah mengikuti izin pengaturan
+    // (admin lolos keduanya). Hapus permanen hanya kategori yang
+    // belum dipakai; terpakai cukup dinonaktifkan (controller).
+    Route::get('/pengaturan/kategori', [KategoriController::class, 'index'])
+        ->middleware('can:pengaturan.lihat')
+        ->name('pengaturan.kategori.index');
+    Route::post('/pengaturan/kategori', [KategoriController::class, 'store'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.store');
+    Route::put('/pengaturan/kategori/{kategori}', [KategoriController::class, 'update'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.update');
+    Route::post('/pengaturan/kategori/{kategori}/nonaktifkan', [KategoriController::class, 'nonaktifkan'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.nonaktifkan');
+    Route::post('/pengaturan/kategori/{kategori}/aktifkan', [KategoriController::class, 'aktifkan'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.aktifkan');
+    Route::delete('/pengaturan/kategori/{kategori}', [KategoriController::class, 'destroy'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.destroy');
+
     // Wilayah berjenjang dusun, RW, RT; izin dicek per aksi.
     Route::get('/wilayah', [WilayahController::class, 'index'])
         ->middleware('can:wilayah.lihat')->name('wilayah.index');
@@ -119,7 +142,7 @@ Route::middleware('auth')->group(function (): void {
         ->middleware(['can:penduduk.ekspor', 'throttle:10,1'])
         ->name('penduduk.ekspor');
     Route::get('/penduduk/cari-keluarga', [PendudukController::class, 'cariKeluarga'])
-        ->name('penduduk.cari-keluarga');
+        ->middleware('throttle:cari')->name('penduduk.cari-keluarga');
     // Import Excel penduduk: izin khusus, pratinjau sebelum eksekusi.
     // Didaftarkan sebelum rute {penduduk} agar tidak tertangkap id.
     Route::get('/penduduk/import', [ImportPendudukController::class, 'index'])
@@ -168,7 +191,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/keluarga', [KeluargaController::class, 'index'])
         ->middleware('can:keluarga.lihat')->name('keluarga.index');
     Route::get('/keluarga/cari-anggota', [KeluargaController::class, 'cariAnggota'])
-        ->name('keluarga.cari-anggota');
+        ->middleware('throttle:cari')->name('keluarga.cari-anggota');
     Route::get('/keluarga/tambah', [KeluargaController::class, 'create'])
         ->middleware('can:keluarga.tambah')->name('keluarga.create');
     Route::post('/keluarga', [KeluargaController::class, 'store'])
@@ -187,7 +210,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/perangkat', [PerangkatDesaController::class, 'index'])
         ->middleware('can:perangkat.lihat')->name('perangkat.index');
     Route::get('/perangkat/cari-penduduk', [PerangkatDesaController::class, 'cariPenduduk'])
-        ->name('perangkat.cari-penduduk');
+        ->middleware('throttle:cari')->name('perangkat.cari-penduduk');
     Route::post('/perangkat', [PerangkatDesaController::class, 'store'])
         ->middleware('can:perangkat.tambah')->name('perangkat.store');
     // Foto di disk privat, hanya disajikan untuk izin perangkat.lihat.
