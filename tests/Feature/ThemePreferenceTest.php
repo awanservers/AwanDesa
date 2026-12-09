@@ -38,9 +38,8 @@ class ThemePreferenceTest extends TestCase
 
     public function test_tamu_tidak_bisa_mengubah_tema(): void
     {
-        // Halaman login belum ada (Task 4); tamu diarahkan ke beranda.
         $this->patch('/pengaturan/tema', ['tema' => 'light'])
-            ->assertRedirect('/');
+            ->assertRedirect('/login');
     }
 
     public function test_tema_akun_dibagikan_ke_inertia(): void
@@ -59,10 +58,12 @@ class ThemePreferenceTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->get('/')
+        // Beranda terproteksi; halaman login menerima auth.user null.
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/login')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Beranda')
+                ->component('Auth/Login')
                 ->where('auth.user', null));
     }
 
