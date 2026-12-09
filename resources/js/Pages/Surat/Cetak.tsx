@@ -66,9 +66,11 @@ function kertasTersimpan(): Kertas {
  * isinya persis saat terbit). Kertas selalu terang terlepas tema
  * panel; toolbar dan petunjuk hanya tampil di layar. QR dibuat
  * lokal di browser dari URL verifikasi, tanpa layanan luar, dan
- * tidak memuat NIK. Surat dibatalkan dicetak apa adanya dengan
- * peringatan di layar saja, kertas tidak diubah. Cetak ulang dari
- * arsip ditandai sebagai cetakan arsip di layar saja.
+ * tidak memuat NIK. Surat dibatalkan dicetak dengan tanda
+ * DIBATALKAN jelas di kertas (watermark melintang + stempel di
+ * bawah nomor beserta alasan), bukan hanya banner layar, agar
+ * cetakan ulangnya tidak beredar sebagai surat sah. Cetak ulang
+ * dari arsip ditandai sebagai cetakan arsip di layar saja.
  */
 export default function Cetak(props: Props) {
     const { flash } = usePage<PropsBersama>().props;
@@ -198,8 +200,8 @@ export default function Cetak(props: Props) {
                         {props.alasan_batal
                             ? ` dengan alasan: ${props.alasan_batal}.`
                             : '.'}{' '}
-                        Cetakan di bawah adalah arsip apa adanya; QR
-                        verifikasi akan menunjukkan status dibatalkan.
+                        Cetakan di bawah bertanda DIBATALKAN di kertas;
+                        QR verifikasi juga menunjukkan status dibatalkan.
                     </p>
                 )}
 
@@ -264,13 +266,23 @@ export default function Cetak(props: Props) {
                 <article
                     aria-label="Lembar surat"
                     className={cn(
-                        'mx-auto w-full max-w-[210mm] bg-white p-5 text-black shadow-sm sm:px-[18mm] sm:py-[15mm] print:max-w-none print:p-0 print:shadow-none',
+                        'relative mx-auto w-full max-w-[210mm] overflow-hidden bg-white p-5 text-black shadow-sm sm:px-[18mm] sm:py-[15mm] print:max-w-none print:p-0 print:shadow-none',
                         kertas === 'A4'
                             ? 'sm:min-h-[297mm]'
                             : 'sm:min-h-[330mm]',
                         'print:min-h-0',
                     )}
                 >
+                    {dibatalkan && (
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center select-none"
+                        >
+                            <span className="-rotate-30 text-6xl font-black tracking-widest text-red-600/15 uppercase sm:text-7xl">
+                                Dibatalkan
+                            </span>
+                        </div>
+                    )}
                     <KopSurat kop={props.kop} />
                     <h2 className="mt-6 text-center text-base font-bold tracking-wide uppercase underline sm:text-lg">
                         {props.jenis_nama}
@@ -278,16 +290,30 @@ export default function Cetak(props: Props) {
                     <p className="mt-1 text-center text-sm">
                         Nomor: {props.nomor_lengkap}
                     </p>
+                    {dibatalkan && (
+                        <div className="mt-4 flex justify-center">
+                            <p className="rounded border-[3px] border-red-700 px-4 py-1 text-center text-lg font-black tracking-widest text-red-700 uppercase">
+                                Dibatalkan
+                                {props.alasan_batal && (
+                                    <span className="block text-[9pt] font-semibold tracking-normal normal-case">
+                                        Alasan: {props.alasan_batal}
+                                    </span>
+                                )}
+                            </p>
+                        </div>
+                    )}
                     {/* isi_html snapshot hasil RenderSurat server:
                         template dan nilai isian selalu di-escape di
                         sana saat surat diterbitkan. */}
                     <div
-                        className="mt-6 text-[11.5pt] leading-relaxed break-words [&>p]:mb-3 [&>p]:text-justify"
+                        className="isi-surat mt-6 text-[11.5pt] leading-relaxed break-words"
                         dangerouslySetInnerHTML={{ __html: props.isi_html }}
                     />
                     <div className="mt-8 flex justify-end break-inside-avoid">
-                        <div className="w-64 max-w-full">
-                            <p>
+                        {/* Lebar mengikuti baris tempat-tanggal agar
+                            tidak patah dua baris. */}
+                        <div className="w-fit max-w-full">
+                            <p className="whitespace-nowrap">
                                 {props.kop.nama_desa ?? 'Desa'},{' '}
                                 {props.tanggal_label}
                             </p>

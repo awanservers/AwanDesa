@@ -89,6 +89,9 @@ class PengaturanDesa extends Model
      * menjadi "Ds-Sukamaju" dan "Suka Maju" menjadi "Ds-SukaMaju".
      * Dipakai saat pengaturan pertama disimpan dan kode belum diisi;
      * sesudah itu kode dapat diubah admin dan tidak mengikuti nama.
+     * Batas gabungan 17 karakter agar totalnya pas kolom 20
+     * ("Ds-" + 17) dan nama seperti "Persemakmuran" (13) tidak
+     * terpotong menjadi "Ds-Persemakmura" seperti batas lama 12.
      */
     public static function kodeDesaSingkatDariNama(string $namaDesa): string
     {
@@ -99,7 +102,7 @@ class PengaturanDesa extends Model
                 $gabung .= ucfirst(strtolower($satu));
             }
         }
-        $gabung = substr($gabung, 0, 12);
+        $gabung = substr($gabung, 0, 17);
 
         return 'Ds-'.($gabung !== '' ? $gabung : 'Desa');
     }

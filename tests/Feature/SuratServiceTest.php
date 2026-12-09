@@ -116,8 +116,10 @@ class SuratServiceTest extends TestCase
         $this->assertSame('Kepala Desa', $snapshot['penandatangan']['jabatan']);
         $this->assertSame($snapshot['penandatangan'], $pertama->penandatangan);
 
+        // Penghitung per kode klasifikasi per tahun (v0.2.1),
+        // bukan lagi per jenis surat.
         $this->assertDatabaseHas('penghitung_nomor_surat', [
-            'jenis_surat_id' => $this->jenis('domisili')->id,
+            'kode_klasifikasi' => '470',
             'tahun' => 2026,
             'nilai_terakhir' => 2,
         ]);

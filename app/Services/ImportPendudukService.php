@@ -12,6 +12,7 @@ use App\Models\Rw;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\KategoriReferensi;
+use App\Support\NamaWilayah;
 use Carbon\Carbon;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -889,7 +890,12 @@ class ImportPendudukService
     /** Kunci pencocokan nama: huruf kecil, hanya alfanumerik. */
     private function kunciNama(string $nama): string
     {
-        return preg_replace('/[^a-z0-9]/', '', mb_strtolower(trim($nama))) ?? '';
+        // Tanda +/- di akhir (golongan darah) membedakan kunci;
+        // tanpa ini "A+", "A-", dan "A" dianggap sama.
+        $nama = preg_replace('/\+\s*$/', 'plus', trim($nama)) ?? $nama;
+        $nama = preg_replace('/-\s*$/', 'minus', $nama) ?? $nama;
+
+        return preg_replace('/[^a-z0-9]/', '', mb_strtolower($nama)) ?? '';
     }
 
     /**
@@ -918,7 +924,10 @@ class ImportPendudukService
     {
         $peta = ['dusun' => [], 'rw' => [], 'rt' => []];
         foreach (Dusun::query()->get() as $dusun) {
-            $peta['dusun'][$this->kunciNama($dusun->nama)] = $dusun;
+            // Data lama berawalan "Dusun ..." tetap ketemu dari nama polos.
+            $peta['dusun'][$this->kunciNama(
+                NamaWilayah::normalisasi('dusun', $dusun->nama)
+            )] = $dusun;
         }
         foreach (Rw::query()->get() as $rw) {
             $peta['rw'][$rw->dusun_id.'|'.$this->kunciWilayahNomor($rw->nama)] = $rw;
@@ -1019,7 +1028,10 @@ class ImportPendudukService
         $data['kepala'] = $this->kunciNama($data['hubungan_keluarga_nama'] ?? '') === 'kepalakeluarga';
 
         // Wilayah berjenjang: RW dicari di dalam dusun, RT di dalam RW.
-        $namaDusun = $this->teks($nilai['dusun'] ?? null);
+        $namaDusunMentah = $this->teks($nilai['dusun'] ?? null);
+        $namaDusun = $namaDusunMentah === null
+            ? null
+            : NamaWilayah::normalisasi('dusun', $namaDusunMentah);
         $namaRw = $this->namaWilayahNomor($nilai['rw'] ?? null);
         $namaRt = $this->namaWilayahNomor($nilai['rt'] ?? null);
         $data['dusun_nama'] = $namaDusun;
@@ -1279,8 +1291,10 @@ class ImportPendudukService
         }
 
         $dusun = $this->wilayahDariAnalisis(
-            $data['dusun_id'], fn (): Dusun => Dusun::query()
-                ->where('nama_normalisasi', mb_strtolower($data['dusun_nama']))->first()
+            $data['dusun_id'], fn (): Dusun => Dusun::query()->get()
+                ->first(fn (Dusun $d): bool => $this->kunciNama(
+                    NamaWilayah::normalisasi('dusun', $d->nama)
+                ) === $this->kunciNama($data['dusun_nama']))
                 ?? Dusun::create(['nama' => $data['dusun_nama']]),
             $job->buat_wilayah, 'Dusun '.$data['dusun_nama'],
         );

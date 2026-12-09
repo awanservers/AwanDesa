@@ -121,6 +121,11 @@ class UpdateTest extends TestCase
                 'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
             ])
             ->assertSessionHasErrors('backup_pengaman');
+        // Pesan server gamblang: pengaman belum dipilih, bukan sekadar gagal.
+        $this->assertStringContainsString(
+            'Backup pengaman belum dipilih',
+            session('errors')->first('backup_pengaman')
+        );
         $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
     }
 
@@ -160,7 +165,7 @@ class UpdateTest extends TestCase
             ])->assertSessionHasErrors('paket');
         }
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/.env");
-        $this->assertSame('0.2.0', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.2.1', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_migrasi_gagal_mengembalikan_berkas_dan_menunjuk_backup(): void
@@ -183,7 +188,7 @@ class UpdateTest extends TestCase
         $this->assertStringContainsString($pengaman, $pesan);
         $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/app/Baru.php");
-        $this->assertSame('0.2.0', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.2.1', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_tanda_tangan_wajib_bila_kunci_publik_dikonfigurasi(): void
@@ -218,7 +223,7 @@ class UpdateTest extends TestCase
 ']),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
-        $this->assertSame('0.2.0', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.2.1', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_paket_update_kosong_ditolak(): void

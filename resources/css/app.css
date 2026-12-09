@@ -219,6 +219,51 @@
     }
 }
 
+/*
+ * Isi surat di kertas (cetak, arsip, pratinjau): paragraf rata
+ * kiri-kanan dengan jarak antar-paragraf konsisten, blok identitas
+ * warga berupa tabel label:nilai agar titik dua sejajar satu kolom
+ * (dihasilkan RenderSurat::rapikanUntukTampil, termasuk snapshot
+ * lama). Tabel tidak memakai garis/bingkai: surat resmi polos.
+ */
+.isi-surat > p {
+    margin-bottom: 0.75rem;
+    text-align: justify;
+}
+
+.isi-surat > p:last-child,
+.isi-surat > table:last-child {
+    margin-bottom: 0;
+}
+
+.isi-surat > table.tabel-identitas {
+    margin-bottom: 0.75rem;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+/* Baris pengantar tepat di atas tabel ("...berikut:") rapat ke tabel. */
+.isi-surat > p + table.tabel-identitas {
+    margin-top: -0.25rem;
+}
+
+.isi-surat .tabel-identitas th,
+.isi-surat .tabel-identitas td {
+    padding: 0;
+    vertical-align: top;
+}
+
+.isi-surat .tabel-identitas th {
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.isi-surat .tabel-identitas td:first-of-type {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+}
+
 /* Animasi dialog dan popover: singkat, hanya memandu perhatian ke
    elemen yang baru muncul. Dimatikan oleh aturan reduced-motion di atas. */
 @keyframes awandesa-masuk {

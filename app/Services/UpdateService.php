@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\KatalogIzin;
 use App\Support\KatalogJenisSurat;
 use App\Support\KategoriReferensi;
+use App\Support\VersiApp;
 use Closure;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -73,8 +74,7 @@ class UpdateService
         if (preg_match('/^\d+\.\d+\.\d+$/', $versi) !== 1) {
             throw PaketZip::galat('Versi pada manifest paket tidak sah.');
         }
-        $versiTerpasang = PengaturanDesa::current()->versi_terpasang
-            ?: (string) config('awandesa.versi');
+        $versiTerpasang = VersiApp::terpasang();
         if (version_compare($versi, $versiTerpasang, '<=')) {
             throw PaketZip::galat(
                 "Paket versi {$versi} tidak lebih baru dari versi terpasang {$versiTerpasang}."

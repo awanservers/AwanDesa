@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\VersiApp;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -58,7 +59,7 @@ class HandleInertiaRequests extends Middleware
             ],
             // Nomor versi tampil di panel agar operator dan admin
             // tahu persis rilis yang berjalan saat meminta bantuan.
-            'versi_app' => (string) config('awandesa.versi', '0.2.0'),
+            'versi_app' => VersiApp::terpasang(),
         ];
     }
 }

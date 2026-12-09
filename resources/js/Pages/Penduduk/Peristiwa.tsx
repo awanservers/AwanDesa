@@ -194,13 +194,9 @@ export default function Peristiwa() {
         return `${kini.getFullYear()}-${dua(kini.getMonth() + 1)}-${dua(kini.getDate())}`;
     };
     const form = useForm({
-        // Bawaan yang masuk akal per status, bukan urutan daftar.
-        jenis:
-            penduduk.status_aktif === 'pindah'
-                ? 'pindah_datang'
-                : pilihanJenis.includes('pindah_keluar')
-                  ? 'pindah_keluar'
-                  : (pilihanJenis[0] ?? ''),
+        // Default netral: operator memilih jenis dulu, bukan
+        // langsung "Pindah keluar" yang rawan tercatat keliru.
+        jenis: '',
         tanggal: hariIniLokal(),
         keterangan: '',
         tujuan: '',
@@ -260,7 +256,36 @@ export default function Peristiwa() {
         }));
         form.post(`/penduduk/${penduduk.id}/peristiwa`, {
             preserveScroll: true,
-            onSuccess: () => toast.success('Peristiwa berhasil dicatat.'),
+            onSuccess: (page) => {
+                toast.success('Peristiwa berhasil dicatat.');
+                // Form kembali bersih dan netral untuk catatan
+                // berikutnya, dengan versi penduduk terbaru dari
+                // server agar tidak ditolak sebagai data basi.
+                const versiBaru = (
+                    page.props.penduduk as { versi?: number } | undefined
+                )?.versi;
+                form.setDefaults({
+                    jenis: '',
+                    tanggal: hariIniLokal(),
+                    keterangan: '',
+                    tujuan: '',
+                    asal: '',
+                    sebab: '',
+                    kepala_pengganti_id: '',
+                    keluarga_id: '',
+                    dusun_id: '',
+                    rw_id: '',
+                    rt_id: '',
+                    alamat: '',
+                    perubahan_kolom: 'nama',
+                    perubahan_nilai: '',
+                    versi: versiBaru ?? penduduk.versi,
+                });
+                form.resetAndClearErrors();
+                setKataCariKeluarga('');
+                setHasilKeluarga([]);
+                setKeluargaTujuan(null);
+            },
         });
     }
 
@@ -320,6 +345,9 @@ export default function Peristiwa() {
                                         form.setData('jenis', e.target.value)
                                     }
                                 >
+                                    <option value="">
+                                        Pilih jenis peristiwa
+                                    </option>
                                     {pilihanJenis.map((nilai) => (
                                         <option key={nilai} value={nilai}>
                                             {LABEL_PERISTIWA[nilai]}
@@ -604,6 +632,13 @@ export default function Peristiwa() {
                                 </Kolom>
                             )}
 
+                        {jenis === '' && (
+                            <p className="text-sm text-muted-foreground">
+                                Pilih jenis peristiwa terlebih dahulu; kolom
+                                lanjutannya muncul sesudah itu.
+                            </p>
+                        )}
+                        {jenis !== '' && (
                         <Kolom
                             id="keterangan"
                             label={
@@ -628,13 +663,17 @@ export default function Peristiwa() {
                                 }
                             />
                         </Kolom>
+                        )}
                         {galat.versi && (
                             <p role="alert" className="text-sm text-destructive">
                                 {galat.versi}
                             </p>
                         )}
                         <div>
-                            <Button type="submit" disabled={form.processing}>
+                            <Button
+                                type="submit"
+                                disabled={form.processing || jenis === ''}
+                            >
                                 {form.processing
                                     ? 'Mencatat...'
                                     : 'Catat Peristiwa'}

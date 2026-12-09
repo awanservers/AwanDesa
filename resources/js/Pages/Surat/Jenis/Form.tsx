@@ -55,7 +55,7 @@ interface DataForm {
 
 const REDAKSI_AWAL = [
     'Yang bertanda tangan di bawah ini, Kepala Desa {{nama_desa}}, Kecamatan {{kecamatan}}, Kabupaten {{kabupaten}}, menerangkan bahwa:',
-    'Nama: {{nama}}\nNIK: {{nik}}\nAlamat: {{alamat}}, Dusun {{dusun}}, RT {{rt}} RW {{rw}}, Desa {{nama_desa}}',
+    'Nama: {{nama}}\nNIK: {{nik}}\nAlamat: {{alamat}}, Dusun {{dusun}}, RT {{rt}}/RW {{rw}}, Desa {{nama_desa}}',
     'Yang bersangkutan adalah benar penduduk Desa {{nama_desa}}.',
     'Surat keterangan ini dibuat untuk keperluan {{keperluan}}.',
     'Demikian surat keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.',

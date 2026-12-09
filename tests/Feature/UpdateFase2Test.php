@@ -29,6 +29,9 @@ class UpdateFase2Test extends TestCase
 
     /** Migrasi fase 2, urut dari yang paling baru untuk rollback. */
     private const MIGRASI_FASE_2 = [
+        // Perbaikan penomoran v0.2.1 ikut digulung balik agar
+        // fixture benar-benar skema sebelum layanan surat.
+        'database/migrations/2026_12_09_210000_penomoran_surat_per_kode_klasifikasi.php',
         'database/migrations/2026_12_09_200000_create_surat_tables.php',
         'database/migrations/2026_12_09_190000_tambah_kode_pos_dan_kode_desa_singkat.php',
     ];
@@ -167,7 +170,7 @@ class UpdateFase2Test extends TestCase
         $this->assertSame(1, $surat->nomor_urut);
         // Kode desa singkat desa lama masih kosong; nomor memakai
         // turunan nama desa, bukan segmen kosong.
-        $this->assertSame('470/001/Ds-Persemakmura/XII/2026', $surat->nomor_lengkap);
+        $this->assertSame('470/001/Ds-Persemakmuran/XII/2026', $surat->nomor_lengkap);
         $this->assertGreaterThanOrEqual(32, strlen($surat->kode_verifikasi));
         $isi = (string) ($surat->snapshot['isi_html'] ?? '');
         $this->assertStringContainsString('Siti Warga Lama', $isi);
@@ -178,7 +181,7 @@ class UpdateFase2Test extends TestCase
             ->assertOk()
             ->assertSee('Persemakmuran')
             ->assertSee('Surat Keterangan Domisili')
-            ->assertSee('470/001/Ds-Persemakmura/XII/2026')
+            ->assertSee('470/001/Ds-Persemakmuran/XII/2026')
             ->assertSee('Siti Warga Lama')
             ->assertSee('Terbit')
             ->assertDontSee('3201014912000001');
@@ -232,6 +235,6 @@ class UpdateFase2Test extends TestCase
 
     public function test_versi_aplikasi_fase_2(): void
     {
-        $this->assertSame('0.2.0', config('awandesa.versi'));
+        $this->assertSame('0.2.1', config('awandesa.versi'));
     }
 }

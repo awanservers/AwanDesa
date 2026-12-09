@@ -209,10 +209,11 @@ class JenisSuratKatalogTest extends TestCase
             'diterbitkan_pada' => now(),
         ];
 
-        // Nomor lengkap TIDAK unik global: nomor urut berjalan per
-        // jenis dan kode 470 dipakai beberapa jenis, jadi surat
-        // pertama domisili dan umum pada bulan yang sama sah berbagi
-        // nomor lengkap yang identik.
+        // Nomor lengkap TIDAK unik global di basis data: nomor
+        // identik warisan v0.2.0 (penghitung per jenis) memang
+        // sudah terbit dan tidak di-renumber migrasi v0.2.1.
+        // Penerbitan baru tidak lagi dobel karena penghitungnya
+        // per kode klasifikasi (lihat PenomoranSuratKodeTest).
         $domisili = JenisSurat::where('kunci_baku', 'domisili')->firstOrFail();
         $this->assertSame($jenis->kode_klasifikasi, $domisili->kode_klasifikasi);
         Surat::create([
@@ -235,31 +236,29 @@ class JenisSuratKatalogTest extends TestCase
             'nomor_lengkap' => '470/002/Ds-XII/2026',
             'kode_verifikasi' => str_repeat('a', 32),
         ]));
-        // Nomor urut per jenis per tahun unik walau pola nomor diubah.
-        $this->assertQueryGagal(fn () => Surat::create([
-            ...$dasar,
-            'nomor_urut' => 1,
-            'tahun' => 2026,
-            'nomor_lengkap' => '470/001/Format-Lain/2026',
-            'kode_verifikasi' => str_repeat('c', 32),
-        ]));
+        // Unik lama (jenis, tahun, nomor_urut) sengaja dilepas
+        // migrasi v0.2.1: jenis yang berganti kode klasifikasi sah
+        // mendapat nomor urut yang sama di bawah kode barunya.
+        // Anti-dobel penerbitan baru dijaga penghitung per kode
+        // yang dikunci SuratService, bukan unik tabel surat.
     }
 
-    public function test_penghitung_nomor_unik_per_jenis_dan_tahun(): void
+    public function test_penghitung_nomor_unik_per_kode_dan_tahun(): void
     {
         KatalogJenisSurat::sinkronkan();
-        $jenis = JenisSurat::where('kunci_baku', 'domisili')->firstOrFail();
 
         DB::table('penghitung_nomor_surat')->insert([
-            'jenis_surat_id' => $jenis->id,
+            'kode_klasifikasi' => '470',
             'tahun' => 2026,
             'nilai_terakhir' => 3,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
+        // Kode+tahun yang sama tidak boleh punya dua baris
+        // penghitung, walau jenis suratnya berbeda.
         $this->assertQueryGagal(fn () => DB::table('penghitung_nomor_surat')->insert([
-            'jenis_surat_id' => $jenis->id,
+            'kode_klasifikasi' => '470',
             'tahun' => 2026,
             'nilai_terakhir' => 0,
             'created_at' => now(),

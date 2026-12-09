@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import KopSurat from '@/Components/KopSurat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -99,7 +100,7 @@ const BIDANG: {
         kolom: 'pola_nomor_surat',
         label: 'Pola nomor surat',
         bantuan:
-            'Penanda yang boleh dipakai: {kode}, {nomor_urut}, {kode_desa}, {bulan_romawi}, {tahun}. Kosongkan untuk pola bawaan.',
+            'Wajib memuat {kode}, {nomor_urut}, dan {tahun} agar nomor tidak berulang. Penanda lain yang boleh dipakai: {kode_desa}, {bulan_romawi}. Kosongkan untuk pola bawaan.',
     },
 ];
 
@@ -289,9 +290,6 @@ export default function Desa() {
     const logoTampil = form.data.hapus_logo
         ? null
         : (pratinjauLogo ?? pengaturan.logo_url);
-    const kontak = [form.data.telepon, form.data.email]
-        .filter(Boolean)
-        .join(' · ');
 
     return (
         <AdminLayout judul="Pengaturan Desa">
@@ -467,7 +465,10 @@ export default function Desa() {
                 </form>
 
                 {/* Pratinjau kop surat: alasan form ini ada, terlihat
-                    langsung saat identitas diubah. */}
+                    langsung saat identitas diubah. Memakai komponen
+                    KopSurat yang sama dengan hasil cetak (garis ganda,
+                    website ikut tampil) di atas kertas terang, hanya
+                    mengecil mengikuti lebar kolom. */}
                 <section
                     aria-label="Pratinjau kop surat"
                     className="rounded-lg border border-border bg-card p-5 text-card-foreground lg:sticky lg:top-24"
@@ -475,54 +476,31 @@ export default function Desa() {
                     <h2 className="text-sm font-semibold text-muted-foreground">
                         Pratinjau kop surat
                     </h2>
-                    <div className="mt-4 flex items-start gap-4 border-b-2 border-foreground pb-4">
-                        {logoTampil ? (
-                            <img
-                                src={logoTampil}
-                                alt={`Logo Desa ${form.data.nama_desa || ''}`.trim()}
-                                width={72}
-                                height={72}
-                                className="size-[72px] shrink-0 object-contain"
-                            />
-                        ) : (
-                            <div className="flex size-[72px] shrink-0 items-center justify-center rounded-md border border-dashed border-border px-1 text-center text-xs text-muted-foreground">
-                                Belum ada logo
-                            </div>
-                        )}
-                        <div className="min-w-0 text-center">
-                            {form.data.kabupaten && (
-                                <p className="font-semibold tracking-wide uppercase">
-                                    Pemerintah Kabupaten {form.data.kabupaten}
-                                </p>
-                            )}
-                            {form.data.kecamatan && (
-                                <p className="font-semibold tracking-wide uppercase">
-                                    Kecamatan {form.data.kecamatan}
-                                </p>
-                            )}
-                            <p className="text-lg font-bold tracking-wide uppercase">
-                                {form.data.nama_desa
-                                    ? `Desa ${form.data.nama_desa}`
-                                    : 'Nama desa belum diisi'}
-                            </p>
-                            {(form.data.alamat || form.data.kode_pos) && (
-                                <p className="text-sm text-muted-foreground">
-                                    {[
-                                        form.data.alamat,
-                                        form.data.kode_pos &&
-                                            `Kode Pos ${form.data.kode_pos}`,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
-                            )}
-                            {kontak && (
-                                <p className="text-sm text-muted-foreground">
-                                    {kontak}
-                                </p>
-                            )}
-                        </div>
+                    <div className="mt-4 rounded-md border border-border bg-white p-4">
+                        <KopSurat
+                            kop={{
+                                // Kosong: placeholder agar kop tidak
+                                // tampil "DESA" menggantung.
+                                nama_desa: form.data.nama_desa.trim()
+                                    ? form.data.nama_desa
+                                    : 'Nama Desa',
+                                kecamatan: form.data.kecamatan || null,
+                                kabupaten: form.data.kabupaten || null,
+                                provinsi: form.data.provinsi || null,
+                                alamat: form.data.alamat || null,
+                                telepon: form.data.telepon || null,
+                                email: form.data.email || null,
+                                website: form.data.website || null,
+                                kode_pos: form.data.kode_pos || null,
+                                logo_url: logoTampil,
+                            }}
+                        />
                     </div>
+                    {!logoTampil && (
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            Belum ada logo; kop tercetak tanpa logo.
+                        </p>
+                    )}
                     <dl className="mt-4 flex flex-col gap-2 text-sm">
                         <div className="flex justify-between gap-4">
                             <dt className="text-muted-foreground">Provinsi</dt>

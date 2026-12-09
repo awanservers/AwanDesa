@@ -9,8 +9,10 @@ use App\Support\Audit;
 use App\Support\KatalogIzin;
 use App\Support\KatalogJenisSurat;
 use App\Support\KategoriReferensi;
+use App\Support\VersiApp;
 use Closure;
 use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -347,8 +349,12 @@ class BackupService
             }
         }
         throw ValidationException::withMessages([
-            'backup_pengaman' => 'Buat backup pengaman terlebih dahulu (maksimal berumur 24 jam) '
-                .'agar keadaan saat ini dapat dikembalikan bila terjadi kegagalan.',
+            'backup_pengaman' => ($nama === null || trim($nama) === '')
+                ? 'Backup pengaman belum dipilih. Buat backup pengaman terlebih dahulu '
+                    .'(menu Backup & Restore, jenis pengaman, maksimal berumur 24 jam), '
+                    .'lalu pilih backup itu di sini sebelum melanjutkan.'
+                : "Backup pengaman {$nama} tidak ditemukan atau sudah berumur lebih dari "
+                    .'24 jam. Buat backup pengaman baru, lalu pilih backup itu di sini.',
         ]);
     }
 
@@ -393,7 +399,7 @@ class BackupService
                 throw PaketZip::galat('Paket ini bukan paket backup AwanDesa.');
             }
             $versiPaket = (string) ($manifest['versi_app'] ?? '');
-            if ($versiPaket === '' || version_compare($versiPaket, (string) config('awandesa.versi'), '>')) {
+            if ($versiPaket === '' || version_compare($versiPaket, VersiApp::terpasang(), '>')) {
                 throw PaketZip::galat(
                     "Paket dibuat aplikasi versi {$versiPaket} yang lebih baru dari versi terpasang. "
                     .'Perbarui aplikasi terlebih dahulu.'
@@ -468,7 +474,7 @@ class BackupService
         } catch (Throwable $e) {
             $catatan = $this->pulihkanRollback($rollback, $tabelPaket);
             throw PaketZip::galat(
-                'Migrasi setelah restore gagal: '.$e->getMessage().' '.$catatan
+                'Migrasi setelah restore gagal: '.$this->pesanGalatAman($e).' '.$catatan
                 ." Backup pengaman: {$pengaman}."
             );
         }
@@ -580,13 +586,13 @@ class BackupService
             if ($gagalPulih !== null) {
                 // Salinan rollback TIDAK dihapus bila pemulihan gagal.
                 throw PaketZip::galat(
-                    'Restore gagal ('.$e->getMessage().') dan pengembalian juga gagal ('
-                    .$gagalPulih->getMessage()."). Salinan keadaan lama dipertahankan di {$rollback}."
+                    'Restore gagal ('.$this->pesanGalatAman($e).') dan pengembalian juga gagal ('
+                    .$this->pesanGalatAman($gagalPulih)."). Salinan keadaan lama dipertahankan di {$rollback}."
                 );
             }
             File::deleteDirectory($rollback);
             throw $e instanceof ValidationException ? $e : PaketZip::galat(
-                'Restore gagal dan data lama dipertahankan: '.$e->getMessage()
+                'Restore gagal dan data lama dipertahankan: '.$this->pesanGalatAman($e)
             );
         }
 
@@ -619,7 +625,7 @@ class BackupService
             $gagal ??= $e;
         }
         if ($gagal !== null) {
-            return 'Pengembalian otomatis gagal ('.$gagal->getMessage()
+            return 'Pengembalian otomatis gagal ('.$this->pesanGalatAman($gagal)
                 ."); salinan keadaan lama dipertahankan di {$rollback}, pulihkan manual atau dari backup pengaman.";
         }
         File::deleteDirectory($rollback);
@@ -688,14 +694,170 @@ class BackupService
         }
     }
 
+    /**
+     * Pesan galat yang aman ditampilkan ke admin: galat basis data
+     * mentah (SQLSTATE, teks SQL, nama tabel/kolom) tidak dibocorkan
+     * ke layar, cukup dicatat di log server untuk pengelola.
+     */
+    private function pesanGalatAman(Throwable $e): string
+    {
+        if ($e instanceof QueryException
+            || str_contains($e->getMessage(), 'SQLSTATE')) {
+            report($e);
+
+            return 'data dalam paket tidak cocok dengan struktur aplikasi ini. '
+                .'Periksa paketnya, atau hubungi pengelola aplikasi bila berulang.';
+        }
+
+        return $e->getMessage();
+    }
+
+    /**
+     * Baca dump JSON satu tabel (satu baris JSON per baris berkas).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function bacaDumpJson(string $path, string $tabel): array
+    {
+        $hasil = [];
+        $handle = fopen($path, 'rb');
+        while (($baris = fgets($handle)) !== false) {
+            $baris = trim($baris);
+            if ($baris === '') {
+                continue;
+            }
+            $data = json_decode($baris, true);
+            if (! is_array($data)) {
+                fclose($handle);
+                throw PaketZip::galat("Data tabel {$tabel} dalam paket rusak.");
+            }
+            $hasil[] = array_map(
+                fn (mixed $nilai): mixed => is_array($nilai) && isset($nilai['__b64'])
+                    ? base64_decode((string) $nilai['__b64'])
+                    : $nilai,
+                $data
+            );
+        }
+        fclose($handle);
+
+        return $hasil;
+    }
+
+    /**
+     * Petakan penghitung nomor surat format lama (v0.2.0: per
+     * jenis_surat_id) ke format sekarang (per kode_klasifikasi,
+     * NOT NULL sejak migrasi 210000), memakai kode dari dump
+     * jenis_surat dalam paket yang sama. Baris berkode dan tahun
+     * sama digabung mengambil nilai_terakhir terbesar agar urutan
+     * tidak mundur, dan id lama dibuang. Kembalikan null bila dump
+     * sudah format sekarang (termasuk dump rollback) sehingga jalur
+     * impor biasa yang dipakai.
+     *
+     * @param  list<string>  $tabelPaket
+     * @return list<array<string, mixed>>|null
+     */
+    private function petakanPenghitungLama(string $dir, array $tabelPaket): ?array
+    {
+        if (! in_array('penghitung_nomor_surat', $tabelPaket, true)
+            || ! Schema::hasColumn('penghitung_nomor_surat', 'kode_klasifikasi')
+            || Schema::hasColumn('penghitung_nomor_surat', 'jenis_surat_id')
+            || ! is_file("{$dir}/penghitung_nomor_surat.json")) {
+            return null;
+        }
+        $barisLama = $this->bacaDumpJson(
+            "{$dir}/penghitung_nomor_surat.json", 'penghitung_nomor_surat',
+        );
+        $perluPetakan = false;
+        foreach ($barisLama as $baris) {
+            if (trim((string) ($baris['kode_klasifikasi'] ?? '')) === '') {
+                $perluPetakan = true;
+                break;
+            }
+        }
+        if (! $perluPetakan) {
+            return null;
+        }
+
+        $kodeJenis = [];
+        if (in_array('jenis_surat', $tabelPaket, true)
+            && is_file("{$dir}/jenis_surat.json")) {
+            foreach ($this->bacaDumpJson("{$dir}/jenis_surat.json", 'jenis_surat') as $jenis) {
+                if (isset($jenis['id'])) {
+                    $kodeJenis[$jenis['id']] = trim((string) ($jenis['kode_klasifikasi'] ?? ''));
+                }
+            }
+        }
+
+        $gabungan = [];
+        foreach ($barisLama as $baris) {
+            $kode = trim((string) ($baris['kode_klasifikasi'] ?? ''));
+            if ($kode === '') {
+                $kode = $kodeJenis[$baris['jenis_surat_id'] ?? null] ?? '';
+            }
+            if ($kode === '') {
+                throw PaketZip::galat(
+                    'Paket backup memuat penghitung nomor surat yang jenis suratnya '
+                    .'tidak ada dalam paket yang sama, sehingga nomor urutnya tidak '
+                    .'dapat dipetakan. Paket tidak dapat direstore.'
+                );
+            }
+            $tahun = $baris['tahun'] ?? null;
+            $kunci = $kode."\0".json_encode($tahun);
+            $nilai = (int) ($baris['nilai_terakhir'] ?? 0);
+            if (! isset($gabungan[$kunci])) {
+                $gabungan[$kunci] = [
+                    'kode_klasifikasi' => $kode,
+                    'tahun' => $tahun,
+                    'nilai_terakhir' => $nilai,
+                    'created_at' => $baris['created_at'] ?? null,
+                    'updated_at' => $baris['updated_at'] ?? null,
+                ];
+
+                continue;
+            }
+            $gabungan[$kunci]['nilai_terakhir'] = max(
+                $gabungan[$kunci]['nilai_terakhir'], $nilai,
+            );
+            foreach (['created_at' => 'min', 'updated_at' => 'max'] as $kolom => $pilih) {
+                $calon = $baris[$kolom] ?? null;
+                $sekarang = $gabungan[$kunci][$kolom];
+                if ($calon !== null && ($sekarang === null
+                    || ($pilih === 'min' ? $calon < $sekarang : $calon > $sekarang))) {
+                    $gabungan[$kunci][$kolom] = $calon;
+                }
+            }
+        }
+
+        return array_values($gabungan);
+    }
+
     /** Ganti isi tabel dari dump JSON per tabel, dalam satu transaksi. */
     private function gantiDatabase(string $dir, array $tabelPaket): void
     {
+        // Paket versi lama dipetakan sebelum transaksi dimulai,
+        // agar kegagalan pemetaan tidak menyentuh data sama sekali.
+        $penghitungTerpetakan = $this->petakanPenghitungLama($dir, $tabelPaket);
         Schema::disableForeignKeyConstraints();
         try {
-            DB::transaction(function () use ($dir, $tabelPaket): void {
+            DB::transaction(function () use ($dir, $tabelPaket, $penghitungTerpetakan): void {
+                if (DB::connection()->getDriverName() === 'sqlite') {
+                    // PRAGMA foreign_keys tidak berpengaruh di dalam
+                    // transaksi (mis. transaksi luar), jadi tunda
+                    // pemeriksaan FK sampai commit: tabel induk boleh
+                    // dikosongkan sebelum tabel anaknya selama isi
+                    // akhir konsisten.
+                    DB::statement('PRAGMA defer_foreign_keys = ON');
+                }
                 foreach ($tabelPaket as $tabel) {
                     DB::table($tabel)->delete();
+                    if ($tabel === 'penghitung_nomor_surat'
+                        && $penghitungTerpetakan !== null) {
+                        foreach (array_chunk($penghitungTerpetakan, 500) as $batch) {
+                            DB::table($tabel)->insert($batch);
+                        }
+
+                        continue;
+                    }
                     $kolom = Schema::getColumnListing($tabel);
                     $batch = [];
                     $handle = fopen("{$dir}/{$tabel}.json", 'rb');
@@ -883,7 +1045,7 @@ class BackupService
         ksort($state['checksums']);
         $manifest = [
             'jenis' => 'backup',
-            'versi_app' => (string) config('awandesa.versi'),
+            'versi_app' => VersiApp::terpasang(),
             'tabel' => array_column($state['tabel'], 'nama'),
             'dibuat' => now()->toIso8601String(),
             'berkas' => $state['checksums'],

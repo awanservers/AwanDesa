@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PengaturanDesa;
 use App\Services\BackupService;
 use App\Support\Audit;
+use App\Support\VersiApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,8 +26,7 @@ class BackupController extends Controller
             'daftar' => $service->daftar(),
             'pekerjaan' => $service->pekerjaanAktif($request->user()),
             'retensi' => (int) config('awandesa.backup_retensi', 5),
-            'versi_terpasang' => PengaturanDesa::current()->versi_terpasang
-                ?: config('awandesa.versi'),
+            'versi_terpasang' => VersiApp::terpasang(),
         ]);
     }
 

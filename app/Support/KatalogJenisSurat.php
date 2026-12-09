@@ -258,7 +258,7 @@ class KatalogJenisSurat
             'Agama: {{agama}}',
             'Pekerjaan: {{pekerjaan}}',
             'Status Perkawinan: {{status_perkawinan}}',
-            'Alamat: {{alamat}}, Dusun {{dusun}}, RT {{rt}} RW {{rw}}, '
+            'Alamat: {{alamat}}, Dusun {{dusun}}, RT {{rt}}/RW {{rw}}, '
             .'Desa {{nama_desa}}',
         ]);
     }
