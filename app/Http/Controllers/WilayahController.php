@@ -1,0 +1,463 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Dusun;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Support\Audit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Wilayah berjenjang dusun, RW, RT. Izin wilayah.* dicek per aksi pada
+ * rute; nama unik dalam induknya; penghapusan ditolak bila masih ada
+ * data di bawahnya. Semua perubahan tercatat di audit log.
+ */
+class WilayahController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $dusun = Dusun::query()
+            ->with(['rw' => fn ($query) => $query->orderBy('nama')->with([
+                'rt' => fn ($query) => $query->orderBy('nama'),
+            ])])
+            ->orderBy('nama')
+            ->get()
+            ->map(fn (Dusun $dusun): array => [
+                'id' => $dusun->id,
+                'nama' => $dusun->nama,
+                'rw' => $dusun->rw->map(fn (Rw $rw): array => [
+                    'id' => $rw->id,
+                    'dusun_id' => $rw->dusun_id,
+                    'nama' => $rw->nama,
+                    'rt' => $rw->rt->map(fn (Rt $rt): array => [
+                        'id' => $rt->id,
+                        'rw_id' => $rt->rw_id,
+                        'nama' => $rt->nama,
+                    ])->all(),
+                ])->all(),
+            ])
+            ->all();
+
+        $user = $request->user();
+
+        return Inertia::render('Wilayah/Index', [
+            'dusun' => $dusun,
+            'izin' => [
+                'tambah' => $user->can('wilayah.tambah'),
+                'ubah' => $user->can('wilayah.ubah'),
+                'hapus' => $user->can('wilayah.hapus'),
+            ],
+        ]);
+    }
+
+    public function storeDusun(Request $request): RedirectResponse
+    {
+        $nama = $this->validasiNama($request, 100);
+        $this->pastikanNamaUnik(Dusun::class, null, null, $nama, null);
+
+        $dusun = DB::transaction(function () use ($request, $nama): Dusun {
+            $dusun = $this->simpan(fn (): Dusun => Dusun::create(['nama' => $nama]));
+            Audit::catat($request->user(), 'dusun_dibuat', $dusun, [
+                'nama' => [null, $dusun->nama],
+            ]);
+
+            return $dusun;
+        });
+
+        return $this->kembali("Dusun {$dusun->nama} berhasil ditambahkan.");
+    }
+
+    public function updateDusun(Request $request, Dusun $dusun): RedirectResponse
+    {
+        $nama = $this->validasiNama($request, 100);
+        $this->pastikanNamaUnik(Dusun::class, null, null, $nama, $dusun->id);
+
+        DB::transaction(function () use ($request, $dusun, $nama): void {
+            $terkunci = Dusun::query()->whereKey($dusun->getKey())
+                ->lockForUpdate()->firstOrFail();
+            $lama = $terkunci->nama;
+            $this->simpan(fn (): bool => $terkunci->update(['nama' => $nama]));
+            if ($lama !== $nama) {
+                Audit::catat($request->user(), 'dusun_diubah', $terkunci, [
+                    'nama' => [$lama, $nama],
+                ]);
+            }
+        });
+
+        return $this->kembali("Dusun {$nama} berhasil diperbarui.");
+    }
+
+    public function destroyDusun(Request $request, Dusun $dusun): RedirectResponse
+    {
+        $nama = DB::transaction(function () use ($request, $dusun): string {
+            $terkunci = Dusun::query()->whereKey($dusun->getKey())
+                ->lockForUpdate()->firstOrFail();
+            if ($terkunci->rw()->exists()) {
+                throw ValidationException::withMessages([
+                    'wilayah' => "Dusun {$terkunci->nama} tidak dapat dihapus karena masih memiliki RW.",
+                ]);
+            }
+            $this->pastikanTidakDipakaiPenduduk('dusun_id', $terkunci->id, "Dusun {$terkunci->nama}");
+
+            $nama = $terkunci->nama;
+            $this->hapus(fn (): ?bool => $terkunci->delete(), "Dusun {$nama}");
+            Audit::catat($request->user(), 'dusun_dihapus', $terkunci, [
+                'nama' => [$nama, null],
+            ]);
+
+            return $nama;
+        });
+
+        return $this->kembali("Dusun {$nama} berhasil dihapus.");
+    }
+
+    public function storeRw(Request $request): RedirectResponse
+    {
+        [$dusunId, $nama] = $this->validasiAnak($request, 'dusun_id', 'dusun', 'Dusun');
+        $this->pastikanNamaUnik(Rw::class, 'dusun_id', $dusunId, $nama, null);
+
+        $rw = DB::transaction(function () use ($request, $dusunId, $nama): Rw {
+            $rw = $this->simpan(
+                fn (): Rw => Rw::create(['dusun_id' => $dusunId, 'nama' => $nama]),
+                'dusun_id',
+                'Dusun',
+            );
+            Audit::catat($request->user(), 'rw_dibuat', $rw, [
+                'nama' => [null, $rw->nama],
+                'dusun' => [null, $rw->dusun->nama],
+            ]);
+
+            return $rw;
+        });
+
+        return $this->kembali("RW {$rw->nama} berhasil ditambahkan.");
+    }
+
+    public function updateRw(Request $request, Rw $rw): RedirectResponse
+    {
+        [$dusunId, $nama] = $this->validasiAnak($request, 'dusun_id', 'dusun', 'Dusun');
+        $this->pastikanNamaUnik(Rw::class, 'dusun_id', $dusunId, $nama, $rw->id);
+
+        DB::transaction(function () use ($request, $rw, $dusunId, $nama): void {
+            $terkunci = Rw::query()->whereKey($rw->getKey())
+                ->lockForUpdate()->firstOrFail();
+            $sebelum = ['nama' => $terkunci->nama, 'dusun' => $terkunci->dusun->nama];
+            $this->simpan(
+                fn (): bool => $terkunci->update(['dusun_id' => $dusunId, 'nama' => $nama]),
+                'dusun_id',
+                'Dusun',
+            );
+            $terkunci->load('dusun');
+            $perubahan = $this->selisih($sebelum, [
+                'nama' => $terkunci->nama,
+                'dusun' => $terkunci->dusun->nama,
+            ]);
+            if ($perubahan !== []) {
+                Audit::catat($request->user(), 'rw_diubah', $terkunci, $perubahan);
+            }
+        });
+
+        return $this->kembali("RW {$nama} berhasil diperbarui.");
+    }
+
+    public function destroyRw(Request $request, Rw $rw): RedirectResponse
+    {
+        $nama = DB::transaction(function () use ($request, $rw): string {
+            $terkunci = Rw::query()->whereKey($rw->getKey())
+                ->lockForUpdate()->firstOrFail();
+            if ($terkunci->rt()->exists()) {
+                throw ValidationException::withMessages([
+                    'wilayah' => "RW {$terkunci->nama} tidak dapat dihapus karena masih memiliki RT.",
+                ]);
+            }
+            $this->pastikanTidakDipakaiPenduduk('rw_id', $terkunci->id, "RW {$terkunci->nama}");
+
+            $sebelum = ['nama' => $terkunci->nama, 'dusun' => $terkunci->dusun->nama];
+            $this->hapus(fn (): ?bool => $terkunci->delete(), "RW {$sebelum['nama']}");
+            Audit::catat($request->user(), 'rw_dihapus', $terkunci, [
+                'nama' => [$sebelum['nama'], null],
+                'dusun' => [$sebelum['dusun'], null],
+            ]);
+
+            return $sebelum['nama'];
+        });
+
+        return $this->kembali("RW {$nama} berhasil dihapus.");
+    }
+
+    public function storeRt(Request $request): RedirectResponse
+    {
+        [$rwId, $nama] = $this->validasiAnak($request, 'rw_id', 'rw', 'RW');
+        $this->pastikanNamaUnik(Rt::class, 'rw_id', $rwId, $nama, null);
+
+        $rt = DB::transaction(function () use ($request, $rwId, $nama): Rt {
+            $rt = $this->simpan(
+                fn (): Rt => Rt::create(['rw_id' => $rwId, 'nama' => $nama]),
+                'rw_id',
+                'RW',
+            );
+            Audit::catat($request->user(), 'rt_dibuat', $rt, [
+                'nama' => [null, $rt->nama],
+                'rw' => [null, $rt->rw->nama],
+                'dusun' => [null, $rt->rw->dusun->nama],
+            ]);
+
+            return $rt;
+        });
+
+        return $this->kembali("RT {$rt->nama} berhasil ditambahkan.");
+    }
+
+    public function updateRt(Request $request, Rt $rt): RedirectResponse
+    {
+        [$rwId, $nama] = $this->validasiAnak($request, 'rw_id', 'rw', 'RW');
+        $this->pastikanNamaUnik(Rt::class, 'rw_id', $rwId, $nama, $rt->id);
+
+        DB::transaction(function () use ($request, $rt, $rwId, $nama): void {
+            $terkunci = Rt::query()->whereKey($rt->getKey())
+                ->lockForUpdate()->firstOrFail();
+            $sebelum = [
+                'nama' => $terkunci->nama,
+                'rw' => $terkunci->rw->nama,
+                'dusun' => $terkunci->rw->dusun->nama,
+            ];
+            $this->simpan(
+                fn (): bool => $terkunci->update(['rw_id' => $rwId, 'nama' => $nama]),
+                'rw_id',
+                'RW',
+            );
+            $terkunci->load('rw.dusun');
+            $perubahan = $this->selisih($sebelum, [
+                'nama' => $terkunci->nama,
+                'rw' => $terkunci->rw->nama,
+                'dusun' => $terkunci->rw->dusun->nama,
+            ]);
+            if ($perubahan !== []) {
+                Audit::catat($request->user(), 'rt_diubah', $terkunci, $perubahan);
+            }
+        });
+
+        return $this->kembali("RT {$nama} berhasil diperbarui.");
+    }
+
+    public function destroyRt(Request $request, Rt $rt): RedirectResponse
+    {
+        $nama = DB::transaction(function () use ($request, $rt): string {
+            $terkunci = Rt::query()->whereKey($rt->getKey())
+                ->lockForUpdate()->firstOrFail();
+            $this->pastikanTidakDipakaiPenduduk('rt_id', $terkunci->id, "RT {$terkunci->nama}");
+
+            $sebelum = [
+                'nama' => $terkunci->nama,
+                'rw' => $terkunci->rw->nama,
+                'dusun' => $terkunci->rw->dusun->nama,
+            ];
+            $this->hapus(fn (): ?bool => $terkunci->delete(), "RT {$sebelum['nama']}");
+            Audit::catat($request->user(), 'rt_dihapus', $terkunci, [
+                'nama' => [$sebelum['nama'], null],
+                'rw' => [$sebelum['rw'], null],
+                'dusun' => [$sebelum['dusun'], null],
+            ]);
+
+            return $sebelum['nama'];
+        });
+
+        return $this->kembali("RT {$nama} berhasil dihapus.");
+    }
+
+    private function validasiNama(Request $request, int $maks): string
+    {
+        $validated = $request->validate([
+            'nama' => ['required', 'string', "max:{$maks}"],
+        ], [
+            'nama.required' => 'Nama wajib diisi.',
+            'nama.max' => "Nama maksimal {$maks} karakter.",
+        ]);
+
+        $nama = trim($validated['nama']);
+        if ($nama === '') {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama wajib diisi.',
+            ]);
+        }
+
+        return $nama;
+    }
+
+    /**
+     * @return array{int, string} id induk dan nama ternormalisasi
+     */
+    private function validasiAnak(
+        Request $request,
+        string $kolomInduk,
+        string $tabelInduk,
+        string $labelInduk,
+    ): array {
+        $validated = $request->validate([
+            $kolomInduk => ['required', 'integer', "exists:{$tabelInduk},id"],
+            'nama' => ['required', 'string', 'max:50'],
+        ], [
+            "{$kolomInduk}.required" => "{$labelInduk} wajib dipilih.",
+            "{$kolomInduk}.exists" => "{$labelInduk} yang dipilih tidak ditemukan.",
+            'nama.required' => 'Nama wajib diisi.',
+            'nama.max' => 'Nama maksimal 50 karakter.',
+        ]);
+
+        $nama = trim($validated['nama']);
+        if ($nama === '') {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama wajib diisi.',
+            ]);
+        }
+
+        return [(int) $validated[$kolomInduk], $nama];
+    }
+
+    /**
+     * Nama unik dalam induknya, dibandingkan setelah trim dan tanpa
+     * membedakan huruf besar-kecil. Perbandingan dilakukan eksplisit
+     * agar hasilnya sama di MySQL (collation tidak peka huruf) dan
+     * SQLite (peka huruf).
+     *
+     * @param  class-string<Model>  $model
+     */
+    private function pastikanNamaUnik(
+        string $model,
+        ?string $kolomInduk,
+        ?int $indukId,
+        string $nama,
+        ?int $abaikanId,
+    ): void {
+        $query = $model::query()
+            ->whereRaw('LOWER(TRIM(nama)) = ?', [mb_strtolower(trim($nama))]);
+
+        if ($kolomInduk !== null) {
+            $query->where($kolomInduk, $indukId);
+        }
+        if ($abaikanId !== null) {
+            $query->whereKeyNot($abaikanId);
+        }
+
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama tersebut sudah dipakai pada induk yang sama.',
+            ]);
+        }
+    }
+
+    /**
+     * Simpan dengan menerjemahkan tabrakan unik database (dua
+     * penyimpanan bersamaan) menjadi galat validasi yang sama.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $aksi
+     * @return T
+     */
+    private function simpan(
+        callable $aksi,
+        ?string $kolomInduk = null,
+        ?string $labelInduk = null,
+    ): mixed {
+        try {
+            return $aksi();
+        } catch (QueryException $e) {
+            if ($this->pelanggaranUnik($e)) {
+                throw ValidationException::withMessages([
+                    'nama' => 'Nama tersebut sudah dipakai pada induk yang sama.',
+                ]);
+            }
+            // Induk dihapus bersamaan setelah validasi exists lolos.
+            if ($kolomInduk !== null && $this->pelanggaranForeignKey($e)) {
+                throw ValidationException::withMessages([
+                    $kolomInduk => "{$labelInduk} yang dipilih sudah tidak ada. Muat ulang halaman lalu coba lagi.",
+                ]);
+            }
+            throw $e;
+        }
+    }
+
+    private function pelanggaranForeignKey(QueryException $e): bool
+    {
+        return (string) $e->getCode() === '23000'
+            && str_contains(strtolower($e->getMessage()), 'foreign key');
+    }
+
+    /**
+     * Hapus dengan menerjemahkan penolakan foreign key (anak atau
+     * penduduk ditambahkan bersamaan setelah pemeriksaan) menjadi
+     * galat validasi, bukan galat server.
+     */
+    private function hapus(callable $aksi, string $label): void
+    {
+        try {
+            $aksi();
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') {
+                throw ValidationException::withMessages([
+                    'wilayah' => "{$label} tidak dapat dihapus karena masih dipakai data lain.",
+                ]);
+            }
+            throw $e;
+        }
+    }
+
+    private function pelanggaranUnik(QueryException $e): bool
+    {
+        // MySQL 1062, SQLite 19 (SQLSTATE 23000 untuk keduanya).
+        return in_array((string) $e->getCode(), ['23000', '19'], true)
+            && str_contains(strtolower($e->getMessage()), 'unique');
+    }
+
+    /**
+     * Tabel penduduk dibangun pada task berikutnya; begitu tabel dan
+     * kolom wilayahnya ada, wilayah yang masih dipakai penduduk tidak
+     * boleh dihapus. Sebelum itu pemeriksaan ini tidak melakukan apa pun.
+     */
+    private function pastikanTidakDipakaiPenduduk(
+        string $kolom,
+        int $id,
+        string $label,
+    ): void {
+        if (! Schema::hasTable('penduduk') || ! Schema::hasColumn('penduduk', $kolom)) {
+            return;
+        }
+
+        if (DB::table('penduduk')->where($kolom, $id)->exists()) {
+            throw ValidationException::withMessages([
+                'wilayah' => "{$label} tidak dapat dihapus karena masih ada penduduk yang terdaftar di wilayah ini.",
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $sebelum
+     * @param  array<string, string>  $sesudah
+     * @return array<string, array{string, string}>
+     */
+    private function selisih(array $sebelum, array $sesudah): array
+    {
+        $perubahan = [];
+        foreach ($sesudah as $kolom => $nilai) {
+            if ($sebelum[$kolom] !== $nilai) {
+                $perubahan[$kolom] = [$sebelum[$kolom], $nilai];
+            }
+        }
+
+        return $perubahan;
+    }
+
+    private function kembali(string $status): RedirectResponse
+    {
+        return redirect()->route('wilayah.index')->with('status', $status);
+    }
+}
