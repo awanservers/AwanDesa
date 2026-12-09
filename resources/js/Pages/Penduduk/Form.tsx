@@ -187,7 +187,7 @@ export default function Form() {
         setGalatCariKeluarga(false);
         const penunda = window.setTimeout(() => {
             cariServer<PilihanKeluarga>(
-                `/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
+                `/admin/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
             )
                 .then(setHasilKeluarga)
                 .catch(() => setGalatCariKeluarga(true))
@@ -315,9 +315,9 @@ export default function Form() {
             },
         };
         if (penduduk) {
-            form.post(`/penduduk/${penduduk.id}`, pilihan);
+            form.post(`/admin/penduduk/${penduduk.id}`, pilihan);
         } else {
-            form.post('/penduduk', pilihan);
+            form.post('/admin/penduduk', pilihan);
         }
     }
 
@@ -813,7 +813,7 @@ export default function Form() {
                               : 'Tambah Penduduk'}
                     </Button>
                     <Link
-                        href={penduduk ? `/penduduk/${penduduk.id}` : '/penduduk'}
+                        href={penduduk ? `/admin/penduduk/${penduduk.id}` : '/admin/penduduk'}
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         Batal
