@@ -1,8 +1,10 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { LoaderCircleIcon } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 
+import { PilihBerkas } from '@/components/pilih-berkas';
+import { StatusProses } from '@/components/status-proses';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -27,14 +29,53 @@ export default function Update() {
         paket: null,
         backup_pengaman: '',
     });
+    // Persen unggahan dari Inertia; 100 berarti paket sudah di server
+    // dan pemasangan/migrasi yang sedang berjalan.
+    const [persenUnggah, setPersenUnggah] = useState<number | null>(null);
 
     function pasang(event: FormEvent) {
         event.preventDefault();
+        // Validasi sebelum kirim: kekurangan ditunjuk langsung di
+        // kolomnya, bukan sesudah unggahan besar ditolak server.
+        let sah = true;
+        if (!form.data.paket) {
+            form.setError(
+                'paket',
+                'Paket update belum dipilih. Klik "Pilih berkas" lalu pilih paket update (.zip) resmi.',
+            );
+            sah = false;
+        }
+        if (!form.data.backup_pengaman) {
+            form.setError(
+                'backup_pengaman',
+                daftar_pengaman.length === 0
+                    ? 'Backup pengaman belum ada. Buat dulu di menu Backup & Restore (jenis pengaman), lalu kembali ke halaman ini dan pilih backup itu.'
+                    : 'Backup pengaman belum dipilih. Pilih backup pengaman keadaan saat ini (maksimal berumur 24 jam) sebelum memasang update.',
+            );
+            sah = false;
+        }
+        if (!sah) {
+            return;
+        }
+        setPersenUnggah(0);
         form.post('/pengaturan/update', {
             forceFormData: true,
             preserveScroll: true,
+            onProgress: (kemajuan) =>
+                setPersenUnggah(
+                    kemajuan?.percentage != null
+                        ? Math.round(kemajuan.percentage)
+                        : null,
+                ),
+            onFinish: () => setPersenUnggah(null),
         });
     }
+
+    const daftarGalat = Object.values(form.errors).filter(Boolean);
+    const tahap =
+        persenUnggah !== null && persenUnggah < 100
+            ? `Mengunggah paket update… ${persenUnggah}%`
+            : 'Paket terunggah. Memeriksa tanda tangan, memasang berkas, dan menjalankan migrasi…';
 
     return (
         <AdminLayout judul="Update Aplikasi">
@@ -59,7 +100,7 @@ export default function Update() {
                 </p>
             )}
 
-            {flash.status && (
+            {flash.status && !form.processing && (
                 <p
                     role="status"
                     className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm"
@@ -100,22 +141,56 @@ export default function Update() {
                     </li>
                 </ol>
 
+                {daftar_pengaman.length === 0 && (
+                    <p
+                        role="alert"
+                        className="mt-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+                    >
+                        Belum ada backup pengaman di server, jadi update
+                        belum dapat dipasang. Buat dulu di{' '}
+                        <Link
+                            href="/pengaturan/backup"
+                            className="font-medium underline"
+                        >
+                            menu Backup &amp; Restore
+                        </Link>{' '}
+                        (jenis pengaman), lalu kembali ke halaman ini.
+                    </p>
+                )}
+
                 <form onSubmit={pasang} className="mt-4 grid max-w-xl gap-4">
+                    {daftarGalat.length > 0 && !form.processing && (
+                        <div
+                            role="alert"
+                            className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+                        >
+                            <p className="font-medium">
+                                Update belum dipasang:
+                            </p>
+                            <ul className="mt-1 list-disc space-y-1 pl-5">
+                                {daftarGalat.map((pesan) => (
+                                    <li key={pesan}>{pesan}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
                     <div>
                         <Label htmlFor="paket-update">
                             Paket update (.zip)
                         </Label>
-                        <Input
-                            id="paket-update"
-                            type="file"
-                            accept=".zip"
-                            onChange={(e) =>
-                                form.setData(
-                                    'paket',
-                                    e.target.files?.[0] ?? null,
-                                )
-                            }
-                        />
+                        <div className="mt-1">
+                            <PilihBerkas
+                                id="paket-update"
+                                accept=".zip"
+                                berkas={form.data.paket}
+                                disabled={form.processing}
+                                teksKosong="Belum ada paket dipilih"
+                                onPilih={(berkas) => {
+                                    form.setData('paket', berkas);
+                                    form.clearErrors('paket');
+                                }}
+                            />
+                        </div>
                         {form.errors.paket && (
                             <p
                                 role="alert"
@@ -132,12 +207,15 @@ export default function Update() {
                         <NativeSelect
                             id="pengaman-update"
                             value={form.data.backup_pengaman}
-                            onChange={(e) =>
+                            disabled={form.processing}
+                            aria-invalid={!!form.errors.backup_pengaman}
+                            onChange={(e) => {
                                 form.setData(
                                     'backup_pengaman',
                                     e.target.value,
-                                )
-                            }
+                                );
+                                form.clearErrors('backup_pengaman');
+                            }}
                         >
                             <option value="">
                                 Pilih backup pengaman (maks. 24 jam)
@@ -157,9 +235,27 @@ export default function Update() {
                             </p>
                         )}
                     </div>
+                    {form.processing && (
+                        <StatusProses
+                            tahap={tahap}
+                            persen={
+                                persenUnggah !== null && persenUnggah < 100
+                                    ? persenUnggah
+                                    : null
+                            }
+                        />
+                    )}
                     <div>
                         <Button type="submit" disabled={form.processing}>
-                            Pasang update
+                            {form.processing && (
+                                <LoaderCircleIcon
+                                    aria-hidden
+                                    className="animate-spin"
+                                />
+                            )}
+                            {form.processing
+                                ? 'Memasang update…'
+                                : 'Pasang update'}
                         </Button>
                     </div>
                 </form>
