@@ -56,6 +56,9 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => $request->session()->get('status'),
             ],
+            // Nomor versi tampil di panel agar operator dan admin
+            // tahu persis rilis yang berjalan saat meminta bantuan.
+            'versi_app' => (string) config('awandesa.versi', '1.0.0'),
         ];
     }
 }
