@@ -72,7 +72,7 @@ export default function Detail() {
     function hapus(alasan: string) {
         setMenghapus(true);
         setGalatHapus(undefined);
-        router.delete(`/penduduk/${penduduk.id}`, {
+        router.delete(`/admin/penduduk/${penduduk.id}`, {
             data: { alasan_hapus: alasan, versi: penduduk.versi },
             onSuccess: () => toast.success('Data penduduk berhasil dihapus.'),
             onError: (galat) =>
@@ -126,20 +126,20 @@ export default function Detail() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Link
-                        href="/penduduk"
+                        href="/admin/penduduk"
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         Kembali ke Daftar
                     </Link>
                     <Link
-                        href={`/penduduk/${penduduk.id}/peristiwa`}
+                        href={`/admin/penduduk/${penduduk.id}/peristiwa`}
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         {izin.ubah ? 'Catat Peristiwa' : 'Riwayat Peristiwa'}
                     </Link>
                     {izin.ubah && (
                         <Link
-                            href={`/penduduk/${penduduk.id}/ubah`}
+                            href={`/admin/penduduk/${penduduk.id}/ubah`}
                             className={buttonVariants()}
                         >
                             Ubah Data
@@ -182,7 +182,7 @@ export default function Detail() {
                             </dt>
                             <dd>
                                 <Link
-                                    href={`/keluarga/${penduduk.keluarga_id}`}
+                                    href={`/admin/keluarga/${penduduk.keluarga_id}`}
                                     className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                 >
                                     Lihat data keluarga
