@@ -1,0 +1,188 @@
+import { Link, usePage } from '@inertiajs/react';
+import { HouseIcon, MenuIcon, MoonIcon, SunIcon, XIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+
+import { Toaster } from '@/components/ui/toast';
+import { useTheme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import type { PropsBersama } from '@/types';
+
+/*
+ * Menu hanya memuat halaman yang rutenya benar-benar ada. Fitur yang
+ * belum dibangun tidak ditampilkan sebagai menu mati; tambahkan entri
+ * di sini bersamaan dengan rutenya pada task berikutnya.
+ */
+const menu = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
+
+function TombolTema({ className }: { className?: string }) {
+    const { tema, toggleTema } = useTheme();
+    const gelap = tema === 'dark';
+
+    return (
+        <button
+            type="button"
+            onClick={toggleTema}
+            aria-label={
+                gelap ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'
+            }
+            className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground active:bg-accent/80',
+                className,
+            )}
+        >
+            {gelap ? (
+                <SunIcon className="size-5" aria-hidden="true" />
+            ) : (
+                <MoonIcon className="size-5" aria-hidden="true" />
+            )}
+            <span>{gelap ? 'Tema terang' : 'Tema gelap'}</span>
+        </button>
+    );
+}
+
+function Merek() {
+    return (
+        <Link
+            href="/"
+            className="inline-flex min-h-11 items-center rounded-md px-1 text-xl font-extrabold tracking-tight text-sidebar-foreground"
+        >
+            Awan<span className="text-sidebar-primary">Desa</span>
+        </Link>
+    );
+}
+
+function Navigasi({ onPindah }: { onPindah?: () => void }) {
+    const { url } = usePage();
+
+    return (
+        <nav aria-label="Menu utama">
+            <ul className="flex flex-col gap-1">
+                {menu.map((item) => {
+                    const aktif =
+                        item.href === '/'
+                            ? url === '/'
+                            : url.startsWith(item.href);
+                    const Ikon = item.ikon;
+
+                    return (
+                        <li key={item.href}>
+                            <Link
+                                href={item.href}
+                                onClick={onPindah}
+                                aria-current={aktif ? 'page' : undefined}
+                                className={cn(
+                                    'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
+                                    aktif
+                                        ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                        : 'text-sidebar-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+                                )}
+                            >
+                                <Ikon
+                                    className={cn(
+                                        'size-5 shrink-0',
+                                        aktif && 'text-sidebar-primary',
+                                    )}
+                                    aria-hidden="true"
+                                />
+                                {item.label}
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </nav>
+    );
+}
+
+interface AdminLayoutProps {
+    judul: string;
+    children: ReactNode;
+}
+
+export default function AdminLayout({ judul, children }: AdminLayoutProps) {
+    const { auth } = usePage<PropsBersama>().props;
+    const [menuTerbuka, setMenuTerbuka] = useState(false);
+
+    return (
+        <div className="min-h-screen bg-background text-foreground">
+            <a
+                href="#isi"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:text-primary-foreground"
+            >
+                Lewati ke isi
+            </a>
+
+            {/* Bilah atas HP: merek, tombol menu, dan toggle tema. */}
+            <header className="sticky top-0 z-40 bg-sidebar text-sidebar-foreground lg:hidden">
+                <div className="flex min-h-16 items-center justify-between gap-2 px-4">
+                    <Merek />
+                    <div className="flex items-center gap-2">
+                        <TombolTema className="border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+                        <button
+                            type="button"
+                            onClick={() => setMenuTerbuka((v) => !v)}
+                            aria-expanded={menuTerbuka}
+                            aria-controls="menu-ponsel"
+                            aria-label={
+                                menuTerbuka ? 'Tutup menu' : 'Buka menu'
+                            }
+                            className="flex size-11 items-center justify-center rounded-md transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                        >
+                            {menuTerbuka ? (
+                                <XIcon className="size-6" aria-hidden="true" />
+                            ) : (
+                                <MenuIcon
+                                    className="size-6"
+                                    aria-hidden="true"
+                                />
+                            )}
+                        </button>
+                    </div>
+                </div>
+                {menuTerbuka && (
+                    <div
+                        id="menu-ponsel"
+                        className="border-t border-sidebar-border px-4 py-3"
+                    >
+                        <Navigasi onPindah={() => setMenuTerbuka(false)} />
+                    </div>
+                )}
+            </header>
+
+            {/* Sidebar deep navy untuk layar lebar, sama di kedua tema. */}
+            <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex">
+                <div className="px-5 pt-5 pb-2">
+                    <Merek />
+                    <p className="px-1 text-sm text-sidebar-muted-foreground">
+                        Sistem Informasi Desa
+                    </p>
+                </div>
+                <div className="flex-1 overflow-y-auto px-3 py-4">
+                    <Navigasi />
+                </div>
+                {auth?.user && (
+                    <div className="border-t border-sidebar-border px-5 py-4">
+                        <p className="truncate text-sm font-semibold">
+                            {auth.user.name}
+                        </p>
+                        <p className="truncate text-sm text-sidebar-muted-foreground">
+                            {auth.user.email}
+                        </p>
+                    </div>
+                )}
+            </aside>
+
+            <div className="lg:pl-64">
+                <header className="sticky top-0 z-30 hidden min-h-16 items-center justify-between gap-4 border-b bg-background/95 px-6 lg:flex">
+                    <p className="text-base font-semibold">{judul}</p>
+                    <TombolTema />
+                </header>
+                <main id="isi" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+                    {children}
+                </main>
+            </div>
+
+            <Toaster />
+        </div>
+    );
+}
