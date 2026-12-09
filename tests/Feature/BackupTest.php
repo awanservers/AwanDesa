@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Artikel;
 use App\Models\AuditLog;
+use App\Models\Galeri;
 use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
@@ -75,12 +77,12 @@ class BackupTest extends TestCase
 
     public function test_tamu_dan_operator_ditolak(): void
     {
-        $this->get('/pengaturan/backup')->assertRedirect('/login');
+        $this->get('/admin/pengaturan/backup')->assertRedirect('/login');
         $operator = User::factory()->operator()->create();
-        $this->actingAs($operator)->get('/pengaturan/backup')->assertForbidden();
-        $this->actingAs($operator)->post('/pengaturan/backup', [])->assertForbidden();
-        $this->actingAs($operator)->get('/pengaturan/update')->assertForbidden();
-        $this->actingAs($operator)->post('/pengaturan/update', [])->assertForbidden();
+        $this->actingAs($operator)->get('/admin/pengaturan/backup')->assertForbidden();
+        $this->actingAs($operator)->post('/admin/pengaturan/backup', [])->assertForbidden();
+        $this->actingAs($operator)->get('/admin/pengaturan/update')->assertForbidden();
+        $this->actingAs($operator)->post('/admin/pengaturan/update', [])->assertForbidden();
     }
 
     public function test_backup_berantai_terenkripsi_berisi_database_dan_foto_privat_tanpa_env(): void
@@ -91,10 +93,10 @@ class BackupTest extends TestCase
         $admin = User::factory()->admin()->create();
         $this->withoutVite();
 
-        $this->actingAs($admin)->get('/pengaturan/backup')
+        $this->actingAs($admin)->get('/admin/pengaturan/backup')
             ->assertOk()->assertInertia(fn ($p) => $p->component('Pengaturan/Backup'));
 
-        $this->actingAs($admin)->post('/pengaturan/backup', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup', [
             'kata_sandi' => 'sandi-rahasia-123',
             'kata_sandi_confirmation' => 'sandi-rahasia-123',
             'jenis' => 'manual',
@@ -105,7 +107,7 @@ class BackupTest extends TestCase
         for ($i = 0; $i < 200 && $nama === null; $i++) {
             $pekerjaan = app(BackupService::class)->pekerjaanAktif();
             $this->assertNotNull($pekerjaan, 'Pekerjaan backup hilang di tengah jalan');
-            $this->actingAs($admin)->post("/pengaturan/backup/{$pekerjaan['id']}/potongan", [
+            $this->actingAs($admin)->post("/admin/pengaturan/backup/{$pekerjaan['id']}/potongan", [
                 'kata_sandi' => 'sandi-rahasia-123',
             ])->assertRedirect()->assertSessionHasNoErrors();
             $daftar = app(BackupService::class)->daftar();
@@ -159,11 +161,11 @@ class BackupTest extends TestCase
         $admin = User::factory()->admin()->create();
         $operator = User::factory()->operator()->create();
 
-        $this->actingAs($operator)->get("/pengaturan/backup/{$nama}/unduh")->assertForbidden();
-        $this->actingAs($admin)->get("/pengaturan/backup/{$nama}/unduh")
+        $this->actingAs($operator)->get("/admin/pengaturan/backup/{$nama}/unduh")->assertForbidden();
+        $this->actingAs($admin)->get("/admin/pengaturan/backup/{$nama}/unduh")
             ->assertOk()->assertDownload($nama);
         $this->assertDatabaseHas('audit_log', ['aksi' => 'backup.unduh']);
-        $this->actingAs($admin)->get('/pengaturan/backup/..%2F.env/unduh')->assertNotFound();
+        $this->actingAs($admin)->get('/admin/pengaturan/backup/..%2F.env/unduh')->assertNotFound();
     }
 
     public function test_restore_mengembalikan_data_dan_foto_setelah_backup_pengaman(): void
@@ -177,7 +179,7 @@ class BackupTest extends TestCase
         File::put("{$this->akar}/privat/foto-penduduk/1.jpg", 'foto-rusak');
         $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -187,6 +189,85 @@ class BackupTest extends TestCase
         $this->assertSame('Sukamaju', PengaturanDesa::current()->nama_desa);
         $this->assertSame('foto-asli', File::get("{$this->akar}/privat/foto-penduduk/1.jpg"));
         $this->assertDatabaseHas('audit_log', ['aksi' => 'backup.restore']);
+    }
+
+    public function test_backup_dan_restore_memuat_foto_konten_publik(): void
+    {
+        // Foto konten website publik di disk publik: sampul artikel,
+        // galeri, sampul beranda, dan logo desa.
+        $berkasKonten = [
+            'konten/artikel/sampul.jpg' => 'foto-sampul-artikel',
+            'konten/galeri/foto.jpg' => 'foto-galeri',
+            'konten/beranda/sampul.jpg' => 'foto-sampul-beranda',
+            'logo/logo-desa.png' => 'logo-desa',
+        ];
+        foreach ($berkasKonten as $relatif => $isi) {
+            File::ensureDirectoryExists(
+                "{$this->akar}/publik/".dirname($relatif)
+            );
+            File::put("{$this->akar}/publik/{$relatif}", $isi);
+        }
+        Artikel::factory()->terbit()->create([
+            'judul' => 'Panen Raya',
+            'foto_sampul_path' => 'konten/artikel/sampul.jpg',
+        ]);
+        Galeri::factory()->create([
+            'foto_path' => 'konten/galeri/foto.jpg',
+            'keterangan' => 'Panen raya',
+        ]);
+        PengaturanDesa::current()->update([
+            'logo_path' => 'logo/logo-desa.png',
+            'foto_sampul_beranda_path' => 'konten/beranda/sampul.jpg',
+        ]);
+        $admin = User::factory()->admin()->create();
+        $nama = $this->buatBackup();
+
+        // Paket memuat berkas konten dan tabel kontennya.
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open("{$this->akar}/backup/{$nama}"));
+        $entri = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entri[] = $zip->statIndex($i)['name'];
+        }
+        $zip->close();
+        foreach (array_keys($berkasKonten) as $relatif) {
+            $this->assertContains("berkas/publik/{$relatif}", $entri);
+        }
+        $this->assertContains('database/artikel.json', $entri);
+        $this->assertContains('database/galeri.json', $entri);
+
+        // Rusak keadaan: berkas hilang/berubah, baris konten terhapus.
+        File::delete("{$this->akar}/publik/konten/artikel/sampul.jpg");
+        File::put("{$this->akar}/publik/konten/galeri/foto.jpg", 'rusak');
+        Artikel::query()->delete();
+        Galeri::query()->delete();
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        foreach ($berkasKonten as $relatif => $isi) {
+            $this->assertSame(
+                $isi,
+                File::get("{$this->akar}/publik/{$relatif}"),
+                "Berkas konten {$relatif} tidak pulih"
+            );
+        }
+        $this->assertDatabaseHas('artikel', [
+            'judul' => 'Panen Raya',
+            'foto_sampul_path' => 'konten/artikel/sampul.jpg',
+        ]);
+        $this->assertDatabaseHas('galeri', [
+            'foto_path' => 'konten/galeri/foto.jpg',
+        ]);
+        $this->assertSame(
+            'konten/beranda/sampul.jpg',
+            PengaturanDesa::current()->foto_sampul_beranda_path
+        );
     }
 
     public function test_restore_ditolak_tanpa_konfirmasi_kuat_atau_backup_pengaman(): void
@@ -201,7 +282,7 @@ class BackupTest extends TestCase
             // Backup manual bukan backup pengaman segar.
             ['konfirmasi' => 'PULIHKAN', 'backup_pengaman' => $nama],
         ] as $kasus) {
-            $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
                 'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
                 'kata_sandi' => 'sandi-rahasia-123',
                 ...$kasus,
@@ -216,7 +297,7 @@ class BackupTest extends TestCase
         $nama = $this->buatBackup();
 
         // Belum memilih pengaman sama sekali.
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -228,7 +309,7 @@ class BackupTest extends TestCase
         );
 
         // Memilih berkas yang bukan pengaman segar: pesan berbeda.
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -247,7 +328,7 @@ class BackupTest extends TestCase
         $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
         PengaturanDesa::current()->update(['nama_desa' => 'Berubah']);
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-salah-sekali',
             'konfirmasi' => 'PULIHKAN',
@@ -265,7 +346,7 @@ class BackupTest extends TestCase
             'berkas' => ['database/pengaturan_desa.json' => str_repeat('0', 64)],
         ]));
         $zip->close();
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan($rusak),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -289,7 +370,7 @@ class BackupTest extends TestCase
                 'berkas' => [$entriJahat => hash('sha256', 'jahat')],
             ]));
             $zip->close();
-            $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
                 'paket' => $this->unggahan($path),
                 'kata_sandi' => 'sandi-rahasia-123',
                 'konfirmasi' => 'PULIHKAN',
@@ -309,7 +390,7 @@ class BackupTest extends TestCase
             'berkas' => ['berkas/privat/besar.bin' => hash('sha256', $isi)],
         ]));
         $zip->close();
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan($path),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -362,7 +443,7 @@ class BackupTest extends TestCase
             $zip->addFromString('manifest.json', json_encode($manifest));
             $zip->setEncryptionName('manifest.json', ZipArchive::EM_AES_256, 'sandi-rahasia-123');
             $zip->close();
-            $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
                 'paket' => $this->unggahan($path),
                 'kata_sandi' => 'sandi-rahasia-123',
                 'konfirmasi' => 'PULIHKAN',
@@ -398,7 +479,7 @@ class BackupTest extends TestCase
             'jenis' => 'backup', 'versi_app' => config('awandesa.versi'), 'berkas' => $berkas,
         ]));
         $zip->close();
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan($path),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -425,7 +506,7 @@ class BackupTest extends TestCase
             migrator: fn () => throw new \RuntimeException('migrasi meledak'),
         ));
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -443,13 +524,13 @@ class BackupTest extends TestCase
         $service = app(BackupService::class);
         $id = $service->mulai('manual', $pemilik, 'sandi-rahasia-123');
 
-        $this->actingAs($lain)->post("/pengaturan/backup/{$id}/potongan", [
+        $this->actingAs($lain)->post("/admin/pengaturan/backup/{$id}/potongan", [
             'kata_sandi' => 'sandi-rahasia-123',
         ])->assertSessionHasErrors();
-        $this->actingAs($pemilik)->post("/pengaturan/backup/{$id}/potongan", [
+        $this->actingAs($pemilik)->post("/admin/pengaturan/backup/{$id}/potongan", [
             'kata_sandi' => 'sandi-yang-salah',
         ])->assertSessionHasErrors();
-        $this->actingAs($lain)->delete("/pengaturan/backup/{$id}")
+        $this->actingAs($lain)->delete("/admin/pengaturan/backup/{$id}")
             ->assertSessionHasErrors();
         $this->assertNotNull($service->pekerjaanAktif());
     }
@@ -460,12 +541,12 @@ class BackupTest extends TestCase
         $admin = User::factory()->admin()->create();
         // Tanpa sesi konfirmasi (actingAs bawaan, bukan override helper).
         parent::actingAs($admin);
-        $this->get("/pengaturan/backup/{$nama}/unduh")
-            ->assertRedirect('/konfirmasi-kata-sandi');
-        $this->post('/pengaturan/backup/restore', [])
-            ->assertRedirect('/konfirmasi-kata-sandi');
-        $this->post('/pengaturan/update', [])
-            ->assertRedirect('/konfirmasi-kata-sandi');
+        $this->get("/admin/pengaturan/backup/{$nama}/unduh")
+            ->assertRedirect('/admin/konfirmasi-kata-sandi');
+        $this->post('/admin/pengaturan/backup/restore', [])
+            ->assertRedirect('/admin/konfirmasi-kata-sandi');
+        $this->post('/admin/pengaturan/update', [])
+            ->assertRedirect('/admin/konfirmasi-kata-sandi');
     }
 
     public function test_restore_mencabut_semua_sesi(): void
@@ -477,7 +558,7 @@ class BackupTest extends TestCase
             'id' => 'sesi-lama', 'user_id' => $admin->id, 'ip_address' => '127.0.0.1',
             'user_agent' => 'tes', 'payload' => 'x', 'last_activity' => time(),
         ]);
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -496,18 +577,18 @@ class BackupTest extends TestCase
         PengaturanDesa::current()->update(['nama_desa' => 'Berubah']);
 
         parent::actingAs($admin);
-        $this->post('/pengaturan/backup/restore', [
+        $this->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
             'backup_pengaman' => $pengaman,
-        ])->assertRedirect('/konfirmasi-kata-sandi');
-        $this->from('/pengaturan/backup')->get('/konfirmasi-kata-sandi')->assertOk();
+        ])->assertRedirect('/admin/konfirmasi-kata-sandi');
+        $this->from('/admin/pengaturan/backup')->get('/admin/konfirmasi-kata-sandi')->assertOk();
         // Setelah konfirmasi diarahkan ke halaman GET backup, bukan
         // mengulang POST restore (405).
-        $this->post('/konfirmasi-kata-sandi', ['password' => 'password'])
-            ->assertRedirect('/pengaturan/backup');
-        $this->post('/pengaturan/backup/restore', [
+        $this->post('/admin/konfirmasi-kata-sandi', ['password' => 'password'])
+            ->assertRedirect('/admin/pengaturan/backup');
+        $this->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -529,7 +610,7 @@ class BackupTest extends TestCase
         PengaturanDesa::current()->update(['nama_desa' => 'Berubah']);
         $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -543,7 +624,7 @@ class BackupTest extends TestCase
     public function test_potongan_id_tidak_dikenal_tidak_membuat_direktori(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->post('/pengaturan/backup/TidakAda123456/potongan', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/TidakAda123456/potongan', [
             'kata_sandi' => 'sandi-rahasia-123',
         ])->assertSessionHasErrors();
         $this->assertDirectoryDoesNotExist("{$this->akar}/backup/.kerja-TidakAda123456");
@@ -577,7 +658,7 @@ class BackupTest extends TestCase
         };
         $this->app->instance(BackupService::class, $service);
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -614,7 +695,7 @@ class BackupTest extends TestCase
         };
         $this->app->instance(BackupService::class, $service);
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -683,7 +764,7 @@ class BackupTest extends TestCase
             },
         ));
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -842,7 +923,7 @@ class BackupTest extends TestCase
             $lama(15, 'usaha', 2026, 2),
         ]);
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan($paket),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
@@ -908,7 +989,7 @@ class BackupTest extends TestCase
             'updated_at' => '2026-12-09 10:00:00',
         ]]);
 
-        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
             'paket' => $this->unggahan($paket),
             'kata_sandi' => 'sandi-rahasia-123',
             'konfirmasi' => 'PULIHKAN',
