@@ -7,6 +7,7 @@ use App\Models\PengaturanDesa;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\KatalogIzin;
+use App\Support\KatalogJenisSurat;
 use App\Support\KategoriReferensi;
 use Closure;
 use DomainException;
@@ -37,13 +38,18 @@ use ZipArchive;
  */
 class BackupService
 {
-    /** Tabel ephemeral yang tidak dibackup dan tidak direstore. */
     /** Ekstensi unggahan sah aplikasi; selain ini tidak dibackup/direstore. */
     private const EKSTENSI_DIIZINKAN = [
         'publik' => ['png', 'jpg', 'jpeg', 'webp'],
         'privat' => ['png', 'jpg', 'jpeg', 'webp', 'xlsx'],
     ];
 
+    /**
+     * Tabel ephemeral yang tidak dibackup dan tidak direstore.
+     * Selain ini semua tabel skema ikut backup/restore (daftarTabel),
+     * termasuk tabel surat fase 2 (jenis_surat, surat,
+     * penghitung_nomor_surat, jenis_surat_baku_terhapus).
+     */
     private const TABEL_DILEWATI = [
         'sessions', 'cache', 'cache_locks', 'jobs', 'job_batches',
         'failed_jobs', 'password_reset_tokens',
@@ -1066,12 +1072,14 @@ class BackupService
         } else {
             Artisan::call('migrate', ['--force' => true]);
         }
-        // Katalog izin dan kategori master versi aplikasi ini harus
-        // tersedia sesudah migrasi, tanpa menunggu seeder manual.
-        // Paksa: database baru saja diganti/dimigrasi di permintaan
-        // yang sama. Kegagalan di sini menggagalkan update/restore
-        // sehingga jalur rollback pemanggil yang menanganinya.
+        // Katalog izin, kategori master, dan jenis surat baku versi
+        // aplikasi ini harus tersedia sesudah migrasi, tanpa menunggu
+        // seeder manual. Paksa: database baru saja diganti/dimigrasi
+        // di permintaan yang sama. Kegagalan di sini menggagalkan
+        // update/restore sehingga jalur rollback pemanggil yang
+        // menanganinya.
         KatalogIzin::sinkronkan(paksa: true);
         KategoriReferensi::sinkronkan();
+        KatalogJenisSurat::sinkronkan();
     }
 }
