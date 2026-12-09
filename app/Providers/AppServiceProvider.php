@@ -97,6 +97,13 @@ class AppServiceProvider extends ServiceProvider
             ),
         ]);
 
+        // Verifikasi surat publik dari QR: longgar per IP agar banyak
+        // pemindaian sah dari satu jaringan kantor tidak terganggu,
+        // cukup menahan penebakan kode massal dari satu alamat.
+        RateLimiter::for('verifikasi', fn (Request $request): array => [
+            Limit::perMinute(30)->by('verifikasi|'.$request->ip()),
+        ]);
+
         RateLimiter::for('pemulihan', fn (Request $request): array => [
             Limit::perMinute(5)->by('pemulihan|'.$request->ip()),
             Limit::perMinute(10)->by('pemulihan|agregat'),
