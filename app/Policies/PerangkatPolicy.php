@@ -29,14 +29,4 @@ class PerangkatPolicy
     {
         return $user->punyaIzin('perangkat.hapus');
     }
-
-    public function ekspor(User $user): bool
-    {
-        return $user->punyaIzin('perangkat.ekspor');
-    }
-
-    public function import(User $user): bool
-    {
-        return $user->punyaIzin('perangkat.import');
-    }
 }
