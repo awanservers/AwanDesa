@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Http\Controllers\Pengaturan;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\Audit;
+use App\Support\KatalogIzin;
+use App\Support\SesiAkun;
+use App\Support\TautanPerangkat;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Pengelolaan akun pengguna. Hanya admin (middleware admin pada rute);
+ * setiap pembuatan dan perubahan tercatat di audit log.
+ */
+class AkunController extends Controller
+{
+    public function index(): Response
+    {
+        $akun = User::with(['roles.permissions', 'permissions'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (User $user): array => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'aktif' => $user->aktif,
+                'peran' => $user->peran(),
+                'peran_label' => $user->peran() === null
+                    ? null
+                    : KatalogIzin::labelPeran($user->peran()),
+                'izin' => $user->permissions->pluck('name')->values()->all(),
+                'izin_efektif' => $user->izinEfektif(),
+            ])
+            ->all();
+
+        return Inertia::render('Pengaturan/Akun', [
+            'akun' => $akun,
+            'katalog' => KatalogIzin::terkelompok(),
+            'paket' => KatalogIzin::paket(),
+            'peran' => collect(KatalogIzin::PERAN)
+                ->map(fn (string $label, string $nama): array => [
+                    'nama' => $nama,
+                    'label' => $label,
+                ])
+                ->values()
+                ->all(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $this->validasi($request, null);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'username' => $validated['username'],
+            'email' => $validated['email'] ?? null,
+            'password' => Hash::make($validated['password']),
+            'aktif' => $validated['aktif'],
+        ]);
+        $user->sinkronPeran($validated['peran']);
+        $user->sinkronIzin($validated['izin']);
+
+        Audit::catat($request->user(), 'akun_dibuat', $user, [
+            'name' => [null, $user->name],
+            'username' => [null, $user->username],
+            'peran' => [null, $validated['peran']],
+            'izin' => [null, $validated['izin']],
+            'aktif' => [null, $user->aktif],
+        ]);
+
+        return redirect()->route('pengaturan.akun.index')
+            ->with('status', "Akun {$user->username} berhasil dibuat.");
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $validated = $this->validasi($request, $user);
+
+        DB::transaction(function () use ($request, $user, $validated): void {
+            // Kunci baris semua admin agar pemeriksaan "admin aktif
+            // terakhir" atomik terhadap perubahan bersamaan.
+            User::query()
+                ->whereHas('roles', fn ($query) => $query->where('name', 'admin'))
+                ->lockForUpdate()
+                ->get();
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
+            $user->load(['roles.permissions', 'permissions']);
+
+            $this->jagaAdminTerakhir($request, $user, $validated);
+
+            $sebelum = [
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'aktif' => $user->aktif,
+                'peran' => $user->peran(),
+                'izin' => $user->permissions->pluck('name')->values()->all(),
+            ];
+
+            $user->update([
+                'name' => $validated['name'],
+                'username' => $validated['username'],
+                'email' => $validated['email'] ?? null,
+                'aktif' => $validated['aktif'],
+                ...(! empty($validated['password'])
+                    ? ['password' => Hash::make($validated['password'])]
+                    : []),
+            ]);
+            $user->sinkronPeran($validated['peran']);
+            $user->sinkronIzin($validated['izin']);
+
+            // Nonaktif atau ganti sandi mencabut sesi dan cookie
+            // "ingat saya" lama akun tersebut.
+            if (! $validated['aktif'] || ! empty($validated['password'])) {
+                SesiAkun::cabut(
+                    $user,
+                    $request->user()->is($user) ? $request->session()->getId() : null
+                );
+            }
+
+            $sesudah = [
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'aktif' => $user->aktif,
+                'peran' => $validated['peran'],
+                'izin' => $validated['izin'],
+            ];
+
+            $perubahan = [];
+            foreach ($sesudah as $kolom => $nilai) {
+                if ($sebelum[$kolom] !== $nilai) {
+                    $perubahan[$kolom] = [$sebelum[$kolom], $nilai];
+                }
+            }
+            if (! empty($validated['password'])) {
+                $perubahan['password'] = ['[lama]', '[diubah]'];
+            }
+
+            if ($perubahan !== []) {
+                Audit::catat($request->user(), 'akun_diubah', $user, $perubahan);
+            }
+
+            // Akun nonaktif tidak boleh tertaut perangkat aktif;
+            // tautannya dilepas dan tercatat di audit.
+            if (! $validated['aktif']) {
+                TautanPerangkat::lepasAkun(
+                    $request->user(),
+                    $user,
+                    'Akun pengguna dinonaktifkan.',
+                );
+            }
+        });
+
+        return redirect()->route('pengaturan.akun.index')
+            ->with('status', "Akun {$user->username} berhasil diperbarui.");
+    }
+
+    /**
+     * @return array{name: string, username: string, email: ?string, password: ?string, peran: string, izin: list<string>, aktif: bool}
+     */
+    private function validasi(Request $request, ?User $user): array
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'username' => [
+                'required', 'string', 'max:50',
+                'regex:/^[a-z0-9._-]+$/',
+                Rule::unique('users', 'username')->ignore($user?->id),
+            ],
+            'email' => [
+                'nullable', 'email', 'max:100',
+                Rule::unique('users', 'email')->ignore($user?->id),
+            ],
+            'password' => [
+                $user === null ? 'required' : 'nullable',
+                'string', Password::min(8),
+            ],
+            'peran' => ['required', Rule::in(KatalogIzin::peran())],
+            'izin' => ['present', 'array'],
+            'izin.*' => [Rule::in(KatalogIzin::semua())],
+            'aktif' => ['required', 'boolean'],
+        ], [
+            'name.required' => 'Nama tampil wajib diisi.',
+            'username.required' => 'Username wajib diisi.',
+            'username.regex' => 'Username hanya boleh huruf kecil, angka, titik, garis bawah, dan tanda hubung.',
+            'username.unique' => 'Username sudah dipakai akun lain.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email sudah dipakai akun lain.',
+            'password.required' => 'Kata sandi wajib diisi untuk akun baru.',
+            'peran.required' => 'Peran wajib dipilih.',
+            'peran.in' => 'Peran tidak dikenal.',
+        ]);
+
+        $validated['izin'] = array_values(array_unique($validated['izin']));
+
+        // Admin memegang semua izin lewat peran; izin langsungnya
+        // dikosongkan agar tidak ada sisa yang membingungkan. Izin
+        // modul khusus admin (akun/backup/update) tidak pernah
+        // diberikan ke operator karena rutenya khusus admin.
+        if ($validated['peran'] === 'admin') {
+            $validated['izin'] = [];
+        } else {
+            $validated['izin'] = array_values(array_filter(
+                $validated['izin'],
+                fn (string $izin): bool => ! KatalogIzin::khususAdmin($izin)
+            ));
+        }
+        $validated['email'] = $validated['email'] ?? null;
+        $validated['password'] = $validated['password'] ?? null;
+
+        return $validated;
+    }
+
+    /**
+     * Admin tidak boleh menonaktifkan atau menurunkan dirinya sendiri,
+     * dan desa harus selalu punya minimal satu admin aktif.
+     *
+     * @param  array{peran: string, aktif: bool}  $validated
+     */
+    private function jagaAdminTerakhir(Request $request, User $user, array $validated): void
+    {
+        $kehilanganAdmin = $user->isAdmin()
+            && ($validated['peran'] !== 'admin' || ! $validated['aktif']);
+
+        if (! $kehilanganAdmin) {
+            return;
+        }
+
+        if ($request->user()->is($user)) {
+            throw ValidationException::withMessages([
+                'peran' => 'Anda tidak dapat menonaktifkan atau menurunkan peran akun Anda sendiri.',
+            ]);
+        }
+
+        $adminAktifLain = User::where('aktif', true)
+            ->whereKeyNot($user->id)
+            ->whereHas('roles', fn ($query) => $query->where('name', 'admin'))
+            ->exists();
+
+        if (! $adminAktifLain) {
+            throw ValidationException::withMessages([
+                'peran' => 'Desa harus memiliki minimal satu admin aktif.',
+            ]);
+        }
+    }
+}
