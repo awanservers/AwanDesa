@@ -48,7 +48,10 @@ class VerifikasiSuratController extends Controller
             'surat' => [
                 'nama_desa' => $this->teks($surat->nama_desa),
                 'jenis' => $this->teks($surat->jenis_nama),
-                'nomor' => $this->teks($surat->nomor_snapshot)
+                // Nomor beku saat terbit; snapshot/kolom lama
+                // hanya cadangan baris yang belum dibekukan.
+                'nomor' => $this->teks($surat->nomor_lengkap_beku)
+                    ?: $this->teks($surat->nomor_snapshot)
                     ?: (string) $surat->nomor_lengkap,
                 'tanggal' => $this->tanggal($surat),
                 'nama_warga' => $manual
@@ -77,7 +80,8 @@ class VerifikasiSuratController extends Controller
         return Surat::query()
             ->where('kode_verifikasi', strtolower($kode))
             ->select([
-                'status', 'nomor_lengkap', 'sumber_manual',
+                'status', 'nomor_lengkap', 'nomor_lengkap_beku',
+                'sumber_manual',
                 'diterbitkan_pada',
                 'snapshot->kop->nama_desa as nama_desa',
                 'snapshot->jenis->nama as jenis_nama',
