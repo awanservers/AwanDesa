@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\KatalogIzin;
 use App\Support\SesiAkun;
+use App\Support\TautanPerangkat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -150,6 +151,16 @@ class AkunController extends Controller
 
             if ($perubahan !== []) {
                 Audit::catat($request->user(), 'akun_diubah', $user, $perubahan);
+            }
+
+            // Akun nonaktif tidak boleh tertaut perangkat aktif;
+            // tautannya dilepas dan tercatat di audit.
+            if (! $validated['aktif']) {
+                TautanPerangkat::lepasAkun(
+                    $request->user(),
+                    $user,
+                    'Akun pengguna dinonaktifkan.',
+                );
             }
         });
 
