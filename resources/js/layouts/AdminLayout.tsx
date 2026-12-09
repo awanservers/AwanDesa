@@ -10,6 +10,7 @@ import {
     MenuIcon,
     MoonIcon,
     PackageOpenIcon,
+    TagsIcon,
     SunIcon,
     UserRoundIcon,
     UsersIcon,
@@ -64,6 +65,11 @@ function useMenu() {
             label: 'Pengaturan Desa',
             href: '/pengaturan/desa',
             ikon: LandmarkIcon,
+        });
+        menu.push({
+            label: 'Kategori Master',
+            href: '/pengaturan/kategori',
+            ikon: TagsIcon,
         });
     }
     if (auth?.user?.peran === 'admin') {
