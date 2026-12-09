@@ -172,8 +172,10 @@ export default function Cetak(props: Props) {
                     {props.sumber_manual && (
                         <Badge variant="outline">Sumber manual</Badge>
                     )}
-                    {dibatalkan && (
+                    {dibatalkan ? (
                         <Badge variant="destructive">Dibatalkan</Badge>
+                    ) : (
+                        <Badge variant="sukses">Terbit</Badge>
                     )}
                 </div>
 
