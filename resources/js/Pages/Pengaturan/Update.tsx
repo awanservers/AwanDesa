@@ -116,149 +116,162 @@ export default function Update() {
                 <h2 id="judul-langkah" className="text-lg font-semibold">
                     Langkah update
                 </h2>
-                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground">
-                    <li>
-                        Buat{' '}
-                        <Link
-                            href="/pengaturan/backup"
-                            className="font-medium text-foreground underline"
-                        >
-                            backup pengaman
-                        </Link>{' '}
-                        (jenis pengaman, maksimal berumur 24 jam) dan unduh
-                        salinannya ke luar hosting.
-                    </li>
-                    <li>
-                        Unggah paket update dan pilih backup pengaman itu
-                        di bawah ini.
-                    </li>
-                    <li>
-                        Bila migrasi gagal, berkas lama dikembalikan
-                        otomatis dan pesan galat menunjuk backup pengaman;
-                        pulihkan data dari menu Backup &amp; Restore bila
-                        diperlukan, lalu hubungi penyedia paket sebelum
-                        mencoba lagi.
-                    </li>
-                </ol>
-
-                {daftar_pengaman.length === 0 && (
-                    <p
-                        role="alert"
-                        className="mt-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
-                    >
-                        Belum ada backup pengaman di server, jadi update
-                        belum dapat dipasang. Buat dulu di{' '}
-                        <Link
-                            href="/pengaturan/backup"
-                            className="font-medium underline"
-                        >
-                            menu Backup &amp; Restore
-                        </Link>{' '}
-                        (jenis pengaman), lalu kembali ke halaman ini.
-                    </p>
-                )}
-
-                <form onSubmit={pasang} className="mt-4 grid max-w-xl gap-4">
-                    {daftarGalat.length > 0 && !form.processing && (
-                        <div
-                            role="alert"
-                            className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
-                        >
-                            <p className="font-medium">
-                                Update belum dipasang:
-                            </p>
-                            <ul className="mt-1 list-disc space-y-1 pl-5">
-                                {daftarGalat.map((pesan) => (
-                                    <li key={pesan}>{pesan}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
+                {/* Dua kolom sejajar: langkah di kiri, isian di kanan,
+                    agar kartu tidak separuh kosong dan tombol tidak
+                    menggantung di bawah dropdown lebar penuh. */}
+                <div className="mt-4 grid items-start gap-6 lg:grid-cols-2">
                     <div>
-                        <Label htmlFor="paket-update">
-                            Paket update (.zip)
-                        </Label>
-                        <div className="mt-1">
-                            <PilihBerkas
-                                id="paket-update"
-                                accept=".zip"
-                                berkas={form.data.paket}
-                                disabled={form.processing}
-                                teksKosong="Belum ada paket dipilih"
-                                onPilih={(berkas) => {
-                                    form.setData('paket', berkas);
-                                    form.clearErrors('paket');
-                                }}
-                            />
-                        </div>
-                        {form.errors.paket && (
+                        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground">
+                            <li>
+                                Buat{' '}
+                                <Link
+                                    href="/pengaturan/backup"
+                                    className="font-medium text-foreground underline"
+                                >
+                                    backup pengaman
+                                </Link>{' '}
+                                (jenis pengaman, maksimal berumur 24 jam) dan unduh
+                                salinannya ke luar hosting.
+                            </li>
+                            <li>
+                                Unggah paket update dan pilih backup pengaman itu
+                                pada formulir ini.
+                            </li>
+                            <li>
+                                Bila migrasi gagal, berkas lama dikembalikan
+                                otomatis dan pesan galat menunjuk backup pengaman;
+                                pulihkan data dari menu Backup &amp; Restore bila
+                                diperlukan, lalu hubungi penyedia paket sebelum
+                                mencoba lagi.
+                            </li>
+                        </ol>
+
+                        {daftar_pengaman.length === 0 && (
                             <p
                                 role="alert"
-                                className="mt-1 text-sm text-destructive"
+                                className="mt-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
                             >
-                                {form.errors.paket}
+                                Belum ada backup pengaman di server, jadi update
+                                belum dapat dipasang. Buat dulu di{' '}
+                                <Link
+                                    href="/pengaturan/backup"
+                                    className="font-medium underline"
+                                >
+                                    menu Backup &amp; Restore
+                                </Link>{' '}
+                                (jenis pengaman), lalu kembali ke halaman ini.
                             </p>
                         )}
                     </div>
-                    <div>
-                        <Label htmlFor="pengaman-update">
-                            Backup pengaman keadaan saat ini
-                        </Label>
-                        <NativeSelect
-                            id="pengaman-update"
-                            value={form.data.backup_pengaman}
-                            disabled={form.processing}
-                            aria-invalid={!!form.errors.backup_pengaman}
-                            onChange={(e) => {
-                                form.setData(
-                                    'backup_pengaman',
-                                    e.target.value,
-                                );
-                                form.clearErrors('backup_pengaman');
-                            }}
-                        >
-                            <option value="">
-                                Pilih backup pengaman (maks. 24 jam)
-                            </option>
-                            {daftar_pengaman.map((berkas) => (
-                                <option key={berkas.nama} value={berkas.nama}>
-                                    {berkas.nama}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                        {form.errors.backup_pengaman && (
-                            <p
+
+                    <form onSubmit={pasang} className="grid content-start gap-4">
+                        {daftarGalat.length > 0 && !form.processing && (
+                            <div
                                 role="alert"
-                                className="mt-1 text-sm text-destructive"
+                                className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
                             >
-                                {form.errors.backup_pengaman}
-                            </p>
+                                <p className="font-medium">
+                                    Update belum dipasang:
+                                </p>
+                                <ul className="mt-1 list-disc space-y-1 pl-5">
+                                    {daftarGalat.map((pesan) => (
+                                        <li key={pesan}>{pesan}</li>
+                                    ))}
+                                </ul>
+                            </div>
                         )}
-                    </div>
-                    {form.processing && (
-                        <StatusProses
-                            tahap={tahap}
-                            persen={
-                                persenUnggah !== null && persenUnggah < 100
-                                    ? persenUnggah
-                                    : null
-                            }
-                        />
-                    )}
-                    <div>
-                        <Button type="submit" disabled={form.processing}>
-                            {form.processing && (
-                                <LoaderCircleIcon
-                                    aria-hidden
-                                    className="animate-spin"
+                        <div>
+                            <Label htmlFor="paket-update">
+                                Paket update (.zip)
+                            </Label>
+                            <div className="mt-1">
+                                <PilihBerkas
+                                    id="paket-update"
+                                    accept=".zip"
+                                    berkas={form.data.paket}
+                                    disabled={form.processing}
+                                    teksKosong="Belum ada paket dipilih"
+                                    onPilih={(berkas) => {
+                                        form.setData('paket', berkas);
+                                        form.clearErrors('paket');
+                                    }}
                                 />
+                            </div>
+                            {form.errors.paket && (
+                                <p
+                                    role="alert"
+                                    className="mt-1 text-sm text-destructive"
+                                >
+                                    {form.errors.paket}
+                                </p>
                             )}
-                            {form.processing
-                                ? 'Memasang update…'
-                                : 'Pasang update'}
-                        </Button>
-                    </div>
-                </form>
+                        </div>
+                        <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                            <div className="min-w-0">
+                                <Label htmlFor="pengaman-update">
+                                    Backup pengaman keadaan saat ini
+                                </Label>
+                                <NativeSelect
+                                    id="pengaman-update"
+                                    value={form.data.backup_pengaman}
+                                    disabled={form.processing}
+                                    aria-invalid={!!form.errors.backup_pengaman}
+                                    onChange={(e) => {
+                                        form.setData(
+                                            'backup_pengaman',
+                                            e.target.value,
+                                        );
+                                        form.clearErrors('backup_pengaman');
+                                    }}
+                                >
+                                    <option value="">
+                                        Pilih backup pengaman (maks. 24 jam)
+                                    </option>
+                                    {daftar_pengaman.map((berkas) => (
+                                        <option key={berkas.nama} value={berkas.nama}>
+                                            {berkas.nama}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                                {form.errors.backup_pengaman && (
+                                    <p
+                                        role="alert"
+                                        className="mt-1 text-sm text-destructive"
+                                    >
+                                        {form.errors.backup_pengaman}
+                                    </p>
+                                )}
+                            </div>
+                            <div>
+                                <Button
+                                    type="submit"
+                                    disabled={form.processing}
+                                    className="w-full sm:w-auto"
+                                >
+                                    {form.processing && (
+                                        <LoaderCircleIcon
+                                            aria-hidden
+                                            className="animate-spin"
+                                        />
+                                    )}
+                                    {form.processing
+                                        ? 'Memasang update…'
+                                        : 'Pasang update'}
+                                </Button>
+                            </div>
+                        </div>
+                        {form.processing && (
+                            <StatusProses
+                                tahap={tahap}
+                                persen={
+                                    persenUnggah !== null && persenUnggah < 100
+                                        ? persenUnggah
+                                        : null
+                                }
+                            />
+                        )}
+                    </form>
+                </div>
             </section>
         </AdminLayout>
     );
