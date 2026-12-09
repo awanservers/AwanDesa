@@ -410,4 +410,52 @@ class ReleasePackageTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('versi_app', (string) config('awandesa.versi')));
     }
+
+    public function test_builder_paket_update_bertanda_tangan_diterima_update(): void
+    {
+        PengaturanDesa::factory()->terpasang()->create();
+        $dir = sys_get_temp_dir().'/awandesa-builder-'.bin2hex(random_bytes(6));
+        mkdir($dir, 0777, true);
+        try {
+            $pasangan = sodium_crypto_sign_keypair();
+            $privat = sodium_crypto_sign_secretkey($pasangan);
+            $publik = base64_encode(sodium_crypto_sign_publickey($pasangan));
+            $pathKunci = $dir.'/kunci-privat.txt';
+            file_put_contents($pathKunci, base64_encode($privat)."\n");
+            chmod($pathKunci, 0600);
+            $zip = $dir.'/update.zip';
+            $perintah = 'php '.escapeshellarg(dirname(__DIR__, 2).'/scripts/buat-paket-update.php')
+                .' 9.9.9 '.escapeshellarg($pathKunci)
+                .' --keluar='.escapeshellarg($zip).' 2>&1';
+            exec($perintah, $keluaran, $kode);
+            $this->assertSame(0, $kode, implode("\n", $keluaran));
+            $this->assertFileExists($zip);
+            $this->assertFileExists($zip.'.sha256');
+
+            $arsip = new ZipArchive;
+            $this->assertTrue($arsip->open($zip) === true);
+            $config = (string) $arsip->getFromName('config/awandesa.php');
+            $manifest = json_decode((string) $arsip->getFromName('manifest.json'), true);
+            $arsip->close();
+            // Versi dan kunci publik tertanam di config paket.
+            $this->assertStringContainsString("'9.9.9'", $config);
+            $this->assertStringContainsString($publik, $config);
+            $this->assertSame('update', $manifest['jenis']);
+            $this->assertArrayNotHasKey('.env', $manifest['berkas']);
+
+            config(['awandesa.update_public_key' => $publik]);
+            $hasil = app(UpdateService::class)->validasiPaket($zip);
+            $this->assertSame('9.9.9', $hasil['versi']);
+
+            // Kunci privat di dalam repo ditolak.
+            $perintahJahat = 'php '.escapeshellarg(dirname(__DIR__, 2).'/scripts/buat-paket-update.php')
+                .' 9.9.10 '.escapeshellarg(dirname(__DIR__, 2).'/composer.json')
+                .' --keluar='.escapeshellarg($dir.'/jahat.zip').' 2>&1';
+            exec($perintahJahat, $keluaranJahat, $kodeJahat);
+            $this->assertNotSame(0, $kodeJahat);
+            $this->assertFileDoesNotExist($dir.'/jahat.zip');
+        } finally {
+            self::hapusDir($dir);
+        }
+    }
 }
