@@ -70,7 +70,25 @@ class PolaNomorSuratTest extends TestCase
         $this->assertNull(PolaNomorSurat::validasi(
             '{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}',
         ));
-        $this->assertNull(PolaNomorSurat::validasi('No. {nomor_urut}'));
+        $this->assertNull(PolaNomorSurat::validasi(
+            'No. {kode}/{nomor_urut}/{tahun}',
+        ));
+    }
+
+    public function test_validasi_mewajibkan_kode_dan_tahun(): void
+    {
+        // Tanpa {kode}/{tahun} nomor lengkap bisa dobel antar
+        // kode klasifikasi atau antar tahun (penghitung per
+        // kode per tahun).
+        $tanpaKode = PolaNomorSurat::validasi('{nomor_urut}/{tahun}');
+        $this->assertNotNull($tanpaKode);
+        $this->assertStringContainsString('{kode}', $tanpaKode);
+
+        $tanpaTahun = PolaNomorSurat::validasi('{kode}/{nomor_urut}');
+        $this->assertNotNull($tanpaTahun);
+        $this->assertStringContainsString('{tahun}', $tanpaTahun);
+
+        $this->assertNotNull(PolaNomorSurat::validasi('No. {nomor_urut}'));
     }
 
     public function test_validasi_menolak_tanpa_nomor_urut(): void
