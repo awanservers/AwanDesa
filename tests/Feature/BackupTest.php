@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
+use App\Models\Permission;
 use App\Models\User;
 use App\Services\BackupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -612,5 +614,39 @@ class BackupTest extends TestCase
             $this->assertSame(1, $e->getCode());
         }
         $this->assertSame('isi', File::get("{$this->akar}/akar/sub/berkas.txt"));
+    }
+
+    public function test_sinkron_katalog_izin_dan_kategori_setelah_migrasi_restore(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $nama = $this->buatBackup();
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+        // Migrasi pasca-restore seolah menghapus izin/kategori dan
+        // menyisakan izin mati; sinkronisasi harus memulihkannya.
+        $this->app->instance(BackupService::class, new BackupService(
+            migrator: function (): void {
+                Permission::where('name', 'penduduk.lihat')->delete();
+                DB::table('permissions')->insert([
+                    'name' => 'wilayah.ekspor', 'label' => 'Mati',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                KategoriReferensi::where('jenis', 'agama')
+                    ->where('kode', 'hindu')->delete();
+            },
+        ));
+
+        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('permissions', ['name' => 'penduduk.lihat']);
+        $this->assertDatabaseMissing('permissions', ['name' => 'wilayah.ekspor']);
+        $this->assertDatabaseHas('kategori_referensi', [
+            'jenis' => 'agama', 'kode' => 'hindu', 'aktif' => true,
+        ]);
     }
 }
