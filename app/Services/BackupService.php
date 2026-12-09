@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\PengaturanDesa;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\KatalogIzin;
+use App\Support\KategoriReferensi;
 use Closure;
 use DomainException;
 use Illuminate\Support\Facades\Artisan;
@@ -1061,9 +1063,15 @@ class BackupService
     {
         if ($this->migrator !== null) {
             ($this->migrator)();
-
-            return;
+        } else {
+            Artisan::call('migrate', ['--force' => true]);
         }
-        Artisan::call('migrate', ['--force' => true]);
+        // Katalog izin dan kategori master versi aplikasi ini harus
+        // tersedia sesudah migrasi, tanpa menunggu seeder manual.
+        // Paksa: database baru saja diganti/dimigrasi di permintaan
+        // yang sama. Kegagalan di sini menggagalkan update/restore
+        // sehingga jalur rollback pemanggil yang menanganinya.
+        KatalogIzin::sinkronkan(paksa: true);
+        KategoriReferensi::sinkronkan();
     }
 }
