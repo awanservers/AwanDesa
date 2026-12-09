@@ -25,13 +25,13 @@ class WilayahTest extends TestCase
         $rw = Rw::factory()->create(['dusun_id' => $dusun->id]);
         $rt = Rt::factory()->create(['rw_id' => $rw->id]);
 
-        $this->get('/wilayah')->assertRedirect('/login');
+        $this->get('/admin/wilayah')->assertRedirect('/login');
 
         $tanpaLihat = User::factory()->operatorDenganIzin(['wilayah.tambah'])->create();
-        $this->actingAs($tanpaLihat)->get('/wilayah')->assertForbidden();
+        $this->actingAs($tanpaLihat)->get('/admin/wilayah')->assertForbidden();
 
         $lihatSaja = User::factory()->operatorDenganIzin(['wilayah.lihat'])->create();
-        $this->actingAs($lihatSaja)->get('/wilayah')
+        $this->actingAs($lihatSaja)->get('/admin/wilayah')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Wilayah/Index')
@@ -39,11 +39,11 @@ class WilayahTest extends TestCase
                 ->where('izin.tambah', false)
                 ->where('izin.ubah', false)
                 ->where('izin.hapus', false));
-        $this->actingAs($lihatSaja)->post('/wilayah/dusun', ['nama' => 'Baru'])
+        $this->actingAs($lihatSaja)->post('/admin/wilayah/dusun', ['nama' => 'Baru'])
             ->assertForbidden();
-        $this->actingAs($lihatSaja)->put("/wilayah/dusun/{$dusun->id}", ['nama' => 'Baru'])
+        $this->actingAs($lihatSaja)->put("/admin/wilayah/dusun/{$dusun->id}", ['nama' => 'Baru'])
             ->assertForbidden();
-        $this->actingAs($lihatSaja)->delete("/wilayah/rt/{$rt->id}")
+        $this->actingAs($lihatSaja)->delete("/admin/wilayah/rt/{$rt->id}")
             ->assertForbidden();
     }
 
@@ -51,27 +51,27 @@ class WilayahTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/wilayah/dusun', ['nama' => '  Krajan  '])
-            ->assertRedirect('/wilayah');
+        $this->actingAs($admin)->post('/admin/wilayah/dusun', ['nama' => '  Krajan  '])
+            ->assertRedirect('/admin/wilayah');
         $dusun = Dusun::where('nama', 'Krajan')->firstOrFail();
 
-        $this->actingAs($admin)->post('/wilayah/rw', [
+        $this->actingAs($admin)->post('/admin/wilayah/rw', [
             'dusun_id' => $dusun->id, 'nama' => ' 001 ',
-        ])->assertRedirect('/wilayah');
+        ])->assertRedirect('/admin/wilayah');
         $rw = Rw::where('nama', '001')->firstOrFail();
 
-        $this->actingAs($admin)->post('/wilayah/rt', [
+        $this->actingAs($admin)->post('/admin/wilayah/rt', [
             'rw_id' => $rw->id, 'nama' => ' 002 ',
-        ])->assertRedirect('/wilayah');
+        ])->assertRedirect('/admin/wilayah');
         $rt = Rt::where('nama', '002')->firstOrFail();
 
-        $this->actingAs($admin)->put("/wilayah/rt/{$rt->id}", [
+        $this->actingAs($admin)->put("/admin/wilayah/rt/{$rt->id}", [
             'rw_id' => $rw->id, 'nama' => '003',
-        ])->assertRedirect('/wilayah');
+        ])->assertRedirect('/admin/wilayah');
         $this->assertSame('003', $rt->fresh()->nama);
 
-        $this->actingAs($admin)->delete("/wilayah/rt/{$rt->id}")
-            ->assertRedirect('/wilayah');
+        $this->actingAs($admin)->delete("/admin/wilayah/rt/{$rt->id}")
+            ->assertRedirect('/admin/wilayah');
         $this->assertDatabaseMissing('rt', ['id' => $rt->id]);
 
         foreach (['dusun_dibuat', 'rw_dibuat', 'rt_dibuat', 'rt_diubah', 'rt_dihapus'] as $aksi) {
@@ -88,26 +88,26 @@ class WilayahTest extends TestCase
         Rw::factory()->create(['dusun_id' => $dusun->id, 'nama' => '002']);
         $rt = Rt::factory()->create(['rw_id' => $rw->id, 'nama' => '001']);
 
-        $this->actingAs($admin)->post('/wilayah/dusun', ['nama' => ' krajan '])
+        $this->actingAs($admin)->post('/admin/wilayah/dusun', ['nama' => ' krajan '])
             ->assertSessionHasErrors('nama');
-        $this->actingAs($admin)->post('/wilayah/rw', [
+        $this->actingAs($admin)->post('/admin/wilayah/rw', [
             'dusun_id' => $dusun->id, 'nama' => ' 001 ',
         ])->assertSessionHasErrors('nama');
-        $this->actingAs($admin)->post('/wilayah/rt', [
+        $this->actingAs($admin)->post('/admin/wilayah/rt', [
             'rw_id' => $rw->id, 'nama' => '001',
         ])->assertSessionHasErrors('nama');
 
         // Nama sama di induk berbeda diperbolehkan.
-        $this->actingAs($admin)->post('/wilayah/rw', [
+        $this->actingAs($admin)->post('/admin/wilayah/rw', [
             'dusun_id' => $dusunLain->id, 'nama' => '001',
-        ])->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
 
         // Mengubah ke nama sendiri (beda huruf) diperbolehkan, ke nama
         // saudara dalam induk yang sama ditolak.
-        $this->actingAs($admin)->put("/wilayah/dusun/{$dusun->id}", ['nama' => 'KRAJAN'])
-            ->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put("/admin/wilayah/dusun/{$dusun->id}", ['nama' => 'KRAJAN'])
+            ->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $rwLain = Rw::where('nama', '002')->firstOrFail();
-        $this->actingAs($admin)->put("/wilayah/rw/{$rwLain->id}", [
+        $this->actingAs($admin)->put("/admin/wilayah/rw/{$rwLain->id}", [
             'dusun_id' => $dusun->id, 'nama' => '001',
         ])->assertSessionHasErrors('nama');
         $this->assertSame('001', $rt->fresh()->nama);
@@ -117,11 +117,11 @@ class WilayahTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/wilayah/dusun', ['nama' => str_repeat('a', 101)])
+        $this->actingAs($admin)->post('/admin/wilayah/dusun', ['nama' => str_repeat('a', 101)])
             ->assertSessionHasErrors('nama');
-        $this->actingAs($admin)->post('/wilayah/rw', ['dusun_id' => 999, 'nama' => str_repeat('1', 51)])
+        $this->actingAs($admin)->post('/admin/wilayah/rw', ['dusun_id' => 999, 'nama' => str_repeat('1', 51)])
             ->assertSessionHasErrors(['dusun_id', 'nama']);
-        $this->actingAs($admin)->post('/wilayah/rt', ['nama' => '001'])
+        $this->actingAs($admin)->post('/admin/wilayah/rt', ['nama' => '001'])
             ->assertSessionHasErrors('rw_id');
     }
 
@@ -132,9 +132,9 @@ class WilayahTest extends TestCase
         $rw = Rw::factory()->create(['dusun_id' => $dusun->id]);
         Rt::factory()->create(['rw_id' => $rw->id]);
 
-        $this->actingAs($admin)->delete("/wilayah/dusun/{$dusun->id}")
+        $this->actingAs($admin)->delete("/admin/wilayah/dusun/{$dusun->id}")
             ->assertSessionHasErrors('wilayah');
-        $this->actingAs($admin)->delete("/wilayah/rw/{$rw->id}")
+        $this->actingAs($admin)->delete("/admin/wilayah/rw/{$rw->id}")
             ->assertSessionHasErrors('wilayah');
 
         $this->assertDatabaseHas('dusun', ['id' => $dusun->id]);
@@ -184,14 +184,14 @@ class WilayahTest extends TestCase
 
         $this->withoutExceptionHandling();
         try {
-            $this->actingAs($admin)->post('/wilayah/dusun', ['nama' => 'Atomik']);
+            $this->actingAs($admin)->post('/admin/wilayah/dusun', ['nama' => 'Atomik']);
             $this->fail('Pembuatan dusun seharusnya gagal bersama auditnya.');
         } catch (QueryException) {
             $this->assertDatabaseMissing('dusun', ['nama' => 'Atomik']);
         }
 
         try {
-            $this->actingAs($admin)->delete("/wilayah/rt/{$rt->id}");
+            $this->actingAs($admin)->delete("/admin/wilayah/rt/{$rt->id}");
             $this->fail('Penghapusan RT seharusnya gagal bersama auditnya.');
         } catch (QueryException) {
             $this->assertDatabaseHas('rt', ['id' => $rt->id]);
@@ -207,14 +207,14 @@ class WilayahTest extends TestCase
         $rwLain = Rw::factory()->create(['dusun_id' => $dusunB->id, 'nama' => '002']);
         $rt = Rt::factory()->create(['rw_id' => $rw->id, 'nama' => '001']);
 
-        $this->actingAs($admin)->put("/wilayah/rw/{$rw->id}", [
+        $this->actingAs($admin)->put("/admin/wilayah/rw/{$rw->id}", [
             'dusun_id' => $dusunB->id, 'nama' => '001',
-        ])->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $this->assertSame($dusunB->id, $rw->fresh()->dusun_id);
 
-        $this->actingAs($admin)->put("/wilayah/rt/{$rt->id}", [
+        $this->actingAs($admin)->put("/admin/wilayah/rt/{$rt->id}", [
             'rw_id' => $rwLain->id, 'nama' => '001',
-        ])->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $this->assertSame($rwLain->id, $rt->fresh()->rw_id);
         $this->assertDatabaseHas('audit_log', ['aksi' => 'rw_diubah', 'model_id' => $rw->id]);
         $this->assertDatabaseHas('audit_log', ['aksi' => 'rt_diubah', 'model_id' => $rt->id]);
@@ -230,7 +230,7 @@ class WilayahTest extends TestCase
             Dusun::whereKey($dusun->id)->delete();
         });
 
-        $this->actingAs($admin)->post('/wilayah/rw', [
+        $this->actingAs($admin)->post('/admin/wilayah/rw', [
             'dusun_id' => $dusun->id, 'nama' => '001',
         ])->assertSessionHasErrors('dusun_id');
 
@@ -242,7 +242,7 @@ class WilayahTest extends TestCase
         $penduduk = Penduduk::factory()->create();
 
         $this->actingAs(User::factory()->admin()->create())
-            ->delete("/wilayah/rt/{$penduduk->rt_id}")
+            ->delete("/admin/wilayah/rt/{$penduduk->rt_id}")
             ->assertSessionHasErrors('wilayah');
 
         $this->assertDatabaseHas('rt', ['id' => $penduduk->rt_id]);
