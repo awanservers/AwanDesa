@@ -35,7 +35,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Admin memegang semua izin; operator dicek per izin katalog
         // (modul.aksi) lewat gate dan middleware can: di backend.
-        Gate::before(fn (User $user): ?bool => $user->isAdmin() ? true : null);
+        // Admin hanya lolos untuk izin yang dikenal katalog; kemampuan
+        // di luar katalog tidak ikut terbuka.
+        Gate::before(fn (User $user, string $kemampuan): ?bool => $user->isAdmin()
+            && in_array($kemampuan, KatalogIzin::semua(), true) ? true : null);
 
         // Gate per izin katalog didelegasikan ke Policy per modul agar
         // policy benar-benar dipakai, bukan sekadar berkas yatim.
@@ -83,6 +86,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('installer', fn (Request $request): array => [
             Limit::perMinute(10)->by('installer|'.$request->ip()),
             Limit::perHour(60)->by('installer|agregat'),
+        ]);
+
+        // Autocomplete pencarian (cari-anggota, cari-penduduk,
+        // cari-keluarga): cukup longgar untuk mengetik, menahan
+        // pemindaian massal per akun.
+        RateLimiter::for('cari', fn (Request $request): array => [
+            Limit::perMinute(60)->by(
+                'cari|'.($request->user()?->getKey() ?? 'tamu').'|'.$request->ip()
+            ),
         ]);
 
         RateLimiter::for('pemulihan', fn (Request $request): array => [
