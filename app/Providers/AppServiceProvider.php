@@ -2,7 +2,15 @@
 
 namespace App\Providers;
 
+use App\Models\Dusun;
+use App\Models\KategoriReferensi;
+use App\Models\Keluarga;
+use App\Models\Penduduk;
+use App\Models\PeristiwaPenduduk;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Models\User;
+use App\Services\StatistikService;
 use App\Support\KatalogIzin;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -38,6 +46,19 @@ class AppServiceProvider extends ServiceProvider
                     "{$modul}.{$aksi}",
                     fn (User $user): bool => (new $policy)->{$aksi}($user)
                 );
+            }
+        }
+
+        // Cache statistik gugur setiap data sumbernya berubah, agar
+        // dashboard tidak menampilkan angka basi setelah data diubah.
+        foreach ([
+            Penduduk::class, Keluarga::class, PeristiwaPenduduk::class,
+            Dusun::class, Rw::class, Rt::class, KategoriReferensi::class,
+        ] as $model) {
+            $model::saved(fn () => StatistikService::lupakanCache());
+            $model::deleted(fn () => StatistikService::lupakanCache());
+            if (method_exists($model, 'restored')) {
+                $model::restored(fn () => StatistikService::lupakanCache());
             }
         }
 
