@@ -14,12 +14,12 @@
 
 @push('gaya')
 <style>
-    .pengumuman-daftar { margin: 28px 0 0; padding: 0; list-style: none; max-width: 760px; }
+    .pengumuman-daftar { margin: 28px 0 0; padding: 0; list-style: none; max-width: 820px; display: grid; gap: 14px; }
     .pengumuman-daftar li {
-        padding: 22px 0 22px 20px; border-bottom: 1px solid var(--garis);
-        border-left: 3px solid var(--aksen);
+        background: #ffffff; border: 1px solid var(--garis);
+        border-left: 5px solid var(--aksen); border-radius: 14px;
+        box-shadow: var(--bayang-kartu); padding: 20px 22px;
     }
-    .pengumuman-daftar li:first-child { padding-top: 6px; }
     .pengumuman-daftar h2 {
         margin: 4px 0 8px; font-size: 22px; line-height: 1.3;
         color: var(--navy); overflow-wrap: break-word;
