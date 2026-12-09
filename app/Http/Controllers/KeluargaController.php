@@ -131,7 +131,13 @@ class KeluargaController extends Controller
     {
         $keluarga->load([
             'kepalaKeluarga:id,nama', 'dusun', 'rw', 'rt',
-            'anggota' => fn ($q) => $q->orderBy('nama')
+            // Kepala keluarga selalu baris pertama, sisanya urut nama.
+            'anggota' => fn ($q) => $q
+                ->orderByRaw(
+                    'CASE WHEN id = ? THEN 0 ELSE 1 END',
+                    [$keluarga->kepala_keluarga_id ?? 0],
+                )
+                ->orderBy('nama')
                 ->with('hubunganKeluarga:id,nama'),
         ]);
         Audit::catat($request->user(), 'keluarga_dilihat', $keluarga, []);
@@ -409,7 +415,12 @@ class KeluargaController extends Controller
     {
         $anggota = $keluarga === null
             ? collect()
-            : $keluarga->anggota()->orderBy('nama')->get();
+            : $keluarga->anggota()
+                ->orderByRaw(
+                    'CASE WHEN id = ? THEN 0 ELSE 1 END',
+                    [$keluarga->kepala_keluarga_id ?? 0],
+                )
+                ->orderBy('nama')->get();
         $anggotaIds = $anggota->pluck('id')
             ->map(fn ($id): int => (int) $id)->all();
         $bolehNik = $user->can('penduduk.lihat');
