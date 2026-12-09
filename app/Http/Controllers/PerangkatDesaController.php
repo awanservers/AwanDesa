@@ -8,6 +8,7 @@ use App\Models\PerangkatDesa;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\FotoPenduduk;
+use App\Support\PathFoto;
 use App\Support\PelanggaranUnik;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -130,7 +131,7 @@ class PerangkatDesaController extends Controller
     /** Sajikan foto dari disk privat; izin perangkat.lihat di rute. */
     public function foto(PerangkatDesa $perangkat): BinaryFileResponse|StreamedResponse
     {
-        if ($perangkat->foto === null
+        if (! PathFoto::sah($perangkat->foto, 'perangkat/foto/')
             || ! FotoPenduduk::pastikanPrivat($perangkat->foto)) {
             abort(404);
         }
@@ -560,7 +561,7 @@ class PerangkatDesaController extends Controller
                 'name' => $p->user->name,
                 'username' => $p->user->username,
             ],
-            'foto_url' => $p->foto !== null
+            'foto_url' => PathFoto::sah($p->foto, 'perangkat/foto/')
                 ? route('perangkat.foto', $p->id) : null,
             'versi' => $p->versi,
         ];
