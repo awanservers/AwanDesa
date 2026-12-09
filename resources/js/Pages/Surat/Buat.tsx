@@ -1234,14 +1234,14 @@ export default function Buat() {
                             {/* isi_html hasil RenderSurat server: template
                                 dan nilai isian selalu di-escape di sana. */}
                             <div
-                                className="mt-6 leading-relaxed break-words [&>p]:mb-3 [&>p]:text-justify"
+                                className="isi-surat mt-6 leading-relaxed break-words"
                                 dangerouslySetInnerHTML={{
                                     __html: pratinjau.isi_html,
                                 }}
                             />
                             <div className="mt-8 flex justify-end">
-                                <div className="w-64 max-w-full">
-                                    <p>
+                                <div className="w-fit max-w-full">
+                                    <p className="whitespace-nowrap">
                                         {pratinjau.kop.nama_desa ?? 'Desa'},{' '}
                                         {pratinjau.tanggal_label}
                                     </p>
