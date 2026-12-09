@@ -64,7 +64,7 @@ mkdir -p "$PAKET"
 
 # Salin hanya yang dibutuhkan saat jalan; daftar putih, bukan
 # daftar hitam, agar berkas pengembangan baru tidak bocor ke paket.
-for dir in app config resources routes; do
+for dir in app config lang resources routes; do
     cp -a "$dir" "$PAKET/"
 done
 mkdir -p "$PAKET/bootstrap" "$PAKET/database" "$PAKET/docs"
@@ -100,6 +100,15 @@ mkdir -p \
 composer install --no-dev --optimize-autoloader --no-interaction \
     --no-scripts --prefer-dist --working-dir="$PAKET" --quiet
 
+# Ulangi dump autoload agar urutan path PSR-4 deterministik:
+# league/uri dan league/uri-interfaces berbagi prefix League\Uri\,
+# dan urutan keduanya pada dump saat install mengikuti urutan
+# selesai unduhan paralel sehingga zip antar-build kadang berbeda
+# (autoload_psr4.php/autoload_static.php). Dump ulang membaca
+# installed.json yang urutannya tetap, jadi hasilnya stabil.
+composer dump-autoload --optimize --no-dev --no-interaction \
+    --no-scripts --working-dir="$PAKET" --quiet
+
 # composer.lock hanya perlu saat install di atas; server tidak
 # menjalankan Composer, jadi tidak ikut paket.
 rm -f "$PAKET/composer.lock"
@@ -133,7 +142,7 @@ printf '%s\n' "$VERSI" > "$PAKET/VERSION"
 # atau document root salah arah, folder ini tetap menolak akses
 # web langsung. storage/app/public dikecualikan (logo desa) dengan
 # eksekusi PHP dimatikan.
-for dir in app bootstrap config database resources routes vendor; do
+for dir in app bootstrap config database lang resources routes vendor; do
     cat > "$PAKET/$dir/.htaccess" <<'HTACCESS'
 <IfModule mod_authz_core.c>
     Require all denied

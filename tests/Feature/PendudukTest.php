@@ -236,6 +236,33 @@ class PendudukTest extends TestCase
         ]);
     }
 
+    public function test_ekspor_csv_tidak_bisa_dibobol_kutip_dan_koma(): void
+    {
+        // Payload breakout CSV yang sama seperti ekspor arsip
+        // surat: escape backslash fputcsv membuat spreadsheet
+        // membaca =2+2 sebagai sel rumus tersendiri.
+        $payload = 'x\\",=2+2,\\"y';
+        Penduduk::factory()->create(['nama' => $payload]);
+        $pengekspor = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
+
+        $isi = $this->actingAs($pengekspor)->get('/penduduk/ekspor')
+            ->assertOk()->streamedContent();
+
+        // Payload harus terbaca kembali persis sebagai satu sel
+        // teks saat CSV diurai ulang di bawah.
+
+        $baris = array_values(array_filter(
+            array_map('trim', explode("\n", $isi)),
+        ));
+        $kepala = str_getcsv(ltrim($baris[0], "\xEF\xBB\xBF"), ',', '"', '');
+        $data = str_getcsv($baris[1], ',', '"', '');
+        $this->assertCount(count($kepala), $data);
+        $this->assertSame($payload, $data[1]);
+        foreach ($data as $sel) {
+            $this->assertStringStartsNotWith('=', (string) $sel);
+        }
+    }
+
     public function test_wilayah_berpenduduk_ditolak_dihapus_db_dan_kontroler(): void
     {
         $admin = User::factory()->admin()->create();

@@ -675,7 +675,7 @@ class Installer
                 'website' => $data['website'] ?? null,
                 'nama_kepala_desa' => $data['nama_kepala_desa'] ?? null,
                 'terpasang_at' => now(),
-                'versi_terpasang' => (string) config('awandesa.versi', '1.0.0'),
+                'versi_terpasang' => (string) config('awandesa.versi', '0.2.0'),
             ])->save();
 
             $admin = User::create([
@@ -702,7 +702,7 @@ class Installer
             @file_put_contents(
                 $path,
                 'AwanDesa terpasang pada '.now()->toDateTimeString()
-                    .' versi '.config('awandesa.versi', '1.0.0').'.
+                    .' versi '.config('awandesa.versi', '0.2.0').'.
 '
                     .'Jangan hapus berkas ini: installer terkunci selama berkas ini ada.
 ',

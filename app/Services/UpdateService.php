@@ -6,6 +6,7 @@ use App\Models\PengaturanDesa;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\KatalogIzin;
+use App\Support\KatalogJenisSurat;
 use App\Support\KategoriReferensi;
 use Closure;
 use Illuminate\Support\Facades\Artisan;
@@ -241,12 +242,14 @@ class UpdateService
         } else {
             Artisan::call('migrate', ['--force' => true]);
         }
-        // Katalog izin dan kategori master versi aplikasi ini harus
-        // tersedia sesudah migrasi, tanpa menunggu seeder manual.
-        // Paksa: database baru saja diganti/dimigrasi di permintaan
-        // yang sama. Kegagalan di sini menggagalkan update/restore
-        // sehingga jalur rollback pemanggil yang menanganinya.
+        // Katalog izin, kategori master, dan jenis surat baku versi
+        // aplikasi ini harus tersedia sesudah migrasi, tanpa menunggu
+        // seeder manual. Paksa: database baru saja diganti/dimigrasi
+        // di permintaan yang sama. Kegagalan di sini menggagalkan
+        // update/restore sehingga jalur rollback pemanggil yang
+        // menanganinya.
         KatalogIzin::sinkronkan(paksa: true);
         KategoriReferensi::sinkronkan();
+        KatalogJenisSurat::sinkronkan();
     }
 }

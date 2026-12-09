@@ -19,6 +19,18 @@ class PengaturanDesa extends Model
 
     protected $table = 'pengaturan_desa';
 
+    /** Pola nomor surat bawaan; penanda diganti saat surat diterbitkan. */
+    public const POLA_NOMOR_SURAT_BAWAAN = '{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}';
+
+    /** Penanda yang boleh dipakai di pola nomor surat. */
+    public const PENANDA_NOMOR_SURAT = [
+        'kode', 'nomor_urut', 'kode_desa', 'bulan_romawi', 'tahun',
+    ];
+
+    protected $attributes = [
+        'pola_nomor_surat' => self::POLA_NOMOR_SURAT_BAWAAN,
+    ];
+
     protected $fillable = [
         'nama_desa',
         'kecamatan',
@@ -29,6 +41,9 @@ class PengaturanDesa extends Model
         'telepon',
         'email',
         'website',
+        'kode_pos',
+        'kode_desa_singkat',
+        'pola_nomor_surat',
         'logo_path',
         'nama_kepala_desa',
         'terpasang_at',
@@ -67,6 +82,26 @@ class PengaturanDesa extends Model
             // bukan race.
             return static::query()->first() ?? throw $e;
         }
+    }
+
+    /**
+     * Kode desa singkat awal dari nama desa, misalnya "Sukamaju"
+     * menjadi "Ds-Sukamaju" dan "Suka Maju" menjadi "Ds-SukaMaju".
+     * Dipakai saat pengaturan pertama disimpan dan kode belum diisi;
+     * sesudah itu kode dapat diubah admin dan tidak mengikuti nama.
+     */
+    public static function kodeDesaSingkatDariNama(string $namaDesa): string
+    {
+        $kata = preg_split('/[^A-Za-z0-9]+/', trim($namaDesa)) ?: [];
+        $gabung = '';
+        foreach ($kata as $satu) {
+            if ($satu !== '') {
+                $gabung .= ucfirst(strtolower($satu));
+            }
+        }
+        $gabung = substr($gabung, 0, 12);
+
+        return 'Ds-'.($gabung !== '' ? $gabung : 'Desa');
     }
 
     /**

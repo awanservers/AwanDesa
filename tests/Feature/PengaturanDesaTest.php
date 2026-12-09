@@ -29,6 +29,9 @@ class PengaturanDesaTest extends TestCase
             'email' => 'desa@example.id',
             'website' => 'https://sukamaju.example.id',
             'nama_kepala_desa' => 'Budi Santoso',
+            'kode_pos' => '16911',
+            'kode_desa_singkat' => 'Ds-Sukamaju',
+            'pola_nomor_surat' => '{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}',
             'versi_dasar' => 1,
         ];
     }
@@ -52,6 +55,12 @@ class PengaturanDesaTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengaturan/Desa')
                 ->where('pengaturan.nama_desa', 'Sukamaju')
+                ->where('pengaturan.kode_pos', null)
+                ->where('pengaturan.kode_desa_singkat', null)
+                ->where(
+                    'pengaturan.pola_nomor_surat',
+                    '{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}'
+                )
                 ->where('dapat_ubah', false));
 
         $this->actingAs($operator)->post('/pengaturan/desa', $this->identitas())
@@ -81,7 +90,7 @@ class PengaturanDesaTest extends TestCase
         $this->assertSame('Sukamaju', $pengaturan->nama_desa);
         $this->assertSame('Budi Santoso', $pengaturan->nama_kepala_desa);
         $this->assertTrue($pengaturan->terpasang_at->equalTo($terpasangAt));
-        $this->assertSame('1.0.0', $pengaturan->versi_terpasang);
+        $this->assertSame('0.2.0', $pengaturan->versi_terpasang);
         $this->assertNull($pengaturan->logo_path);
         $this->assertDatabaseCount('pengaturan_desa', 1);
         $this->assertDatabaseHas('audit_log', [
@@ -113,6 +122,82 @@ class PengaturanDesaTest extends TestCase
             'nama_desa', 'kecamatan', 'kode_wilayah', 'alamat',
             'telepon', 'email', 'website', 'nama_kepala_desa',
         ]);
+    }
+
+    public function test_menyimpan_kode_pos_kode_desa_singkat_dan_pola_nomor_surat(): void
+    {
+        $admin = User::factory()->admin()->create();
+        PengaturanDesa::factory()->terpasang()->create();
+
+        $data = $this->identitas();
+        $data['kode_desa_singkat'] = 'Ds-Skm';
+        $data['pola_nomor_surat'] = '{kode}/{nomor_urut}/{tahun}';
+
+        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+            ->assertRedirect('/pengaturan/desa')
+            ->assertSessionHasNoErrors();
+
+        $pengaturan = PengaturanDesa::current();
+        $this->assertSame('16911', $pengaturan->kode_pos);
+        $this->assertSame('Ds-Skm', $pengaturan->kode_desa_singkat);
+        $this->assertSame('{kode}/{nomor_urut}/{tahun}', $pengaturan->pola_nomor_surat);
+        $audit = AuditLog::where('aksi', 'pengaturan_desa_diubah')->firstOrFail();
+        $this->assertSame([null, '16911'], $audit->perubahan['kode_pos']);
+    }
+
+    public function test_kode_desa_singkat_dan_pola_dibuatkan_bila_kosong(): void
+    {
+        $admin = User::factory()->admin()->create();
+        PengaturanDesa::factory()->terpasang()->create();
+
+        $data = $this->identitas();
+        $data['kode_desa_singkat'] = '';
+        $data['pola_nomor_surat'] = '';
+
+        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+            ->assertRedirect('/pengaturan/desa')
+            ->assertSessionHasNoErrors();
+
+        $pengaturan = PengaturanDesa::current();
+        // Nilai awal kode desa singkat diturunkan dari nama desa.
+        $this->assertSame('Ds-Sukamaju', $pengaturan->kode_desa_singkat);
+        $this->assertSame(
+            '{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}',
+            $pengaturan->pola_nomor_surat
+        );
+    }
+
+    public function test_validasi_kode_pos_kode_desa_singkat_dan_pola_nomor_surat(): void
+    {
+        $admin = User::factory()->admin()->create();
+        PengaturanDesa::factory()->terpasang()->create();
+
+        $data = $this->identitas();
+        $data['kode_pos'] = '1691';
+        $data['kode_desa_singkat'] = 'Ds/Skm';
+        // Tanpa {nomor_urut} nomor surat akan berulang.
+        $data['pola_nomor_surat'] = '{kode}/{tahun}';
+        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+            ->assertSessionHasErrors([
+                'kode_pos', 'kode_desa_singkat', 'pola_nomor_surat',
+            ]);
+
+        $data = $this->identitas();
+        $data['pola_nomor_surat'] = '{nomor_urut}/{acak}';
+        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+            ->assertSessionHasErrors('pola_nomor_surat');
+
+        $pesan = (string) session('errors')->first('pola_nomor_surat');
+        $this->assertStringNotContainsString('validation.', $pesan);
+
+        // Kurung kurawal tidak seimbang harus ditolak saat simpan,
+        // bukan lolos lalu macet di halaman Buat Surat.
+        foreach (['{nomor_urut', '{nomor_urut}}', '{{nomor_urut}'] as $polaRusak) {
+            $data = $this->identitas();
+            $data['pola_nomor_surat'] = $polaRusak;
+            $this->actingAs($admin)->post('/pengaturan/desa', $data)
+                ->assertSessionHasErrors('pola_nomor_surat');
+        }
     }
 
     public function test_unggah_logo_menyimpan_di_storage_publik_dan_menghapus_logo_lama(): void

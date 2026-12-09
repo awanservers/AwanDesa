@@ -1,7 +1,8 @@
 # Panduan Operator AwanDesa
 
-Panduan tugas harian fase 1: data penduduk, keluarga, wilayah,
-perangkat desa, statistik, import Excel, backup, dan update.
+Panduan tugas harian: data penduduk, keluarga, wilayah,
+perangkat desa, layanan surat, statistik, import Excel, backup,
+dan update.
 Menu yang tampil mengikuti izin akun Anda; bila menu tidak ada,
 akun Anda memang tidak diberi akses ke menu tersebut.
 
@@ -96,6 +97,77 @@ Cara tercepat mengisi data awal dari berkas Excel desa.
   yang baru, bukan menimpa catatan lama.
 - Foto perangkat disimpan privat sama seperti foto penduduk.
 
+## Layanan surat
+
+Menu **Layanan Surat** untuk menerbitkan surat keterangan dan
+surat pengantar dari data penduduk. Delapan jenis baku tersedia
+sejak aplikasi terpasang atau sesudah update: Surat Keterangan
+Domisili, Surat Keterangan Tidak Mampu (SKTM), Surat Keterangan
+Usaha, Surat Keterangan Kelahiran, Surat Keterangan Kematian,
+Surat Pengantar Pindah, Surat Keterangan Belum Menikah, dan Surat
+Keterangan Umum. Menu dan tombol yang tampil mengikuti izin akun:
+melihat arsip, membuat surat, mengelola jenis/membatalkan surat,
+dan ekspor adalah izin yang berbeda.
+
+### Membuat dan mencetak surat
+
+1. Buka menu **Layanan Surat**, klik **Buat Surat**, pilih jenis
+   surat yang aktif.
+2. Pilih warga dari data penduduk (cari nama, atau NIK persis 16
+   digit). Warga yang sudah meninggal atau pindah hanya dapat
+   dilayani jenis surat kematian atau pengantar pindah. Bila orang
+   belum tercatat sebagai penduduk, pakai isian manual (nama wajib,
+   NIK dan data lain bila ada); surat manual ditandai di arsip.
+3. Isi keperluan, isian tambahan jenis itu (misalnya nama usaha
+   untuk surat usaha, nama bayi untuk surat kelahiran), dan
+   penandatangan: Kepala Desa, a.n. Kepala Desa oleh Sekretaris
+   Desa, atau Plt. Kepala Desa dari perangkat desa aktif.
+4. Periksa **Pratinjau** surat utuh (kop, isi, blok tanda tangan),
+   lalu terbitkan. Tanggal surat terkunci tanggal hari terbit dan
+   tidak dapat dimundurkan. Nomor surat terbit otomatis berurutan
+   per jenis dan mulai lagi dari awal tiap tahun; pola nomornya
+   diatur di menu Pengaturan Desa.
+5. Cetak dari halaman cetak: pilih kertas **A4** atau **F4**, lalu
+   **Cetak / Simpan PDF**. Menyimpan PDF memakai dialog cetak yang
+   sama di browser; tidak ada berkas PDF yang dibuat server.
+   Tanda tangan basah dan stempel fisik tetap dipakai seperti
+   biasa.
+
+Di kaki surat tercetak kode QR verifikasi. Siapa pun yang memindai
+QR membuka halaman publik yang menunjukkan nama desa, jenis surat,
+nomor, tanggal terbit, nama warga, dan status terbit/dibatalkan,
+tanpa NIK, alamat lengkap, atau tanggal lahir. Nama warga surat
+manual tampil tersamar sebagian. Bila ada yang menanyakan keaslian
+surat, arahkan ke QR tersebut.
+
+### Arsip surat
+
+- Arsip di menu **Layanan Surat** dapat dicari menurut nomor atau
+  nama warga dan disaring menurut jenis, status, dan rentang
+  tanggal.
+- Detail surat menampilkan isi persis seperti saat terbit,
+  walaupun data penduduk atau redaksi jenis berubah sesudahnya.
+  Cetak ulang dari arsip memakai isi yang sama.
+- Surat yang salah tidak dapat diubah isinya. **Batalkan** surat
+  dari detailnya dengan alasan yang jelas, lalu buat surat baru
+  bila perlu. Nomor surat yang dibatalkan tidak dipakai ulang,
+  dan halaman verifikasi QR-nya menunjukkan status dibatalkan.
+- **Ekspor CSV** daftar arsip hanya untuk akun berizin ekspor.
+  Berkasnya berisi data layanan warga: simpan hanya di komputer
+  kantor.
+
+### Mengelola jenis surat (izin ubah)
+
+Tombol **Kelola Jenis Surat** untuk mengubah nama, kode
+klasifikasi, redaksi, isian tambahan, dan status aktif jenis
+surat, serta menambah jenis baru. Redaksi memakai penanda seperti
+`{{nama}}`, `{{nik}}`, dan `{{keperluan}}` yang diganti data warga
+saat surat dibuat; penanda yang tersedia ditampilkan pada formulir
+jenis surat. Jenis yang tidak dipakai sebaiknya **dinonaktifkan**
+saja agar tidak ditawarkan saat membuat surat. Jenis baku yang
+dihapus permanen tidak akan muncul lagi sesudah update aplikasi,
+dan perubahan redaksi desa tidak ditimpa update.
+
 ## Statistik dan Beranda
 
 Beranda menampilkan ringkasan desa bagi pengguna berizin
@@ -108,10 +180,15 @@ yang bersangkutan.
 ## Pengaturan desa
 
 Menu **Pengaturan Desa** berisi identitas desa: nama, kecamatan,
-kabupaten/kota, provinsi, kode wilayah, alamat, telepon, email,
-website, nama kepala desa, dan logo. Logo berformat PNG, JPG,
-atau WebP. Simpan setelah mengubah; draf isian yang belum
-tersimpan tidak menimpa data server yang lebih baru.
+kabupaten/kota, provinsi, kode wilayah, alamat, kode pos, telepon,
+email, website, nama kepala desa, dan logo. Logo berformat PNG,
+JPG, atau WebP. Di menu yang sama diatur kode desa singkat dan
+pola nomor surat untuk layanan surat, misalnya pola bawaan
+`{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}` yang
+menghasilkan nomor seperti `470/001/Ds-Persemakmura/XII/2026`.
+Identitas ini tampil pada kop surat, jadi periksa ejaannya sebelum
+surat pertama diterbitkan. Simpan setelah mengubah; draf isian
+yang belum tersimpan tidak menimpa data server yang lebih baru.
 
 ## Kategori master
 
@@ -130,8 +207,9 @@ Menu **Akun Pengguna** hanya untuk admin.
 
 - Buat akun per operator dengan peran secukupnya:
   **Operator Kependudukan** untuk data penduduk/keluarga/import,
-  peran lain sesuai tugasnya. Izin hapus data kependudukan,
-  backup, dan update sengaja tidak termasuk paket operator.
+  **Operator Surat** untuk layanan surat, peran lain sesuai
+  tugasnya. Izin hapus data kependudukan, backup, dan update
+  sengaja tidak termasuk paket operator.
 - Nonaktifkan atau reset kata sandi akun operator yang berhenti
   bertugas pada hari yang sama.
 - Aksi sensitif (unduh backup, restore, update) meminta
@@ -159,7 +237,11 @@ Menu **Akun Pengguna** hanya untuk admin.
    versinya harus lebih baru; paket lain ditolak.
 3. Ikuti proses sampai selesai, jangan menutup halaman.
 4. Setelah selesai, periksa nomor versi di menu samping berubah
-   dan halaman utama tampil normal.
+   dan halaman utama tampil normal. Data penduduk dan pengaturan
+   lama tetap utuh; fitur baru dari versi tersebut (misalnya menu
+   **Layanan Surat** beserta jenis surat bakunya) langsung
+   tersedia tanpa pemasangan ulang. Beri peran **Operator Surat**
+   kepada operator yang bertugas melayani surat.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan

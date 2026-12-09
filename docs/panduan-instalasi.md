@@ -1,7 +1,7 @@
 # Panduan Instalasi AwanDesa di cPanel / DirectAdmin
 
 AwanDesa dipasang dari satu berkas zip rilis, misalnya
-`AwanDesa-v1.0.0.zip`. Server tidak memerlukan Node, Composer, atau
+`AwanDesa-v0.2.0.zip`. Server tidak memerlukan Node, Composer, atau
 queue worker. Semua kebutuhan aplikasi sudah ada di dalam zip.
 
 Waktu pemasangan sekitar 15 menit bila database dan domain sudah
@@ -43,7 +43,7 @@ aplikasi lain.
 1. Buka **File Manager**, masuk ke folder `public_html` domain yang
    akan dipakai. Untuk subdomain, masuk ke folder document root
    subdomain tersebut.
-2. Unggah `AwanDesa-v1.0.0.zip`, lalu ekstrak di folder itu
+2. Unggah `AwanDesa-v0.2.0.zip`, lalu ekstrak di folder itu
    (klik kanan, **Extract**). Setelah ekstrak, folder berisi antara
    lain `app`, `public`, `storage`, `vendor`, dan `.htaccess`.
    Hapus berkas zip setelah ekstrak selesai.
@@ -155,13 +155,17 @@ database karena `.env` sempat terbuka. Periksa juga
 
 1. Masuk dengan akun admin. Halaman utama (Beranda/Dashboard)
    harus tampil, dan nomor versi aplikasi terlihat di bagian bawah
-   menu samping, misalnya "AwanDesa versi 1.0.0".
+   menu samping, misalnya "AwanDesa versi 0.2.0".
 2. Buka menu **Wilayah** dan buat dusun pertama, atau buka
    **Penduduk**, lalu **Import**, unduh template Excel resmi, dan
    coba import data contoh dari template tersebut.
-3. Buka **Pengaturan Desa**, lengkapi identitas dan unggah logo
-   bila ada. Logo harus tampil setelah disimpan.
-4. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
+3. Buka **Pengaturan Desa**, lengkapi identitas (termasuk kode pos
+   dan kode desa singkat untuk kop dan nomor surat) dan unggah
+   logo bila ada. Logo harus tampil setelah disimpan.
+4. Buka menu **Layanan Surat** dan pastikan delapan jenis surat
+   baku tampil. Cara membuat, mencetak, dan mengarsipkan surat
+   ada pada panduan operator.
+5. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
    backup, unduh berkasnya, dan simpan di luar server. Lakukan ini
    sebelum data warga asli dimasukkan.
 

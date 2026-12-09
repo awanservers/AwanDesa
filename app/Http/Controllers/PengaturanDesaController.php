@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PengaturanDesa;
 use App\Support\Audit;
+use App\Support\PolaNomorSurat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +28,7 @@ class PengaturanDesaController extends Controller
     private const KOLOM = [
         'nama_desa', 'kecamatan', 'kabupaten', 'provinsi', 'kode_wilayah',
         'alamat', 'telepon', 'email', 'website', 'nama_kepala_desa',
+        'kode_pos', 'kode_desa_singkat', 'pola_nomor_surat',
     ];
 
     public function index(Request $request): Response
@@ -61,6 +63,27 @@ class PengaturanDesaController extends Controller
             'email' => ['nullable', 'email', 'max:100'],
             'website' => ['nullable', 'url', 'max:255'],
             'nama_kepala_desa' => ['nullable', 'string', 'max:100'],
+            'kode_pos' => ['nullable', 'string', 'regex:/^[0-9]{5}$/'],
+            // Kode singkat masuk ke nomor surat: tanpa garis miring
+            // atau spasi agar pola nomor tidak ambigu.
+            'kode_desa_singkat' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9-]+$/'],
+            'pola_nomor_surat' => [
+                'nullable', 'string', 'max:100',
+                // Delegasikan ke validator yang sama dengan
+                // SuratService agar pola yang lolos simpan (mis.
+                // kurung kurawal tidak seimbang) tidak baru macet
+                // saat surat dibuat. Kosong berarti kembali ke
+                // pola bawaan, jadi tidak divalidasi di sini.
+                function (string $atribut, mixed $nilai, \Closure $gagal): void {
+                    if (! is_string($nilai) || trim($nilai) === '') {
+                        return;
+                    }
+                    $kesalahan = PolaNomorSurat::validasi(trim($nilai));
+                    if ($kesalahan !== null) {
+                        $gagal($kesalahan);
+                    }
+                },
+            ],
             // Logo tampil di kop surat dan website publik: hanya gambar
             // raster umum (SVG ditolak karena dapat memuat skrip),
             // maksimal 2 MB dan 2000x2000 piksel. Nama berkas dibuat
@@ -81,6 +104,8 @@ class PengaturanDesaController extends Controller
             'telepon.regex' => 'Telepon hanya boleh berisi angka, spasi, tanda +, kurung, titik, dan tanda hubung.',
             'email.email' => 'Format email desa tidak valid.',
             'website.url' => 'Format website desa tidak valid (awali dengan https://).',
+            'kode_pos.regex' => 'Kode pos harus terdiri dari 5 digit angka.',
+            'kode_desa_singkat.regex' => 'Kode desa singkat hanya boleh berisi huruf, angka, dan tanda hubung.',
             'logo.image' => 'Logo harus berupa berkas gambar.',
             'logo.mimes' => 'Logo harus berformat PNG, JPG, atau WebP.',
             'logo.max' => 'Ukuran logo maksimal 2 MB.',
@@ -90,8 +115,26 @@ class PengaturanDesaController extends Controller
 
         $data = [];
         foreach (self::KOLOM as $kolom) {
-            $nilai = $validated[$kolom] ?? null;
+            // Kolom yang tidak dikirim tidak disentuh; kolom yang
+            // dikirim kosong berarti dikosongkan.
+            if (! array_key_exists($kolom, $validated)) {
+                continue;
+            }
+            $nilai = $validated[$kolom];
             $data[$kolom] = is_string($nilai) && trim($nilai) !== '' ? trim($nilai) : null;
+        }
+
+        // Kode desa singkat kosong dibuatkan dari nama desa (nilai
+        // awal saat pertama disimpan), pola kosong kembali ke bawaan.
+        if (array_key_exists('kode_desa_singkat', $data)
+            && $data['kode_desa_singkat'] === null) {
+            $data['kode_desa_singkat'] = PengaturanDesa::kodeDesaSingkatDariNama(
+                (string) ($data['nama_desa'] ?? '')
+            );
+        }
+        if (array_key_exists('pola_nomor_surat', $data)
+            && $data['pola_nomor_surat'] === null) {
+            $data['pola_nomor_surat'] = PengaturanDesa::POLA_NOMOR_SURAT_BAWAAN;
         }
 
         $pengaturan = PengaturanDesa::current();
@@ -240,6 +283,16 @@ class PengaturanDesaController extends Controller
     {
         if (! str_starts_with($path, 'logo/') || str_contains($path, '..')) {
             Log::warning('Path logo di luar folder logo tidak dihapus.', [
+                'path' => $path,
+            ]);
+
+            return;
+        }
+        // Salinan snapshot surat bernama logo/<hash isi>.<ext> dan
+        // dipakai arsip cetak ulang; hanya path spesifik logo
+        // pengaturan (nama acak) yang boleh dihapus di sini.
+        if (preg_match('#^logo/[a-f0-9]{64}\.(?:png|jpg|webp)$#', $path) === 1) {
+            Log::warning('Salinan logo snapshot surat tidak dihapus.', [
                 'path' => $path,
             ]);
 

@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArchiveRestoreIcon,
     ChartColumnIcon,
+    FileTextIcon,
     HouseIcon,
     IdCardIcon,
     LandmarkIcon,
@@ -30,13 +31,21 @@ import type { PropsBersama } from '@/types';
  * belum dibangun tidak ditampilkan sebagai menu mati; tambahkan entri
  * di sini bersamaan dengan rutenya pada task berikutnya.
  */
-const menuDasar = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
+interface ItemMenu {
+    label: string;
+    href: string;
+    ikon: typeof HouseIcon;
+    /** Awalan URL yang menandai menu aktif, bila lebih luas dari href. */
+    aktifPrefix?: string;
+}
+
+const menuDasar: ItemMenu[] = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
 
 /** Menu hanya rute nyata, tampil sesuai izin pengguna. */
 function useMenu() {
     const { auth } = usePage<PropsBersama>().props;
     const izin = auth?.user?.izin ?? [];
-    const menu = [...menuDasar];
+    const menu: ItemMenu[] = [...menuDasar];
     if (izin.includes('penduduk.lihat')) {
         menu.push({ label: 'Penduduk', href: '/penduduk', ikon: UserRoundIcon });
     }
@@ -48,6 +57,26 @@ function useMenu() {
             label: 'Perangkat Desa',
             href: '/perangkat',
             ikon: IdCardIcon,
+        });
+    }
+    // Layanan Surat menuju arsip untuk pemegang surat.lihat (dari
+    // sana dapat membuat surat dan mengelola jenis sesuai izin),
+    // formulir buat untuk penerbit tanpa izin lihat, dan daftar
+    // jenis untuk pengelola jenis saja.
+    if (
+        izin.includes('surat.lihat') ||
+        izin.includes('surat.tambah') ||
+        izin.includes('surat.ubah')
+    ) {
+        menu.push({
+            label: 'Layanan Surat',
+            href: izin.includes('surat.lihat')
+                ? '/surat'
+                : izin.includes('surat.tambah')
+                  ? '/surat/buat'
+                  : '/surat/jenis',
+            ikon: FileTextIcon,
+            aktifPrefix: '/surat',
         });
     }
     if (izin.includes('statistik.lihat')) {
@@ -159,7 +188,7 @@ function Navigasi({ onPindah }: { onPindah?: () => void }) {
                     const aktif =
                         item.href === '/'
                             ? url === '/'
-                            : url.startsWith(item.href);
+                            : url.startsWith(item.aktifPrefix ?? item.href);
                     const Ikon = item.ikon;
 
                     return (
