@@ -18,5 +18,6 @@ export interface PropsBersama {
     flash: {
         status: string | null;
     };
+    versi_app: string;
     [key: string]: unknown;
 }
