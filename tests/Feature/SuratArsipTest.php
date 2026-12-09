@@ -150,6 +150,42 @@ class SuratArsipTest extends TestCase
             );
     }
 
+    /**
+     * Regresi v0.2.4: arsip selalu terbaru di atas. Surat bertanggal
+     * lebih baru tetap di atas walau disisipkan lebih dulu (id lebih
+     * kecil), dan surat pada waktu terbit yang sama diurutkan id
+     * turun agar yang terakhir diterbitkan tampil pertama.
+     */
+    public function test_arsip_urut_turun_tanggal_lalu_id(): void
+    {
+        $this->withoutVite();
+        $terbaru = $this->buatSurat([
+            'nama' => 'Paling Baru',
+            'diterbitkan_pada' => '2026-12-09 10:00:00',
+        ]);
+        $seriAwal = $this->buatSurat([
+            'nama' => 'Seri Awal',
+            'diterbitkan_pada' => '2026-12-08 10:00:00',
+        ]);
+        $seriAkhir = $this->buatSurat([
+            'nama' => 'Seri Akhir',
+            'diterbitkan_pada' => '2026-12-08 10:00:00',
+        ]);
+        $terlama = $this->buatSurat([
+            'nama' => 'Paling Lama',
+            'diterbitkan_pada' => '2026-12-01 10:00:00',
+        ]);
+
+        $this->actingAs($this->operator)->get('/surat')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('surat.total', 4)
+                ->where('surat.data.0.id', $terbaru->id)
+                ->where('surat.data.1.id', $seriAkhir->id)
+                ->where('surat.data.2.id', $seriAwal->id)
+                ->where('surat.data.3.id', $terlama->id));
+    }
+
     public function test_pencarian_nomor_dan_nama_termasuk_manual(): void
     {
         $this->withoutVite();
