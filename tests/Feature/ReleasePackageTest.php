@@ -202,6 +202,38 @@ class ReleasePackageTest extends TestCase
         $this->assertGreaterThan($posisiTerbit, strpos($workflow, 'contents: write'));
         $this->assertStringContainsString('needs: bangun', $workflow);
         $this->assertStringContainsString('contents: read', $workflow);
+        // Paket update ditandatangani otomatis dari secret, sekali
+        // sebut, hanya di langkah tanda tangan job bangun: berkas
+        // sementara di luar repo, izin 0600, dihapus via trap,
+        // secret kosong menggagalkan rilis.
+        $this->assertSame(
+            1, substr_count($workflow, 'secrets.AWANDESA_UPDATE_PRIVATE_KEY')
+        );
+        $this->assertLessThan(
+            $posisiTerbit,
+            strpos($workflow, 'secrets.AWANDESA_UPDATE_PRIVATE_KEY')
+        );
+        $this->assertStringContainsString('mktemp "$RUNNER_TEMP/', $workflow);
+        $this->assertStringContainsString('chmod 600 "$KUNCI"', $workflow);
+        $this->assertStringContainsString("trap 'rm -f \"\$KUNCI\"' EXIT", $workflow);
+        $this->assertStringContainsString(
+            'if [ -z "$AWANDESA_UPDATE_PRIVATE_KEY" ]', $workflow
+        );
+        $this->assertStringContainsString(
+            'php scripts/buat-paket-update.php "$VERSI" "$KUNCI" --dengan-vendor',
+            $workflow
+        );
+        // Aset paket update ikut artefak dan GitHub Release.
+        $this->assertSame(
+            5, substr_count($workflow, 'AwanDesa-update-v')
+        );
+        $this->assertStringContainsString(
+            'dist/AwanDesa-update-v${{ steps.versi.outputs.versi }}.zip',
+            $workflow
+        );
+        $this->assertStringContainsString(
+            '"dist/AwanDesa-update-v${VERSI}.zip"', $workflow
+        );
     }
 
     public function test_panduan_placeholder_token_dan_periksa_setelah_pasang(): void

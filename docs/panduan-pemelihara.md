@@ -23,6 +23,12 @@ tertanam saat instalasi dibangun.
 3. Simpan kunci publik yang dicetak sebagai variable
    `AWANDESA_UPDATE_PUBLIC_KEY` di GitHub Actions dan gunakan saat
    membangun paket instalasi lokal.
+4. Simpan isi berkas kunci privat sebagai secret
+   `AWANDESA_UPDATE_PRIVATE_KEY` di GitHub Actions (Settings >
+   Secrets and variables > Actions > Secrets). Workflow rilis
+   memakainya menandatangani paket update otomatis tiap tag versi;
+   secret kosong menggagalkan rilis. Cadangan di password manager
+   tetap wajib: secret GitHub tidak dapat dibaca kembali.
 
 Kehilangan kunci privat berarti instalasi lama tidak dapat menerima
 update manual lagi; pemulihannya memasang ulang dari paket instalasi
@@ -43,6 +49,11 @@ Hasil di `dist/AwanDesa-v<versi>.zip` beserta `.sha256`. Naikkan
 versi `config/awandesa.php` di repo agar cocok dengan rilis.
 
 ## Paket update untuk instalasi terpasang
+
+Rilis resmi dari tag versi sudah menyertakan
+`AwanDesa-update-v<versi>.zip` bertanda tangan otomatis (dengan
+vendor produksi) sebagai aset GitHub Release, bersama zip
+instalasi. Cara manual di bawah hanya untuk paket di luar workflow.
 
 Versi paket harus lebih baru dari versi terpasang di tujuan.
 

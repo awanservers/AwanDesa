@@ -89,14 +89,38 @@ jobs:
       # pada instalasi hasil rilis ini akan ditolak. Isi variable
       # AWANDESA_UPDATE_PUBLIC_KEY di Settings > Secrets and
       # variables > Actions > Variables dengan kunci publik dari
-      # scripts/buat-kunci-rilis.php. Kunci privat tidak pernah
-      # masuk GitHub.
+      # scripts/buat-kunci-rilis.php.
       - name: Bangun paket rilis
         env:
           AWANDESA_UPDATE_PUBLIC_KEY: ${{ vars.AWANDESA_UPDATE_PUBLIC_KEY }}
           AWANDESA_RELEASE_WAJIB_KUNCI: '1'
           VERSI: ${{ steps.versi.outputs.versi }}
         run: bash scripts/build-release.sh "$VERSI"
+
+      # Paket update ditandatangani otomatis dengan kunci privat
+      # dari secret AWANDESA_UPDATE_PRIVATE_KEY (Settings > Secrets
+      # and variables > Actions > Secrets), pasangan kunci publik
+      # di atas. Secret hanya tersedia di langkah ini, ditulis ke
+      # berkas sementara di luar repo berizin 0600, tidak pernah
+      # dicetak, dan dihapus sesudahnya. Secret kosong menggagalkan
+      # rilis: rilis resmi wajib membawa paket update bertanda
+      # tangan. Vendor produksi ikut agar update tetap jalan bila
+      # dependensi berubah.
+      - name: Bangun paket update bertanda tangan
+        env:
+          AWANDESA_UPDATE_PRIVATE_KEY: ${{ secrets.AWANDESA_UPDATE_PRIVATE_KEY }}
+          VERSI: ${{ steps.versi.outputs.versi }}
+        run: |
+          if [ -z "$AWANDESA_UPDATE_PRIVATE_KEY" ]; then
+            echo "Secret AWANDESA_UPDATE_PRIVATE_KEY kosong: rilis wajib kunci privat penandatangan paket update." >&2
+            exit 1
+          fi
+          composer install --no-dev --optimize-autoloader --no-interaction
+          KUNCI="$(mktemp "$RUNNER_TEMP/awandesa-kunci-privat.XXXXXX")"
+          trap 'rm -f "$KUNCI"' EXIT
+          chmod 600 "$KUNCI"
+          printf '%s\n' "$AWANDESA_UPDATE_PRIVATE_KEY" > "$KUNCI"
+          php scripts/buat-paket-update.php "$VERSI" "$KUNCI" --dengan-vendor
 
       - name: Unggah artefak
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -105,6 +129,8 @@ jobs:
           path: |
             dist/AwanDesa-v${{ steps.versi.outputs.versi }}.zip
             dist/AwanDesa-v${{ steps.versi.outputs.versi }}.zip.sha256
+            dist/AwanDesa-update-v${{ steps.versi.outputs.versi }}.zip
+            dist/AwanDesa-update-v${{ steps.versi.outputs.versi }}.zip.sha256
           if-no-files-found: error
 
   terbit:
@@ -138,5 +164,7 @@ jobs:
           gh release create "$REF_NAME" \
             "dist/AwanDesa-v${VERSI}.zip" \
             "dist/AwanDesa-v${VERSI}.zip.sha256" \
+            "dist/AwanDesa-update-v${VERSI}.zip" \
+            "dist/AwanDesa-update-v${VERSI}.zip.sha256" \
             --title "AwanDesa v${VERSI}" \
-            --notes "Paket instalasi cPanel/DirectAdmin. Ikuti docs/panduan-instalasi.md di dalam zip. Verifikasi unduhan dengan berkas .sha256."
+            --notes "Paket instalasi cPanel/DirectAdmin: AwanDesa-v${VERSI}.zip, ikuti docs/panduan-instalasi.md di dalam zip. Instalasi terpasang memperbarui lewat menu Update Aplikasi dengan AwanDesa-update-v${VERSI}.zip. Verifikasi unduhan dengan berkas .sha256."
