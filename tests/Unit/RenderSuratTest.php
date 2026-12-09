@@ -222,7 +222,7 @@ class RenderSuratTest extends TestCase
             ]),
         );
         $this->assertSame(
-            '<p>Alamat: Jl. Merdeka 1, Dusun Krajan, RT 003 RW 002, '
+            '<p>Alamat: Jl. Merdeka 1, Dusun Krajan, RT 003/RW 002, '
             .'Desa Persemakmuran</p>',
             RenderSurat::render($template, [
                 'alamat' => 'Jl. Merdeka 1',
@@ -342,6 +342,86 @@ class RenderSuratTest extends TestCase
         $this->assertSame(
             '<p>Kepala Desa:</p>',
             RenderSurat::render('Kepala Desa:', []),
+        );
+    }
+
+    public function test_alamat_rt_rw_pakai_garis_miring_juga_template_lama(): void
+    {
+        // Template tersimpan lama memakai spasi; hasil render tetap
+        // garis miring, termasuk bila salah satu kosong.
+        $template = 'Alamat: {{alamat}}, Dusun {{dusun}}, RT {{rt}} RW {{rw}}, '
+            .'Desa {{nama_desa}}';
+        $dasar = ['alamat' => 'Jl. Merdeka 1', 'dusun' => 'Krajan',
+            'nama_desa' => 'Persemakmuran'];
+
+        $this->assertSame(
+            '<p>Alamat: Jl. Merdeka 1, Dusun Krajan, RT 003/RW 002, '
+            .'Desa Persemakmuran</p>',
+            RenderSurat::render($template, [...$dasar, 'rt' => '003', 'rw' => '002']),
+        );
+        $this->assertSame(
+            '<p>Alamat: Jl. Merdeka 1, Dusun Krajan, RW 002, '
+            .'Desa Persemakmuran</p>',
+            RenderSurat::render($template, [...$dasar, 'rw' => '002']),
+        );
+        $this->assertSame(
+            '<p>Alamat: Jl. Merdeka 1, Dusun Krajan, RT 003, '
+            .'Desa Persemakmuran</p>',
+            RenderSurat::render($template, [...$dasar, 'rt' => '003']),
+        );
+    }
+
+    public function test_rt_rw_keduanya_kosong_di_awal_baris_tidak_tersisa(): void
+    {
+        // Pasangan RT/RW di awal baris (tanpa koma/spasi di depan)
+        // yang keduanya kosong hilang utuh, bukan menyisakan
+        // "RT /RW" menggantung.
+        $this->assertSame(
+            '',
+            RenderSurat::render('RT {{rt}}/RW {{rw}}', []),
+        );
+        $this->assertSame(
+            '<p>Desa Persemakmuran</p>',
+            RenderSurat::render(
+                'RT {{rt}} RW {{rw}}, Desa {{nama_desa}}',
+                ['nama_desa' => 'Persemakmuran'],
+            ),
+        );
+    }
+
+    public function test_rapikan_untuk_tampil_baris_label_jadi_tabel_snapshot_lama(): void
+    {
+        // Snapshot lama: paragraf baris label ber-<br> dan RT/RW spasi.
+        $lama = '<p>Yang bertanda tangan menerangkan bahwa:</p>'
+            .'<p>Nama: Budi<br>NIK: 123<br>'
+            .'Tempat/Tanggal Lahir: Bogor, 1 Januari 1990<br>'
+            .'Alamat: Jl. Merdeka 1, RT 003 RW 002, Desa Persemakmuran</p>'
+            .'<p>Demikian surat ini dibuat.</p>';
+
+        $hasil = RenderSurat::rapikanUntukTampil($lama);
+
+        $this->assertStringContainsString(
+            '<table class="tabel-identitas"><tbody>'
+            .'<tr><th scope="row">Nama</th><td>:</td><td>Budi</td></tr>'
+            .'<tr><th scope="row">NIK</th><td>:</td><td>123</td></tr>',
+            $hasil,
+        );
+        $this->assertStringContainsString(
+            '<th scope="row">Tempat/Tanggal Lahir</th><td>:</td>'
+            .'<td>Bogor, 1 Januari 1990</td>',
+            $hasil,
+        );
+        $this->assertStringContainsString('RT 003/RW 002', $hasil);
+        $this->assertStringContainsString(
+            '<p>Demikian surat ini dibuat.</p>',
+            $hasil,
+        );
+        // Satu baris label tunggal bukan tabel.
+        $this->assertSame(
+            '<p>Catatan: dibuat berdasarkan keterangan.</p>',
+            RenderSurat::rapikanUntukTampil(
+                '<p>Catatan: dibuat berdasarkan keterangan.</p>',
+            ),
         );
     }
 }
