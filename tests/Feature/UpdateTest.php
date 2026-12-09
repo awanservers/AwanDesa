@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
+use App\Models\Permission;
 use App\Models\User;
 use App\Services\BackupService;
 use App\Services\UpdateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 use Tests\TestCase;
@@ -246,5 +249,36 @@ class UpdateTest extends TestCase
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasNoErrors();
         $this->assertSame('1.1.0', PengaturanDesa::current()->versi_terpasang);
+    }
+
+    public function test_sinkron_katalog_izin_dan_kategori_setelah_migrasi_update(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $pengaman = $this->buatPengaman();
+        // Migrasi versi baru seolah menghapus satu izin/kategori dan
+        // menyisakan izin mati; sinkronisasi pasca-migrasi harus
+        // memulihkan katalog tanpa seeder manual.
+        $this->app->instance(UpdateService::class, new UpdateService(
+            migrator: function (): void {
+                Permission::where('name', 'penduduk.lihat')->delete();
+                DB::table('permissions')->insert([
+                    'name' => 'keluarga.ekspor', 'label' => 'Mati',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                KategoriReferensi::where('jenis', 'agama')
+                    ->where('kode', 'hindu')->delete();
+            },
+        ));
+
+        $this->actingAs($admin)->post('/pengaturan/update', [
+            'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
+            'backup_pengaman' => $pengaman,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('permissions', ['name' => 'penduduk.lihat']);
+        $this->assertDatabaseMissing('permissions', ['name' => 'keluarga.ekspor']);
+        $this->assertDatabaseHas('kategori_referensi', [
+            'jenis' => 'agama', 'kode' => 'hindu', 'aktif' => true,
+        ]);
     }
 }
