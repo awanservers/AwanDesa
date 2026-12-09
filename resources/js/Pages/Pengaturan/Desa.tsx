@@ -20,6 +20,9 @@ interface Pengaturan {
     email: string | null;
     website: string | null;
     nama_kepala_desa: string | null;
+    kode_pos: string | null;
+    kode_desa_singkat: string | null;
+    pola_nomor_surat: string | null;
     logo_url: string | null;
     versi: number;
 }
@@ -40,7 +43,10 @@ type KolomTeks =
     | 'telepon'
     | 'email'
     | 'website'
-    | 'nama_kepala_desa';
+    | 'nama_kepala_desa'
+    | 'kode_pos'
+    | 'kode_desa_singkat'
+    | 'pola_nomor_surat';
 
 interface DataForm extends Record<KolomTeks, string> {
     logo: File | null;
@@ -54,6 +60,7 @@ const BIDANG: {
     wajib?: boolean;
     type?: string;
     autoComplete?: string;
+    inputMode?: 'numeric' | 'text';
     bantuan?: string;
 }[] = [
     { kolom: 'nama_desa', label: 'Nama desa', wajib: true },
@@ -66,6 +73,13 @@ const BIDANG: {
         bantuan: 'Kode Kemendagri desa, misalnya 32.01.01.2001.',
     },
     { kolom: 'alamat', label: 'Alamat kantor desa' },
+    {
+        kolom: 'kode_pos',
+        label: 'Kode pos',
+        autoComplete: 'postal-code',
+        inputMode: 'numeric',
+        bantuan: '5 digit angka, tampil di kop surat.',
+    },
     { kolom: 'telepon', label: 'Telepon', type: 'tel', autoComplete: 'tel' },
     { kolom: 'email', label: 'Email desa', type: 'email', autoComplete: 'email' },
     {
@@ -75,6 +89,18 @@ const BIDANG: {
         bantuan: 'Awali dengan https://',
     },
     { kolom: 'nama_kepala_desa', label: 'Nama kepala desa' },
+    {
+        kolom: 'kode_desa_singkat',
+        label: 'Kode desa singkat',
+        bantuan:
+            'Dipakai pada nomor surat, misalnya Ds-Sukamaju. Kosongkan untuk dibuatkan dari nama desa saat disimpan.',
+    },
+    {
+        kolom: 'pola_nomor_surat',
+        label: 'Pola nomor surat',
+        bantuan:
+            'Penanda yang boleh dipakai: {kode}, {nomor_urut}, {kode_desa}, {bulan_romawi}, {tahun}. Kosongkan untuk pola bawaan.',
+    },
 ];
 
 function dataAwal(pengaturan: Pengaturan): DataForm {
@@ -89,6 +115,9 @@ function dataAwal(pengaturan: Pengaturan): DataForm {
         email: pengaturan.email ?? '',
         website: pengaturan.website ?? '',
         nama_kepala_desa: pengaturan.nama_kepala_desa ?? '',
+        kode_pos: pengaturan.kode_pos ?? '',
+        kode_desa_singkat: pengaturan.kode_desa_singkat ?? '',
+        pola_nomor_surat: pengaturan.pola_nomor_surat ?? '',
         logo: null,
         hapus_logo: false,
         versi_dasar: pengaturan.versi,
@@ -294,7 +323,8 @@ export default function Desa() {
                                 <div
                                     key={bidang.kolom}
                                     className={
-                                        bidang.kolom === 'alamat'
+                                        bidang.kolom === 'alamat' ||
+                                        bidang.kolom === 'pola_nomor_surat'
                                             ? 'flex flex-col gap-2 sm:col-span-2'
                                             : 'flex flex-col gap-2'
                                     }
@@ -307,6 +337,7 @@ export default function Desa() {
                                         id={bidang.kolom}
                                         type={bidang.type ?? 'text'}
                                         autoComplete={bidang.autoComplete}
+                                        inputMode={bidang.inputMode}
                                         required={bidang.wajib}
                                         value={form.data[bidang.kolom]}
                                         onChange={(e) =>
@@ -474,9 +505,15 @@ export default function Desa() {
                                     ? `Desa ${form.data.nama_desa}`
                                     : 'Nama desa belum diisi'}
                             </p>
-                            {form.data.alamat && (
+                            {(form.data.alamat || form.data.kode_pos) && (
                                 <p className="text-sm text-muted-foreground">
-                                    {form.data.alamat}
+                                    {[
+                                        form.data.alamat,
+                                        form.data.kode_pos &&
+                                            `Kode Pos ${form.data.kode_pos}`,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                 </p>
                             )}
                             {kontak && (
@@ -499,6 +536,15 @@ export default function Desa() {
                             </dt>
                             <dd className="text-right font-medium">
                                 {form.data.kode_wilayah || 'Belum diisi'}
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                            <dt className="text-muted-foreground">
+                                Kode desa singkat
+                            </dt>
+                            <dd className="text-right font-medium">
+                                {form.data.kode_desa_singkat ||
+                                    'Dibuatkan saat disimpan'}
                             </dd>
                         </div>
                         <div className="flex justify-between gap-4">
