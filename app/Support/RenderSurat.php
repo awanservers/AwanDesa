@@ -262,6 +262,81 @@ class RenderSurat
     }
 
     /**
+     * Rapikan HTML isi surat untuk ditampilkan/dicetak tanpa
+     * mengubah snapshot tersimpan: deretan baris label:nilai
+     * (blok identitas warga) menjadi tabel agar titik dua sejajar,
+     * dan alamat snapshot lama "RT 003 RW 002" menjadi garis
+     * miring. Masukan adalah HTML hasil render() (hanya <p>/<br>,
+     * teks sudah ter-escape); paragraf lain diteruskan apa adanya
+     * selain pembersihan spasi koma/titik. Satu baris label
+     * tunggal (mis. "Catatan: ...") tetap paragraf.
+     */
+    public static function rapikanUntukTampil(string $html): string
+    {
+        return preg_replace_callback(
+            '/<p>(.*?)<\/p>/s',
+            function (array $cocok): string {
+                $baris = array_map(
+                    fn (string $satu): string => self::rapikanBarisTampil($satu),
+                    explode('<br>', $cocok[1]),
+                );
+
+                $keluaran = [];
+                $deretan = [];
+                $tutupDeretan = function () use (&$keluaran, &$deretan): void {
+                    if (count($deretan) >= 2) {
+                        $keluaran[] = '<table class="tabel-identitas"><tbody>'
+                            .implode('', array_map(
+                                fn (array $satu): string => '<tr><th scope="row">'
+                                    .$satu[0].'</th><td>:</td><td>'
+                                    .$satu[1].'</td></tr>',
+                                $deretan,
+                            ))
+                            .'</tbody></table>';
+                    } else {
+                        foreach ($deretan as $satu) {
+                            $keluaran[] = '<p>'.$satu[0].': '.$satu[1].'</p>';
+                        }
+                    }
+                    $deretan = [];
+                };
+
+                foreach ($baris as $satu) {
+                    if (preg_match(
+                        '/^([A-Za-z][A-Za-z\/ ]{0,39}):[ \t]+(.+)$/',
+                        $satu,
+                        $bagian,
+                    )) {
+                        $deretan[] = [trim($bagian[1]), $bagian[2]];
+                    } else {
+                        $tutupDeretan();
+                        $keluaran[] = '<p>'.$satu.'</p>';
+                    }
+                }
+                $tutupDeretan();
+
+                return implode('', $keluaran);
+            },
+            $html,
+        ) ?? $html;
+    }
+
+    /** Pembersihan spasi satu baris tampilan; teks sudah ter-escape. */
+    private static function rapikanBarisTampil(string $baris): string
+    {
+        $baris = preg_replace(
+            '/\bRT ([0-9A-Za-z]+) RW ([0-9A-Za-z]+)\b/',
+            'RT $1/RW $2',
+            $baris,
+        ) ?? $baris;
+        $baris = preg_replace('/,\s*,/', ',', $baris) ?? $baris;
+        $baris = preg_replace('/\s+([.,;:])/', '$1', $baris) ?? $baris;
+        $baris = preg_replace('/,([A-Za-z])/', ', $1', $baris) ?? $baris;
+
+        return trim(preg_replace('/[ \t]{2,}/', ' ', $baris) ?? $baris);
+    }
+
+    /**
      * Render satu baris; null bila baris dihilangkan (kosong atau
      * label yang seluruh placeholder-nya kosong).
      *
@@ -269,6 +344,14 @@ class RenderSurat
      */
     private static function renderBaris(string $baris, array $nilai): ?string
     {
+        // Alamat RT/RW selalu garis miring, termasuk template
+        // tersimpan lama yang masih memakai spasi.
+        $baris = preg_replace(
+            '/\bRT (\{\{[ \t]*rt[ \t]*\}\})[ \t]+RW (\{\{[ \t]*rw[ \t]*\}\})/',
+            'RT $1/RW $2',
+            $baris,
+        ) ?? $baris;
+
         preg_match_all(self::POLA_PLACEHOLDER, $baris, $cocok);
         $namaPlaceholder = $cocok[1];
 
@@ -300,6 +383,43 @@ class RenderSurat
             }
         }
 
+        // Pasangan RT/RW bergaris miring yang salah satu/keduanya
+        // kosong: buang sisi kosong beserta garis miringnya, bukan
+        // menyisakan "/RW 002" atau "RT 003/".
+        $rtKosong = isset($kosong['rt']);
+        $rwKosong = isset($kosong['rw']);
+        if ($rtKosong && $rwKosong) {
+            // Di awal baris tidak ada koma/spasi di depan yang bisa
+            // ikut dibuang; buang pasangan beserta koma sesudahnya.
+            $baris = preg_replace(
+                '/^[ \t]*RT \{\{[ \t]*rt[ \t]*\}\}\/RW \{\{[ \t]*rw[ \t]*\}\}[ \t]*,?[ \t]*/',
+                '',
+                $baris,
+            ) ?? $baris;
+            $baris = preg_replace(
+                '/,[ \t]*RT \{\{[ \t]*rt[ \t]*\}\}\/RW \{\{[ \t]*rw[ \t]*\}\}/',
+                '',
+                $baris,
+            ) ?? $baris;
+            $baris = preg_replace(
+                '/[ \t]+RT \{\{[ \t]*rt[ \t]*\}\}\/RW \{\{[ \t]*rw[ \t]*\}\}/',
+                '',
+                $baris,
+            ) ?? $baris;
+        } elseif ($rtKosong) {
+            $baris = preg_replace(
+                '/RT \{\{[ \t]*rt[ \t]*\}\}\//',
+                '',
+                $baris,
+            ) ?? $baris;
+        } elseif ($rwKosong) {
+            $baris = preg_replace(
+                '/\/RW \{\{[ \t]*rw[ \t]*\}\}/',
+                '',
+                $baris,
+            ) ?? $baris;
+        }
+
         foreach (array_keys($kosong) as $nama) {
             // Buang segmen berlabel satu kata beserta pemisahnya:
             // ", Dusun {{dusun}}", ", Desa {{nama_desa}}", ", {{x}}".
@@ -308,7 +428,7 @@ class RenderSurat
                 '',
                 $baris,
             ) ?? $baris;
-            // Sisa segmen tanpa koma di depan: " RT {{rt}} RW {{rw}}".
+            // Sisa segmen tanpa koma di depan: " RT {{rt}}/RW {{rw}}".
             $baris = preg_replace(
                 '/[ \t]+(?:RT|RW|Dusun|Desa)[ \t]+\{\{[ \t]*'.$nama.'[ \t]*\}\}/',
                 '',
@@ -338,7 +458,9 @@ class RenderSurat
         // Pembersihan pemisah yang tertinggal placeholder kosong.
         $hasil = preg_replace('/:\s*,\s*/', ': ', $hasil) ?? $hasil;
         $hasil = preg_replace('/,\s*,/', ',', $hasil) ?? $hasil;
-        $hasil = preg_replace('/\s+([.,])/', '$1', $hasil) ?? $hasil;
+        $hasil = preg_replace('/\s+([.,;:])/', '$1', $hasil) ?? $hasil;
+        // Koma selalu diikuti satu spasi (bukan koma desimal angka).
+        $hasil = preg_replace('/,([A-Za-z])/', ', $1', $hasil) ?? $hasil;
         $hasil = preg_replace('/[ \t]{2,}/', ' ', $hasil) ?? $hasil;
         $hasil = trim($hasil);
 
