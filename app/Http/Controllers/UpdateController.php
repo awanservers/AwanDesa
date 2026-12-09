@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PengaturanDesa;
 use App\Services\BackupService;
 use App\Services\UpdateService;
+use App\Support\VersiApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,8 +20,7 @@ class UpdateController extends Controller
     public function index(BackupService $backup): Response
     {
         return Inertia::render('Pengaturan/Update', [
-            'versi_terpasang' => PengaturanDesa::current()->versi_terpasang
-                ?: config('awandesa.versi'),
+            'versi_terpasang' => VersiApp::terpasang(),
             'daftar_pengaman' => array_values(array_filter(
                 $backup->daftar(),
                 fn (array $meta): bool => $meta['jenis'] === 'pengaman'
