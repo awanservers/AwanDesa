@@ -36,16 +36,25 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $user?->loadMissing(['roles.permissions', 'permissions']);
 
         return [
             ...parent::share($request),
             'auth' => [
+                // Hanya kolom aman untuk menu/tampilan; kata sandi dan
+                // token tidak pernah dibagikan ke frontend.
                 'user' => $user === null ? null : [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'username' => $user->username,
                     'email' => $user->email,
                     'tema' => $user->tema ?? 'dark',
+                    'peran' => $user->peran(),
+                    'izin' => $user->izinEfektif(),
                 ],
+            ],
+            'flash' => [
+                'status' => $request->session()->get('status'),
             ],
         ];
     }
