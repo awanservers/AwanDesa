@@ -7,13 +7,15 @@ import {
     MenuIcon,
     MoonIcon,
     SunIcon,
+    UserRoundIcon,
     UsersIcon,
+    UsersRoundIcon,
     XIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
-import { bersihkanSemuaDrafPengaturan } from '@/lib/draf';
+import { bersihkanSemuaDraf } from '@/lib/draf';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type { PropsBersama } from '@/types';
@@ -30,6 +32,12 @@ function useMenu() {
     const { auth } = usePage<PropsBersama>().props;
     const izin = auth?.user?.izin ?? [];
     const menu = [...menuDasar];
+    if (izin.includes('penduduk.lihat')) {
+        menu.push({ label: 'Penduduk', href: '/penduduk', ikon: UserRoundIcon });
+    }
+    if (izin.includes('keluarga.lihat')) {
+        menu.push({ label: 'Keluarga', href: '/keluarga', ikon: UsersRoundIcon });
+    }
     if (izin.includes('wilayah.lihat')) {
         menu.push({ label: 'Wilayah', href: '/wilayah', ikon: MapPinIcon });
     }
@@ -55,7 +63,7 @@ function TombolKeluar({ className }: { className?: string }) {
         <button
             type="button"
             onClick={() => {
-                bersihkanSemuaDrafPengaturan();
+                bersihkanSemuaDraf();
                 router.post('/logout');
             }}
             className={cn(
