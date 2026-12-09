@@ -12,6 +12,7 @@ use App\Models\Rw;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\OpsiWilayah;
+use App\Support\TautanPerangkat;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +186,19 @@ class PeristiwaService
                 ]);
             }
 
+            // Perangkat aktif tidak boleh tertaut penduduk yang sudah
+            // meninggal atau pindah keluar; tautannya dilepas dan
+            // tercatat di audit dalam transaksi yang sama.
+            if ($terkunci->status_aktif !== 'aktif') {
+                TautanPerangkat::lepasPenduduk(
+                    $user instanceof User ? $user : null,
+                    $terkunci,
+                    $terkunci->status_aktif === 'meninggal'
+                        ? 'Penduduk tercatat meninggal.'
+                        : 'Penduduk tercatat pindah keluar.',
+                );
+            }
+
             return $peristiwa;
         }, 3);
     }
@@ -286,6 +300,16 @@ class PeristiwaService
                     'status_aktif' => [$statusLama, $terkunci->status_aktif],
                     'alasan_koreksi' => [null, $alasan],
                 ]);
+            }
+
+            // Koreksi juga dapat membuat penduduk tidak aktif lagi;
+            // tautan perangkat aktif dilepas seperti peristiwa biasa.
+            if ($terkunci->status_aktif !== 'aktif') {
+                TautanPerangkat::lepasPenduduk(
+                    $user instanceof User ? $user : null,
+                    $terkunci,
+                    'Status penduduk menjadi tidak aktif setelah koreksi peristiwa.',
+                );
             }
 
             return $baris->fresh();
