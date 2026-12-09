@@ -32,6 +32,18 @@
         'statistik' => ['Statistik', route('publik.statistik')],
         'kontak' => ['Kontak', route('publik.kontak')],
     ];
+    // Navigasi bawah HP ala aplikasi (v0.3.2): empat menu utama
+    // plus Lainnya; sisanya masuk lembar Lainnya.
+    $navBawah = ['beranda', 'artikel', 'agenda', 'pengumuman'];
+    $navLainnya = ['profil', 'galeri', 'statistik', 'kontak'];
+    $lainnyaAktif = in_array($halaman_aktif, $navLainnya, true);
+    $ikonBawah = [
+        'beranda' => '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+        'artikel' => '<path d="M5 4h11v16H5z"/><path d="M16 8h3v10a2 2 0 0 1-2 2"/><path d="M8.5 8.5h4M8.5 12h4M8.5 15.5h4"/>',
+        'agenda' => '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 11h16M8.5 3.5v4M15.5 3.5v4"/>',
+        'pengumuman' => '<path d="M4 11v3l11 5V6L4 11z"/><path d="M7 14.5V19a2 2 0 0 0 4 0v-3"/>',
+        'lainnya' => '<rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.5"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="1.5"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="1.5"/><rect x="13" y="13" width="6.5" height="6.5" rx="1.5"/>',
+    ];
     $judulHalaman = trim($__env->yieldContent('judul'));
     $deskripsiHalaman = trim($__env->yieldContent('deskripsi'));
     // Tanpa gambar khusus halaman, logo desa jadi og:image agar
@@ -151,19 +163,86 @@
             nav.utama { width: 100%; margin-left: 0; }
             nav.utama ul { justify-content: flex-start; }
         }
-        @media (max-width: 560px) {
-            :root { --tinggi-kepala: 136px; }
+        /* Navigasi bawah HP ala aplikasi (v0.3.2): hanya tampil
+           di layar sempit, desktop memakai menu header. */
+        .nav-bawah { display: none; }
+        @media (max-width: 760px) {
+            :root { --tinggi-kepala: 72px; --tinggi-nav-bawah: 64px; }
+            /* Ruang bawah agar bar tidak menutup footer/isi. */
+            body { padding-bottom: calc(var(--tinggi-nav-bawah) + env(safe-area-inset-bottom)); }
             header.situs { padding: 8px 12px 0; }
-            .kepala { padding: 9px 14px; border-radius: 16px; }
-            .identitas-nama { font-size: 18px; }
+            .kepala { padding: 8px 14px; border-radius: 16px; flex-wrap: nowrap; }
+            .identitas { min-width: 0; }
+            .identitas img, .identitas-tanda { width: 40px; height: 40px; }
+            .identitas-nama {
+                font-size: 18px; white-space: nowrap; overflow: hidden;
+                text-overflow: ellipsis;
+            }
             .identitas-wilayah { display: none; }
-            /* Menu HP satu baris geser samping, tidak bertumpuk
-               tiga baris memakan layar. */
-            nav.utama { overflow-x: auto; scrollbar-width: none; }
-            nav.utama::-webkit-scrollbar { display: none; }
-            nav.utama ul { flex-wrap: nowrap; }
-            nav.utama a { padding: 6px 9px; font-size: 14.5px; min-height: 38px; }
+            nav.utama { display: none; }
+            .nav-bawah {
+                position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+                display: grid; grid-template-columns: repeat(5, 1fr);
+                padding-bottom: env(safe-area-inset-bottom);
+                background: rgba(255, 255, 255, .97);
+                -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+                border-top: 1px solid var(--garis);
+                box-shadow: 0 -6px 24px rgba(22, 40, 63, .10);
+            }
+            .nav-bawah > a, .nav-bawah summary {
+                display: flex; flex-direction: column; align-items: center;
+                justify-content: center; gap: 2px;
+                min-height: var(--tinggi-nav-bawah); padding: 6px 2px 8px;
+                color: var(--tinta-lembut); font-size: 11.5px; font-weight: 600;
+                line-height: 1.2; text-decoration: none; text-align: center;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .nav-bawah .ikon {
+                display: inline-flex; padding: 3px 16px; border-radius: 999px;
+            }
+            .nav-bawah svg {
+                width: 23px; height: 23px; fill: none; stroke: currentColor;
+                stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+            }
+            .nav-bawah a[aria-current="page"],
+            .nav-bawah details.aktif summary,
+            .nav-bawah details[open] summary { color: var(--aksen-gelap); }
+            .nav-bawah a[aria-current="page"] .ikon,
+            .nav-bawah details.aktif summary .ikon,
+            .nav-bawah details[open] summary .ikon { background: var(--aksen-muda); }
+            .nav-bawah summary { list-style: none; cursor: pointer; }
+            .nav-bawah summary::-webkit-details-marker { display: none; }
+            .nav-bawah summary:focus-visible { outline-offset: -3px; }
+            /* Lembar Lainnya melayang di atas bar bawah. */
+            .lembar-lainnya {
+                position: fixed; left: 12px; right: 12px; z-index: 61;
+                bottom: calc(var(--tinggi-nav-bawah) + env(safe-area-inset-bottom) + 12px);
+                padding: 14px; background: #ffffff;
+                border: 1px solid var(--garis); border-radius: 18px;
+                box-shadow: var(--bayang);
+            }
+            .lembar-lainnya h2 {
+                margin: 2px 4px 10px; font-size: 15px; color: var(--navy);
+            }
+            .lembar-lainnya ul {
+                display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+                margin: 0; padding: 0; list-style: none;
+            }
+            .lembar-lainnya a {
+                display: flex; align-items: center; min-height: 48px;
+                padding: 10px 14px; border-radius: 12px;
+                background: var(--aksen-muda); color: var(--tinta);
+                font-weight: 600; text-decoration: none;
+            }
+            .lembar-lainnya a[aria-current="page"] {
+                background: var(--aksen); color: #ffffff;
+            }
+            .lembar-lainnya .masuk-panel { grid-column: 1 / -1; }
+            .lembar-lainnya .masuk-panel a {
+                background: var(--navy); color: #ffffff; justify-content: center;
+            }
         }
+        @media print { .nav-bawah { display: none !important; } }
 
         main { display: block; flex: 1 0 auto; width: 100%; }
         section.bagian { padding: 40px 0 4px; }
@@ -336,5 +415,58 @@
             <p>Website desa dikelola dengan AwanDesa.</p>
         </div>
     </footer>
+
+    {{-- Navigasi bawah HP: empat menu utama + Lainnya (details
+         bawaan, jalan tanpa JavaScript). --}}
+    <nav class="nav-bawah" aria-label="Navigasi bawah">
+        @foreach ($navBawah as $kunci)
+            <a href="{{ $navigasi[$kunci][1] }}"
+                @if ($halaman_aktif === $kunci) aria-current="page" @endif>
+                <span class="ikon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">{!! $ikonBawah[$kunci] !!}</svg>
+                </span>
+                <span>{{ $navigasi[$kunci][0] }}</span>
+            </a>
+        @endforeach
+        <details class="lainnya{{ $lainnyaAktif ? ' aktif' : '' }}" id="menu-lainnya">
+            <summary aria-haspopup="true">
+                <span class="ikon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">{!! $ikonBawah['lainnya'] !!}</svg>
+                </span>
+                <span>Lainnya</span>
+            </summary>
+            <div class="lembar-lainnya">
+                <h2>Menu lainnya</h2>
+                <ul>
+                    @foreach ($navLainnya as $kunci)
+                        <li>
+                            <a href="{{ $navigasi[$kunci][1] }}"
+                                @if ($halaman_aktif === $kunci) aria-current="page" @endif>{{ $navigasi[$kunci][0] }}</a>
+                        </li>
+                    @endforeach
+                    <li class="masuk-panel">
+                        <a href="{{ route('beranda') }}">Masuk panel</a>
+                    </li>
+                </ul>
+            </div>
+        </details>
+    </nav>
+    <script>
+        // Pengerasan kecil lembar Lainnya: Esc dan ketuk di luar
+        // menutup; tanpa skrip ini details tetap jalan sendiri.
+        (function () {
+            var menu = document.getElementById('menu-lainnya');
+            if (!menu) return;
+            document.addEventListener('click', function (e) {
+                if (menu.open && !menu.contains(e.target)) menu.open = false;
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && menu.open) {
+                    menu.open = false;
+                    menu.querySelector('summary').focus();
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
