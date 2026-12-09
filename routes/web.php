@@ -1,0 +1,238 @@
+<?php
+
+use App\Http\Controllers\Auth\KonfirmasiKataSandiController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PemulihanAdminController;
+use App\Http\Controllers\BackupController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ImportPendudukController;
+use App\Http\Controllers\InstallerController;
+use App\Http\Controllers\KeluargaController;
+use App\Http\Controllers\PendudukController;
+use App\Http\Controllers\Pengaturan\AkunController;
+use App\Http\Controllers\Pengaturan\KategoriController;
+use App\Http\Controllers\Pengaturan\TemaController;
+use App\Http\Controllers\PengaturanDesaController;
+use App\Http\Controllers\PerangkatDesaController;
+use App\Http\Controllers\PeristiwaController;
+use App\Http\Controllers\StatistikController;
+use App\Http\Controllers\UpdateController;
+use App\Http\Controllers\WilayahController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])
+        ->middleware('throttle:login')
+        ->name('login.store');
+
+    // Pemulihan admin: hanya aktif bila berkas token ada (lihat
+    // PemulihanAdminController); tanpa berkas menjawab 404.
+    Route::get('/pemulihan-admin', [PemulihanAdminController::class, 'create'])
+        ->name('pemulihan-admin');
+    Route::post('/pemulihan-admin', [PemulihanAdminController::class, 'store'])
+        ->middleware('throttle:pemulihan')
+        ->name('pemulihan-admin.store');
+});
+
+Route::middleware('auth')->group(function (): void {
+    // Dashboard ringkasan desa untuk pemegang statistik.lihat;
+    // pengguna lain melihat beranda biasa (DashboardController).
+    Route::get('/', [DashboardController::class, 'index'])->name('beranda');
+    Route::get('/statistik', [StatistikController::class, 'index'])
+        ->middleware('can:statistik.lihat')->name('statistik.index');
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    // Konfirmasi kata sandi untuk aksi sensitif (middleware
+    // password.confirm mengarahkan ke rute bernama password.confirm).
+    Route::get('/konfirmasi-kata-sandi', [KonfirmasiKataSandiController::class, 'create'])
+        ->name('password.confirm');
+    Route::post('/konfirmasi-kata-sandi', [KonfirmasiKataSandiController::class, 'store'])
+        ->middleware('throttle:login')->name('password.confirm.store');
+    Route::patch('/pengaturan/tema', TemaController::class)->name('pengaturan.tema');
+
+    // Pengelolaan akun hanya untuk admin.
+    Route::middleware('admin')->group(function (): void {
+        Route::get('/pengaturan/akun', [AkunController::class, 'index'])
+            ->name('pengaturan.akun.index');
+        Route::post('/pengaturan/akun', [AkunController::class, 'store'])
+            ->name('pengaturan.akun.store');
+        Route::put('/pengaturan/akun/{user}', [AkunController::class, 'update'])
+            ->name('pengaturan.akun.update');
+
+        // Backup/restore dan update manual hanya admin. Backup dibuat
+        // per potongan request berantai, tanpa queue worker.
+        Route::get('/pengaturan/backup', [BackupController::class, 'index'])
+            ->name('pengaturan.backup.index');
+        Route::post('/pengaturan/backup', [BackupController::class, 'store'])
+            ->middleware('throttle:10,1')->name('pengaturan.backup.store');
+        Route::post('/pengaturan/backup/{pekerjaan}/potongan', [BackupController::class, 'potongan'])
+            ->middleware('throttle:600,1')->name('pengaturan.backup.potongan');
+        Route::delete('/pengaturan/backup/{pekerjaan}', [BackupController::class, 'batalkan'])
+            ->name('pengaturan.backup.batalkan');
+        Route::get('/pengaturan/backup/{nama}/unduh', [BackupController::class, 'unduh'])
+            ->middleware(['throttle:30,1', 'password.confirm'])->name('pengaturan.backup.unduh');
+        Route::post('/pengaturan/backup/restore', [BackupController::class, 'restore'])
+            ->middleware(['throttle:5,1', 'password.confirm'])->name('pengaturan.backup.restore');
+        Route::get('/pengaturan/update', [UpdateController::class, 'index'])
+            ->name('pengaturan.update.index');
+        Route::post('/pengaturan/update', [UpdateController::class, 'store'])
+            ->middleware(['throttle:5,1', 'password.confirm'])->name('pengaturan.update.store');
+    });
+
+    // Identitas desa: lihat dan ubah izin terpisah.
+    Route::get('/pengaturan/desa', [PengaturanDesaController::class, 'index'])
+        ->middleware('can:pengaturan.lihat')
+        ->name('pengaturan.desa.index');
+    // POST dan PUT sama-sama diterima: unggah logo memakai multipart,
+    // yang tidak dapat dibaca PHP pada permintaan PUT murni.
+    Route::match(['post', 'put'], '/pengaturan/desa', [PengaturanDesaController::class, 'update'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.desa.update');
+
+    // Kategori master penduduk: lihat/ubah mengikuti izin pengaturan
+    // (admin lolos keduanya). Hapus permanen hanya kategori yang
+    // belum dipakai; terpakai cukup dinonaktifkan (controller).
+    Route::get('/pengaturan/kategori', [KategoriController::class, 'index'])
+        ->middleware('can:pengaturan.lihat')
+        ->name('pengaturan.kategori.index');
+    Route::post('/pengaturan/kategori', [KategoriController::class, 'store'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.store');
+    Route::put('/pengaturan/kategori/{kategori}', [KategoriController::class, 'update'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.update');
+    Route::post('/pengaturan/kategori/{kategori}/nonaktifkan', [KategoriController::class, 'nonaktifkan'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.nonaktifkan');
+    Route::post('/pengaturan/kategori/{kategori}/aktifkan', [KategoriController::class, 'aktifkan'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.aktifkan');
+    Route::delete('/pengaturan/kategori/{kategori}', [KategoriController::class, 'destroy'])
+        ->middleware('can:pengaturan.ubah')
+        ->name('pengaturan.kategori.destroy');
+
+    // Wilayah berjenjang dusun, RW, RT; izin dicek per aksi.
+    Route::get('/wilayah', [WilayahController::class, 'index'])
+        ->middleware('can:wilayah.lihat')->name('wilayah.index');
+    Route::post('/wilayah/dusun', [WilayahController::class, 'storeDusun'])
+        ->middleware('can:wilayah.tambah')->name('wilayah.dusun.store');
+    Route::put('/wilayah/dusun/{dusun}', [WilayahController::class, 'updateDusun'])
+        ->middleware('can:wilayah.ubah')->name('wilayah.dusun.update');
+    Route::delete('/wilayah/dusun/{dusun}', [WilayahController::class, 'destroyDusun'])
+        ->middleware('can:wilayah.hapus')->name('wilayah.dusun.destroy');
+    Route::post('/wilayah/rw', [WilayahController::class, 'storeRw'])
+        ->middleware('can:wilayah.tambah')->name('wilayah.rw.store');
+    Route::put('/wilayah/rw/{rw}', [WilayahController::class, 'updateRw'])
+        ->middleware('can:wilayah.ubah')->name('wilayah.rw.update');
+    Route::delete('/wilayah/rw/{rw}', [WilayahController::class, 'destroyRw'])
+        ->middleware('can:wilayah.hapus')->name('wilayah.rw.destroy');
+    Route::post('/wilayah/rt', [WilayahController::class, 'storeRt'])
+        ->middleware('can:wilayah.tambah')->name('wilayah.rt.store');
+    Route::put('/wilayah/rt/{rt}', [WilayahController::class, 'updateRt'])
+        ->middleware('can:wilayah.ubah')->name('wilayah.rt.update');
+    Route::delete('/wilayah/rt/{rt}', [WilayahController::class, 'destroyRt'])
+        ->middleware('can:wilayah.hapus')->name('wilayah.rt.destroy');
+
+    // Penduduk dan keluarga; izin dicek per aksi. Rute ekspor dan
+    // tambah didaftarkan sebelum rute {penduduk} agar tidak tertangkap
+    // sebagai id.
+    Route::get('/penduduk', [PendudukController::class, 'index'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.index');
+    Route::get('/penduduk/ekspor', [PendudukController::class, 'ekspor'])
+        ->middleware(['can:penduduk.ekspor', 'throttle:10,1'])
+        ->name('penduduk.ekspor');
+    Route::get('/penduduk/cari-keluarga', [PendudukController::class, 'cariKeluarga'])
+        ->middleware('throttle:cari')->name('penduduk.cari-keluarga');
+    // Import Excel penduduk: izin khusus, pratinjau sebelum eksekusi.
+    // Didaftarkan sebelum rute {penduduk} agar tidak tertangkap id.
+    Route::get('/penduduk/import', [ImportPendudukController::class, 'index'])
+        ->middleware('can:penduduk.import')->name('penduduk.import');
+    Route::get('/penduduk/import/template', [ImportPendudukController::class, 'template'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.template');
+    Route::post('/penduduk/import', [ImportPendudukController::class, 'store'])
+        ->middleware(['can:penduduk.import', 'throttle:10,1'])
+        ->name('penduduk.import.store');
+    Route::get('/penduduk/import/{importJob}', [ImportPendudukController::class, 'show'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.show');
+    Route::post('/penduduk/import/{importJob}/jalankan', [ImportPendudukController::class, 'jalankan'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.jalankan');
+    // Potongan dipanggil berantai oleh UI, tanpa queue worker.
+    Route::post('/penduduk/import/{importJob}/potongan/{indeks}', [ImportPendudukController::class, 'potongan'])
+        ->middleware(['can:penduduk.import', 'throttle:120,1'])
+        ->whereNumber('indeks')->name('penduduk.import.potongan');
+    Route::delete('/penduduk/import/{importJob}', [ImportPendudukController::class, 'destroy'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.destroy');
+    Route::get('/penduduk/tambah', [PendudukController::class, 'create'])
+        ->middleware('can:penduduk.tambah')->name('penduduk.create');
+    Route::post('/penduduk', [PendudukController::class, 'store'])
+        ->middleware('can:penduduk.tambah')->name('penduduk.store');
+    Route::get('/penduduk/{penduduk}', [PendudukController::class, 'show'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.show');
+    Route::get('/penduduk/{penduduk}/ubah', [PendudukController::class, 'edit'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.edit');
+    // Foto di disk privat, hanya disajikan untuk izin penduduk.lihat.
+    Route::get('/penduduk/{penduduk}/foto', [PendudukController::class, 'foto'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.foto');
+    // POST ikut diterima untuk unggah foto multipart (PHP tidak
+    // membaca berkas pada PATCH murni), sama seperti pengaturan desa.
+    Route::match(['post', 'put', 'patch'], '/penduduk/{penduduk}', [PendudukController::class, 'update'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.update');
+    Route::delete('/penduduk/{penduduk}', [PendudukController::class, 'destroy'])
+        ->middleware('can:penduduk.hapus')->name('penduduk.destroy');
+    // Peristiwa penduduk: riwayat berizin lihat, catat dan koreksi
+    // berizin ubah; status aktif hanya berubah lewat jalur ini.
+    Route::get('/penduduk/{penduduk}/peristiwa', [PeristiwaController::class, 'index'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.peristiwa');
+    Route::post('/penduduk/{penduduk}/peristiwa', [PeristiwaController::class, 'store'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.peristiwa.store');
+    Route::post('/penduduk/{penduduk}/peristiwa/{peristiwa}/koreksi', [PeristiwaController::class, 'koreksi'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.peristiwa.koreksi');
+
+    Route::get('/keluarga', [KeluargaController::class, 'index'])
+        ->middleware('can:keluarga.lihat')->name('keluarga.index');
+    Route::get('/keluarga/cari-anggota', [KeluargaController::class, 'cariAnggota'])
+        ->middleware('throttle:cari')->name('keluarga.cari-anggota');
+    Route::get('/keluarga/tambah', [KeluargaController::class, 'create'])
+        ->middleware('can:keluarga.tambah')->name('keluarga.create');
+    Route::post('/keluarga', [KeluargaController::class, 'store'])
+        ->middleware('can:keluarga.tambah')->name('keluarga.store');
+    Route::get('/keluarga/{keluarga}', [KeluargaController::class, 'show'])
+        ->middleware('can:keluarga.lihat')->name('keluarga.show');
+    Route::get('/keluarga/{keluarga}/ubah', [KeluargaController::class, 'edit'])
+        ->middleware('can:keluarga.ubah')->name('keluarga.edit');
+    Route::match(['post', 'put', 'patch'], '/keluarga/{keluarga}', [KeluargaController::class, 'update'])
+        ->middleware('can:keluarga.ubah')->name('keluarga.update');
+    Route::delete('/keluarga/{keluarga}', [KeluargaController::class, 'destroy'])
+        ->middleware('can:keluarga.hapus')->name('keluarga.destroy');
+
+    // Perangkat desa; izin dicek per aksi. Rute cari-penduduk
+    // didaftarkan sebelum rute {perangkat} agar tidak tertangkap id.
+    Route::get('/perangkat', [PerangkatDesaController::class, 'index'])
+        ->middleware('can:perangkat.lihat')->name('perangkat.index');
+    Route::get('/perangkat/cari-penduduk', [PerangkatDesaController::class, 'cariPenduduk'])
+        ->middleware('throttle:cari')->name('perangkat.cari-penduduk');
+    Route::post('/perangkat', [PerangkatDesaController::class, 'store'])
+        ->middleware('can:perangkat.tambah')->name('perangkat.store');
+    // Foto di disk privat, hanya disajikan untuk izin perangkat.lihat.
+    Route::get('/perangkat/{perangkat}/foto', [PerangkatDesaController::class, 'foto'])
+        ->middleware('can:perangkat.lihat')->name('perangkat.foto');
+    // POST ikut diterima untuk unggah foto multipart (PHP tidak
+    // membaca berkas pada PUT murni), sama seperti penduduk.
+    Route::match(['post', 'put', 'patch'], '/perangkat/{perangkat}', [PerangkatDesaController::class, 'update'])
+        ->middleware('can:perangkat.ubah')->name('perangkat.update');
+    Route::delete('/perangkat/{perangkat}', [PerangkatDesaController::class, 'destroy'])
+        ->middleware('can:perangkat.hapus')->name('perangkat.destroy');
+});
+
+// Installer sekali jalan; terkunci permanen (403) setelah terpasang.
+// CSRF bawaan grup web tetap aktif, POST dibatasi throttle:installer.
+Route::get('/install', [InstallerController::class, 'index'])->name('installer');
+Route::post('/install/token', [InstallerController::class, 'token'])
+    ->middleware('throttle:installer')
+    ->name('installer.token');
+Route::post('/install/tes-database', [InstallerController::class, 'tesDatabase'])
+    ->middleware('throttle:installer')
+    ->name('installer.tes-database');
+Route::post('/install', [InstallerController::class, 'store'])
+    ->middleware('throttle:installer')
+    ->name('installer.store');
