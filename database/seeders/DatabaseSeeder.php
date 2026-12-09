@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(PeranIzinSeeder::class);
+        $this->call(KategoriReferensiSeeder::class);
 
         // Akun admin pertama hanya dibuat bila sandinya diberikan lewat
         // environment, agar tidak ada sandi bawaan yang dikenal publik.
