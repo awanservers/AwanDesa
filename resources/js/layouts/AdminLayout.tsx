@@ -318,11 +318,11 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
             </aside>
 
             <div className="lg:pl-64">
-                <header className="sticky top-0 z-30 hidden min-h-16 items-center justify-between gap-4 border-b bg-background/95 px-6 lg:flex">
+                <header className="sticky top-0 z-30 hidden min-h-16 items-center justify-between gap-4 border-b bg-background px-6 shadow-sm lg:flex">
                     <p className="text-base font-semibold">{judul}</p>
                     <TombolTema />
                 </header>
-                <main id="isi" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+                <main id="isi" className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                     {children}
                 </main>
             </div>
