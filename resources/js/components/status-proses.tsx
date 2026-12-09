@@ -5,6 +5,7 @@ interface StatusProsesProps {
     tahap: string;
     /** Persen unggahan 0–100; null saat server yang bekerja (tak terukur). */
     persen: number | null;
+    className?: string;
 }
 
 /**
@@ -12,12 +13,12 @@ interface StatusProsesProps {
  * spinner + teks tahap + bilah kemajuan. Saat persen belum/tidak
  * diketahui bilahnya berdenyut tanpa angka, bukan berhenti di 0%.
  */
-export function StatusProses({ tahap, persen }: StatusProsesProps) {
+export function StatusProses({ tahap, persen, className }: StatusProsesProps) {
     return (
         <div
             role="status"
             aria-live="polite"
-            className="rounded-md border border-border bg-muted px-3 py-3 text-sm"
+            className={`rounded-md border border-border bg-muted px-3 py-3 text-sm ${className ?? ''}`}
         >
             <p className="flex items-center gap-2 font-medium">
                 <LoaderCircleIcon
