@@ -7,8 +7,10 @@ use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
 use App\Models\PengaturanDesa;
 use App\Models\Permission;
+use App\Models\Surat;
 use App\Models\User;
 use App\Services\BackupService;
+use App\Services\SuratService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -206,6 +208,36 @@ class BackupTest extends TestCase
             ])->assertSessionHasErrors();
             $this->assertSame('Berubah', PengaturanDesa::current()->nama_desa);
         }
+    }
+
+    public function test_restore_tanpa_backup_pengaman_pesan_server_gamblang(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $nama = $this->buatBackup();
+
+        // Belum memilih pengaman sama sekali.
+        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => '',
+        ])->assertSessionHasErrors('backup_pengaman');
+        $this->assertStringContainsString(
+            'Backup pengaman belum dipilih',
+            session('errors')->first('backup_pengaman')
+        );
+
+        // Memilih berkas yang bukan pengaman segar: pesan berbeda.
+        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $nama,
+        ])->assertSessionHasErrors('backup_pengaman');
+        $this->assertStringContainsString(
+            'tidak ditemukan atau sudah berumur lebih dari 24 jam',
+            session('errors')->first('backup_pengaman')
+        );
     }
 
     public function test_restore_kata_sandi_salah_dan_checksum_rusak_tidak_merusak_data(): void
@@ -666,5 +698,228 @@ class BackupTest extends TestCase
         $this->assertDatabaseHas('jenis_surat', [
             'kunci_baku' => 'umum', 'aktif' => true,
         ]);
+    }
+
+    /**
+     * Ubah paket backup hasil aplikasi ini menjadi format v0.2.0:
+     * penghitung per jenis (jenis_surat_id, tanpa kode_klasifikasi),
+     * surat tanpa kolom beku, migrations tanpa migrasi v0.2.1, dan
+     * manifest versi 0.2.0. Kembalikan path paket baru.
+     *
+     * @param  list<array<string, mixed>>  $penghitungLama
+     */
+    private function paketFormatV020(string $namaAsli, array $penghitungLama): string
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open("{$this->akar}/backup/{$namaAsli}"));
+        $zip->setPassword('sandi-rahasia-123');
+        $isi = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entri = $zip->statIndex($i)['name'];
+            $isi[$entri] = (string) $zip->getFromName($entri);
+        }
+        $zip->close();
+
+        $barisJson = fn (string $teks): array => array_values(array_filter(
+            array_map(
+                fn (string $baris): mixed => json_decode($baris, true),
+                explode("\n", trim($teks)),
+            ),
+            fn (mixed $baris): bool => is_array($baris),
+        ));
+        $keJson = fn (array $baris): string => implode('', array_map(
+            fn (array $satu): string => json_encode($satu)."\n",
+            $baris,
+        ));
+
+        $isi['database/penghitung_nomor_surat.json'] = $keJson($penghitungLama);
+        $isi['database/surat.json'] = $keJson(array_map(
+            function (array $surat): array {
+                unset($surat['kode_klasifikasi'], $surat['nomor_lengkap_beku']);
+
+                return $surat;
+            },
+            $barisJson($isi['database/surat.json']),
+        ));
+        $isi['database/migrations.json'] = $keJson(array_values(array_filter(
+            $barisJson($isi['database/migrations.json']),
+            fn (array $migrasi): bool => ! str_contains(
+                (string) $migrasi['migration'], '2026_12_09_2',
+            ) || str_contains((string) $migrasi['migration'], '200000_create_surat_tables'),
+        )));
+
+        $manifest = json_decode($isi['manifest.json'], true);
+        $manifest['versi_app'] = '0.2.0';
+        foreach ($manifest['berkas'] as $entri => $checksum) {
+            $manifest['berkas'][$entri] = hash('sha256', $isi[$entri]);
+        }
+        $isi['manifest.json'] = json_encode($manifest);
+
+        $path = "{$this->akar}/paket-v020.zip";
+        $baru = new ZipArchive;
+        $this->assertTrue($baru->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE));
+        foreach ($isi as $entri => $teks) {
+            $baru->addFromString($entri, $teks);
+            $baru->setEncryptionName($entri, ZipArchive::EM_AES_256, 'sandi-rahasia-123');
+        }
+        $baru->close();
+
+        return $path;
+    }
+
+    /** Surat terbit format v0.2.0 (belum ada kolom beku) di database. */
+    private function suratTerbitLama(User $penerbit): void
+    {
+        $jenis = JenisSurat::query()->where('kunci_baku', 'domisili')->firstOrFail();
+        DB::table('surat')->insert([
+            'jenis_surat_id' => $jenis->id,
+            'penduduk_id' => null,
+            'sumber_manual' => true,
+            'isian_manual' => json_encode(['nama' => 'Warga Lama']),
+            'nomor_urut' => 1,
+            'tahun' => 2026,
+            'nomor_lengkap' => '470/001/Ds-Sukamaju/XII/2026',
+            'keperluan' => 'mengurus administrasi',
+            'isian_tambahan' => json_encode([]),
+            'snapshot' => json_encode([
+                'jenis' => [
+                    'id' => $jenis->id,
+                    'nama' => $jenis->nama,
+                    'kode_klasifikasi' => '470',
+                ],
+                'nomor_lengkap' => '470/001/Ds-Sukamaju/XII/2026',
+                'nomor_urut' => 1,
+                'tahun' => 2026,
+            ]),
+            'kode_verifikasi' => str_repeat('a', 32),
+            'status' => Surat::STATUS_TERBIT,
+            'penerbit_id' => $penerbit->id,
+            'penandatangan' => json_encode(['nama' => 'Kepala Desa']),
+            'diterbitkan_pada' => '2026-12-09 10:00:00',
+            'created_at' => '2026-12-09 10:00:00',
+            'updated_at' => '2026-12-09 10:00:00',
+        ]);
+    }
+
+    public function test_restore_paket_v020_penghitung_per_jenis_digabung_per_kode(): void
+    {
+        $this->travelTo('2026-12-09 10:00:00');
+        PengaturanDesa::current()->update([
+            'kode_desa_singkat' => 'Ds-Sukamaju',
+            'pola_nomor_surat' => '{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}',
+            'nama_kepala_desa' => 'Kepala Desa',
+        ]);
+        $admin = User::factory()->admin()->create();
+        $operator = User::factory()->operatorDenganIzin([
+            'surat.lihat', 'surat.tambah', 'surat.ubah', 'surat.ekspor',
+        ])->create();
+        $this->suratTerbitLama($operator);
+        $nama = $this->buatBackup();
+
+        // Keadaan sekarang berubah; restore wajib mengembalikan
+        // keadaan paket, bukan mencampur keduanya.
+        DB::table('surat')->delete();
+        PengaturanDesa::current()->update(['nama_desa' => 'Berubah']);
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        // Penghitung v0.2.0 per jenis: tiga jenis berkode 470
+        // dengan nilai berbeda, satu tahun lain, satu kode lain.
+        $jenisId = fn (string $kunci): int => JenisSurat::query()
+            ->where('kunci_baku', $kunci)->value('id');
+        $lama = fn (int $id, string $kunci, int $tahun, int $nilai): array => [
+            'id' => $id,
+            'jenis_surat_id' => $jenisId($kunci),
+            'tahun' => $tahun,
+            'nilai_terakhir' => $nilai,
+            'created_at' => '2026-12-09 10:00:00',
+            'updated_at' => '2026-12-09 10:00:00',
+        ];
+        $paket = $this->paketFormatV020($nama, [
+            $lama(11, 'domisili', 2026, 1),
+            $lama(12, 'sktm', 2026, 3),
+            $lama(13, 'umum', 2026, 2),
+            $lama(14, 'domisili', 2025, 5),
+            $lama(15, 'usaha', 2026, 2),
+        ]);
+
+        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            'paket' => $this->unggahan($paket),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        $this->assertSame('Sukamaju', PengaturanDesa::current()->nama_desa);
+        // Surat lama dibekukan migrasi pasca-restore apa adanya.
+        $surat = Surat::query()->firstOrFail();
+        $this->assertSame('470/001/Ds-Sukamaju/XII/2026', $surat->nomor_lengkap_beku);
+        $this->assertSame('470', $surat->kode_klasifikasi);
+        // Penghitung tergabung per (kode, tahun) nilai terbesar,
+        // id lama dibuang (baris baru hasil gabungan).
+        $this->assertDatabaseCount('penghitung_nomor_surat', 3);
+        $this->assertDatabaseHas('penghitung_nomor_surat', [
+            'kode_klasifikasi' => '470', 'tahun' => 2026, 'nilai_terakhir' => 3,
+        ]);
+        $this->assertDatabaseHas('penghitung_nomor_surat', [
+            'kode_klasifikasi' => '470', 'tahun' => 2025, 'nilai_terakhir' => 5,
+        ]);
+        $this->assertDatabaseHas('penghitung_nomor_surat', [
+            'kode_klasifikasi' => '503', 'tahun' => 2026, 'nilai_terakhir' => 2,
+        ]);
+        $this->assertSame(
+            [],
+            DB::table('penghitung_nomor_surat')
+                ->whereIn('id', [11, 12, 13, 14, 15])->pluck('id')->all(),
+        );
+
+        // Terbit berikutnya lanjut urutan per kode tanpa dobel:
+        // 470/2026 sudah sampai 3, jadi berikutnya 004.
+        $baru = app(SuratService::class)->terbitkan([
+            'jenis_surat_id' => $jenisId('umum'),
+            'keperluan' => 'mengurus administrasi',
+            'isian_manual' => ['nama' => 'Warga Baru'],
+        ], User::findOrFail($operator->id));
+        $this->assertSame(4, $baru->nomor_urut);
+        $this->assertSame('470/004/Ds-Sukamaju/XII/2026', $baru->nomor_lengkap);
+        $this->assertSame(
+            2,
+            Surat::query()->distinct()->count('nomor_lengkap'),
+        );
+    }
+
+    public function test_restore_paket_v020_rusak_pesan_tidak_membocorkan_sqlstate(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $operator = User::factory()->operator()->create();
+        $this->suratTerbitLama($operator);
+        $nama = $this->buatBackup();
+        PengaturanDesa::current()->update(['nama_desa' => 'Berubah']);
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        // Tahun kosong pada penghitung lama: insert hasil petakan
+        // melanggar NOT NULL di tengah restore.
+        $paket = $this->paketFormatV020($nama, [[
+            'id' => 11,
+            'jenis_surat_id' => JenisSurat::query()
+                ->where('kunci_baku', 'domisili')->value('id'),
+            'tahun' => null,
+            'nilai_terakhir' => 1,
+            'created_at' => '2026-12-09 10:00:00',
+            'updated_at' => '2026-12-09 10:00:00',
+        ]]);
+
+        $this->actingAs($admin)->post('/pengaturan/backup/restore', [
+            'paket' => $this->unggahan($paket),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertSessionHasErrors('paket');
+
+        $pesan = (string) session('errors')->first('paket');
+        $this->assertStringNotContainsString('SQLSTATE', $pesan);
+        $this->assertStringNotContainsStringIgnoringCase('insert into', $pesan);
+        // Data sebelum restore dipertahankan utuh.
+        $this->assertSame('Berubah', PengaturanDesa::current()->nama_desa);
+        $this->assertDatabaseCount('surat', 1);
     }
 }
