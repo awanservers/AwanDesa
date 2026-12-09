@@ -17,7 +17,7 @@ class KatalogIzin
     /**
      * Modul => [label modul, [aksi => label aksi]].
      *
-     * @var array<string, array{label: string, aksi: array<string, string>}>
+     * @var array<string, array{label: string, aksi: array<string, string>, belum_aktif?: bool, khusus_admin?: bool}>
      */
     public const MODUL = [
         'penduduk' => [
@@ -38,8 +38,6 @@ class KatalogIzin
                 'tambah' => 'Tambah',
                 'ubah' => 'Ubah',
                 'hapus' => 'Hapus',
-                'ekspor' => 'Ekspor',
-                'import' => 'Import',
             ],
         ],
         'wilayah' => [
@@ -49,8 +47,6 @@ class KatalogIzin
                 'tambah' => 'Tambah',
                 'ubah' => 'Ubah',
                 'hapus' => 'Hapus',
-                'ekspor' => 'Ekspor',
-                'import' => 'Import',
             ],
         ],
         'perangkat' => [
@@ -60,8 +56,6 @@ class KatalogIzin
                 'tambah' => 'Tambah',
                 'ubah' => 'Ubah',
                 'hapus' => 'Hapus',
-                'ekspor' => 'Ekspor',
-                'import' => 'Import',
             ],
         ],
         'statistik' => [
@@ -74,6 +68,10 @@ class KatalogIzin
         // agar paket operator-surat sudah bisa diberikan sekarang.
         'surat' => [
             'label' => 'Surat',
+            // Belum ada rute/halaman surat di fase 1: izin boleh
+            // disiapkan untuk operator-surat, tetapi ditandai belum
+            // aktif di halaman Akun agar tidak dikira sudah bekerja.
+            'belum_aktif' => true,
             'aksi' => [
                 'lihat' => 'Lihat',
                 'tambah' => 'Tambah',
@@ -91,6 +89,10 @@ class KatalogIzin
         ],
         'akun' => [
             'label' => 'Akun Pengguna',
+            // Rutenya khusus admin (middleware admin); izin ini tidak
+            // ditawarkan/diberikan ke operator agar tidak menjadi
+            // izin mati yang membingungkan.
+            'khusus_admin' => true,
             'aksi' => [
                 'lihat' => 'Lihat',
                 'tambah' => 'Tambah',
@@ -100,6 +102,10 @@ class KatalogIzin
         ],
         'backup' => [
             'label' => 'Cadangan Data',
+            // Rutenya khusus admin (middleware admin); izin ini tidak
+            // ditawarkan/diberikan ke operator agar tidak menjadi
+            // izin mati yang membingungkan.
+            'khusus_admin' => true,
             'aksi' => [
                 'lihat' => 'Lihat',
                 'buat' => 'Buat',
@@ -110,6 +116,10 @@ class KatalogIzin
         ],
         'update' => [
             'label' => 'Pembaruan Aplikasi',
+            // Rutenya khusus admin (middleware admin); izin ini tidak
+            // ditawarkan/diberikan ke operator agar tidak menjadi
+            // izin mati yang membingungkan.
+            'khusus_admin' => true,
             'aksi' => [
                 'lihat' => 'Lihat',
                 'jalankan' => 'Jalankan',
@@ -143,7 +153,6 @@ class KatalogIzin
             'penduduk.lihat', 'penduduk.tambah', 'penduduk.ubah',
             'penduduk.ekspor', 'penduduk.import',
             'keluarga.lihat', 'keluarga.tambah', 'keluarga.ubah',
-            'keluarga.ekspor', 'keluarga.import',
             'wilayah.lihat',
             'statistik.lihat',
         ],
@@ -191,10 +200,18 @@ class KatalogIzin
         return self::PERAN[$peran] ?? $peran;
     }
 
+    /** Izin modul khusus admin; tidak pernah diberikan ke operator. */
+    public static function khususAdmin(string $izin): bool
+    {
+        $modul = explode('.', $izin, 2)[0];
+
+        return (bool) (self::MODUL[$modul]['khusus_admin'] ?? false);
+    }
+
     /**
      * Katalog terkelompok untuk halaman Akun.
      *
-     * @return list<array{modul: string, label: string, izin: list<array{nama: string, label: string}>}>
+     * @return list<array{modul: string, label: string, belum_aktif: bool, khusus_admin: bool, izin: list<array{nama: string, label: string}>}>
      */
     public static function terkelompok(): array
     {
@@ -207,6 +224,8 @@ class KatalogIzin
             $hasil[] = [
                 'modul' => $modul,
                 'label' => $definisi['label'],
+                'belum_aktif' => (bool) ($definisi['belum_aktif'] ?? false),
+                'khusus_admin' => (bool) ($definisi['khusus_admin'] ?? false),
                 'izin' => $izin,
             ];
         }
@@ -236,21 +255,24 @@ class KatalogIzin
     /**
      * Samakan tabel roles/permissions dengan katalog. Idempoten; aman
      * dijalankan berulang (seeder, factory, dan setelah update aplikasi
-     * yang menambah izin baru).
+     * yang menambah izin baru). Izin di luar katalog (mis. izin mati
+     * dari versi lama) dihapus beserta tautannya. $paksa melewati
+     * penanda sekali-per-proses; wajib setelah restore/update yang
+     * mengganti isi database di tengah permintaan yang sama.
      */
-    public static function sinkronkan(): void
+    public static function sinkronkan(bool $paksa = false): void
     {
         // Sekali per permintaan/proses aplikasi; katalog tidak berubah
         // di tengah permintaan. Jalur utama pemanggilan adalah seeder
         // (termasuk setelah update aplikasi) dan perubahan akun, bukan
         // setiap permintaan web.
-        if (app()->bound('katalog-izin-sinkron')) {
+        if (! $paksa && app()->bound('katalog-izin-sinkron')) {
             return;
         }
 
         // Jalur cepat: katalog di database sudah sama persis, lewati
         // penulisan agar pemanggilan berulang tetap murah.
-        if (self::sudahSinkron()) {
+        if (! $paksa && self::sudahSinkron()) {
             app()->instance('katalog-izin-sinkron', true);
 
             return;
@@ -263,6 +285,7 @@ class KatalogIzin
                 ['label' => self::MODUL[$modul]['label'].' — '.self::MODUL[$modul]['aksi'][$aksi]],
             );
         }
+        Permission::query()->whereNotIn('name', self::semua())->delete();
 
         foreach (self::PERAN as $nama => $label) {
             $peran = Role::updateOrCreate(['name' => $nama], ['label' => $label]);
