@@ -159,9 +159,9 @@ export default function Form() {
                 ),
         };
         if (jenis === null) {
-            form.post('/surat/jenis', pilihan);
+            form.post('/admin/surat/jenis', pilihan);
         } else {
-            form.put(`/surat/jenis/${jenis.id}`, pilihan);
+            form.put(`/admin/surat/jenis/${jenis.id}`, pilihan);
         }
     }
 
@@ -536,7 +536,7 @@ export default function Form() {
                               : 'Simpan Perubahan'}
                     </Button>
                     <Link
-                        href="/surat/jenis"
+                        href="/admin/surat/jenis"
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         Batal
