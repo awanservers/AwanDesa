@@ -167,7 +167,7 @@ export default function Form() {
                 parameter.set('keluarga_id', String(keluarga.id));
             }
             cariServer<CalonAnggota>(
-                `/keluarga/cari-anggota?${parameter.toString()}`,
+                `/admin/keluarga/cari-anggota?${parameter.toString()}`,
             )
                 .then((hasil) => {
                     setHasilCari(hasil);
@@ -251,9 +251,9 @@ export default function Form() {
             },
         };
         if (keluarga) {
-            form.post(`/keluarga/${keluarga.id}`, pilihan);
+            form.post(`/admin/keluarga/${keluarga.id}`, pilihan);
         } else {
-            form.post('/keluarga', pilihan);
+            form.post('/admin/keluarga', pilihan);
         }
     }
 
@@ -461,7 +461,7 @@ export default function Form() {
                               : 'Tambah Keluarga'}
                     </Button>
                     <Link
-                        href={keluarga ? `/keluarga/${keluarga.id}` : '/keluarga'}
+                        href={keluarga ? `/admin/keluarga/${keluarga.id}` : '/admin/keluarga'}
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         Batal
