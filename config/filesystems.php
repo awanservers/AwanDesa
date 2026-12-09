@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Berkas sensitif (foto penduduk): tidak dapat diakses langsung
+        // lewat URL publik, hanya disajikan rute berizin.
+        'privat' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
