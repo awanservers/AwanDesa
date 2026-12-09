@@ -9,6 +9,12 @@ use App\Http\Controllers\ImportPendudukController;
 use App\Http\Controllers\InstallerController;
 use App\Http\Controllers\JenisSuratController;
 use App\Http\Controllers\KeluargaController;
+use App\Http\Controllers\Konten\AgendaController;
+use App\Http\Controllers\Konten\ArtikelController;
+use App\Http\Controllers\Konten\GaleriController;
+use App\Http\Controllers\Konten\KategoriArtikelController;
+use App\Http\Controllers\Konten\PengumumanController;
+use App\Http\Controllers\Konten\SambutanController;
 use App\Http\Controllers\PendudukController;
 use App\Http\Controllers\Pengaturan\AkunController;
 use App\Http\Controllers\Pengaturan\KategoriController;
@@ -16,14 +22,51 @@ use App\Http\Controllers\Pengaturan\TemaController;
 use App\Http\Controllers\PengaturanDesaController;
 use App\Http\Controllers\PerangkatDesaController;
 use App\Http\Controllers\PeristiwaController;
+use App\Http\Controllers\Publik\AgendaController as AgendaPublikController;
+use App\Http\Controllers\Publik\ArtikelController as ArtikelPublikController;
+use App\Http\Controllers\Publik\BerandaController;
+use App\Http\Controllers\Publik\GaleriController as GaleriPublikController;
+use App\Http\Controllers\Publik\KontakController as KontakPublikController;
+use App\Http\Controllers\Publik\PengumumanController as PengumumanPublikController;
+use App\Http\Controllers\Publik\ProfilController;
+use App\Http\Controllers\Publik\SitemapController;
+use App\Http\Controllers\Publik\StatistikController as StatistikPublikController;
 use App\Http\Controllers\StatistikController;
 use App\Http\Controllers\SuratController;
 use App\Http\Controllers\UpdateController;
 use App\Http\Controllers\VerifikasiSuratController;
 use App\Http\Controllers\WilayahController;
+use App\Support\AlamatPanelLama;
 use App\Support\HalamanTidakDitemukan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Website publik desa (fase 3) di akar, tanpa login. Beranda penuh
+// sejak task 5; profil/artikel/galeri sejak task 6; agenda/
+// pengumuman/statistik/kontak/sitemap sejak task 7. Rute /statistik
+// publik ini mengambil alih alamat lama panel; statistik panel
+// tetap di /admin/statistik. Sebelum terpasang, InstallerBootstrap
+// mengarahkan rute publik ke /install.
+Route::get('/', BerandaController::class)->name('publik.beranda');
+Route::get('/profil', ProfilController::class)->name('publik.profil');
+// Foto perangkat aktif saja; berkasnya tetap di disk privat.
+Route::get('/profil/perangkat/{perangkat}/foto', [ProfilController::class, 'fotoPerangkat'])
+    ->whereNumber('perangkat')
+    ->name('publik.profil.foto-perangkat');
+Route::get('/artikel', [ArtikelPublikController::class, 'index'])
+    ->name('publik.artikel');
+Route::get('/artikel/{slug}', [ArtikelPublikController::class, 'show'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('publik.artikel.detail');
+Route::get('/galeri', GaleriPublikController::class)->name('publik.galeri');
+Route::get('/agenda', AgendaPublikController::class)->name('publik.agenda');
+Route::get('/pengumuman', PengumumanPublikController::class)
+    ->name('publik.pengumuman');
+Route::get('/statistik', StatistikPublikController::class)
+    ->name('publik.statistik');
+Route::get('/kontak', KontakPublikController::class)->name('publik.kontak');
+// Hanya URL publik terbit; robots.txt melarang /admin dan login.
+Route::get('/sitemap.xml', SitemapController::class)->name('publik.sitemap');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -40,7 +83,10 @@ Route::middleware('guest')->group(function (): void {
         ->name('pemulihan-admin.store');
 });
 
-Route::middleware('auth')->group(function (): void {
+// Panel admin di bawah /admin (fase 3); nama rute dipertahankan agar
+// tautan berbasis nama rute tidak putus. /login, /pemulihan-admin,
+// /install, dan /verifikasi/{kode} tetap di tempatnya.
+Route::middleware('auth')->prefix('admin')->group(function (): void {
     // Dashboard ringkasan desa untuk pemegang statistik.lihat;
     // pengguna lain melihat beranda biasa (DashboardController).
     Route::get('/', [DashboardController::class, 'index'])->name('beranda');
@@ -288,7 +334,110 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/surat/jenis/{jenis}', [JenisSuratController::class, 'destroy'])
             ->name('surat.jenis.destroy');
     });
+
+    // Konten website publik: artikel dan kategori artikel (fase 3).
+    // Izin modul konten dicek per aksi; rute tambah didaftarkan
+    // sebelum {artikel} agar tidak tertangkap sebagai id.
+    Route::get('/konten/artikel', [ArtikelController::class, 'index'])
+        ->middleware('can:konten.lihat')->name('konten.artikel.index');
+    Route::get('/konten/artikel/tambah', [ArtikelController::class, 'create'])
+        ->middleware('can:konten.tambah')->name('konten.artikel.create');
+    Route::post('/konten/artikel', [ArtikelController::class, 'store'])
+        ->middleware('can:konten.tambah')->name('konten.artikel.store');
+    Route::get('/konten/artikel/{artikel}/ubah', [ArtikelController::class, 'edit'])
+        ->middleware('can:konten.ubah')->name('konten.artikel.edit');
+    // POST ikut diterima untuk unggah foto sampul multipart (PHP
+    // tidak membaca berkas pada PUT murni), sama seperti penduduk.
+    Route::match(['post', 'put', 'patch'], '/konten/artikel/{artikel}', [ArtikelController::class, 'update'])
+        ->middleware('can:konten.ubah')->name('konten.artikel.update');
+    Route::delete('/konten/artikel/{artikel}', [ArtikelController::class, 'destroy'])
+        ->middleware('can:konten.hapus')->name('konten.artikel.destroy');
+
+    Route::get('/konten/kategori', [KategoriArtikelController::class, 'index'])
+        ->middleware('can:konten.lihat')->name('konten.kategori.index');
+    Route::post('/konten/kategori', [KategoriArtikelController::class, 'store'])
+        ->middleware('can:konten.tambah')->name('konten.kategori.store');
+    Route::put('/konten/kategori/{kategori}', [KategoriArtikelController::class, 'update'])
+        ->middleware('can:konten.ubah')->name('konten.kategori.update');
+    Route::delete('/konten/kategori/{kategori}', [KategoriArtikelController::class, 'destroy'])
+        ->middleware('can:konten.hapus')->name('konten.kategori.destroy');
+
+    // Galeri, agenda, pengumuman: pola izin per aksi yang sama.
+    // POST ikut diterima pada ubah galeri untuk unggah foto
+    // multipart, sama seperti artikel.
+    Route::get('/konten/galeri', [GaleriController::class, 'index'])
+        ->middleware('can:konten.lihat')->name('konten.galeri.index');
+    Route::get('/konten/galeri/tambah', [GaleriController::class, 'create'])
+        ->middleware('can:konten.tambah')->name('konten.galeri.create');
+    Route::post('/konten/galeri', [GaleriController::class, 'store'])
+        ->middleware('can:konten.tambah')->name('konten.galeri.store');
+    Route::get('/konten/galeri/{galeri}/ubah', [GaleriController::class, 'edit'])
+        ->middleware('can:konten.ubah')->name('konten.galeri.edit');
+    Route::match(['post', 'put', 'patch'], '/konten/galeri/{galeri}', [GaleriController::class, 'update'])
+        ->middleware('can:konten.ubah')->name('konten.galeri.update');
+    Route::delete('/konten/galeri/{galeri}', [GaleriController::class, 'destroy'])
+        ->middleware('can:konten.hapus')->name('konten.galeri.destroy');
+
+    Route::get('/konten/agenda', [AgendaController::class, 'index'])
+        ->middleware('can:konten.lihat')->name('konten.agenda.index');
+    Route::get('/konten/agenda/tambah', [AgendaController::class, 'create'])
+        ->middleware('can:konten.tambah')->name('konten.agenda.create');
+    Route::post('/konten/agenda', [AgendaController::class, 'store'])
+        ->middleware('can:konten.tambah')->name('konten.agenda.store');
+    Route::get('/konten/agenda/{agenda}/ubah', [AgendaController::class, 'edit'])
+        ->middleware('can:konten.ubah')->name('konten.agenda.edit');
+    Route::match(['put', 'patch'], '/konten/agenda/{agenda}', [AgendaController::class, 'update'])
+        ->middleware('can:konten.ubah')->name('konten.agenda.update');
+    Route::delete('/konten/agenda/{agenda}', [AgendaController::class, 'destroy'])
+        ->middleware('can:konten.hapus')->name('konten.agenda.destroy');
+
+    Route::get('/konten/pengumuman', [PengumumanController::class, 'index'])
+        ->middleware('can:konten.lihat')->name('konten.pengumuman.index');
+    Route::get('/konten/pengumuman/tambah', [PengumumanController::class, 'create'])
+        ->middleware('can:konten.tambah')->name('konten.pengumuman.create');
+    Route::post('/konten/pengumuman', [PengumumanController::class, 'store'])
+        ->middleware('can:konten.tambah')->name('konten.pengumuman.store');
+    Route::get('/konten/pengumuman/{pengumuman}/ubah', [PengumumanController::class, 'edit'])
+        ->middleware('can:konten.ubah')->name('konten.pengumuman.edit');
+    Route::match(['put', 'patch'], '/konten/pengumuman/{pengumuman}', [PengumumanController::class, 'update'])
+        ->middleware('can:konten.ubah')->name('konten.pengumuman.update');
+    Route::delete('/konten/pengumuman/{pengumuman}', [PengumumanController::class, 'destroy'])
+        ->middleware('can:konten.hapus')->name('konten.pengumuman.destroy');
+
+    // Sambutan + foto sampul beranda: satu halaman pengaturan,
+    // menyimpan adalah aksi ubah. POST untuk unggah foto multipart.
+    Route::get('/konten/sambutan', [SambutanController::class, 'index'])
+        ->middleware('can:konten.lihat')->name('konten.sambutan.index');
+    Route::post('/konten/sambutan', [SambutanController::class, 'update'])
+        ->middleware('can:konten.ubah')->name('konten.sambutan.update');
 });
+
+// Alamat panel lama (sebelum fase 3 panel di akar) mengalihkan ke
+// padanannya di /admin agar bookmark operator tidak putus, termasuk
+// path berparameter dan query string. GET memakai 301; metode lain
+// 308 agar metode dan isi permintaan dipertahankan. Pengalihan ini
+// tidak membuka data: padanannya tetap di balik middleware auth,
+// dan tamu yang mengikutinya diarahkan login dengan tujuan alamat
+// barunya. /statistik tidak lagi dialihkan: sejak task 5 ia
+// halaman statistik publik, panelnya di /admin/statistik.
+foreach (AlamatPanelLama::SEGMEN as $segmenLama) {
+    Route::any(
+        "/{$segmenLama}/{sisa?}",
+        function (Request $request, ?string $sisa = null) use ($segmenLama) {
+            $tujuan = '/admin/'.$segmenLama.($sisa ? '/'.$sisa : '');
+            $query = $request->getQueryString();
+            if ($query !== null && $query !== '') {
+                $tujuan .= '?'.$query;
+            }
+
+            $status = in_array($request->method(), ['GET', 'HEAD'], true)
+                ? 301
+                : 308;
+
+            return redirect($tujuan, $status);
+        }
+    )->where('sisa', '.*');
+}
 
 // Verifikasi keaslian surat untuk publik: tujuan QR di kaki surat
 // cetak, tanpa login. Kode opsional dan bebas garis miring agar kode
