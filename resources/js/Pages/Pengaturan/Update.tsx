@@ -58,7 +58,7 @@ export default function Update() {
             return;
         }
         setPersenUnggah(0);
-        form.post('/pengaturan/update', {
+        form.post('/admin/pengaturan/update', {
             forceFormData: true,
             preserveScroll: true,
             onProgress: (kemajuan) =>
@@ -125,7 +125,7 @@ export default function Update() {
                             <li>
                                 Buat{' '}
                                 <Link
-                                    href="/pengaturan/backup"
+                                    href="/admin/pengaturan/backup"
                                     className="font-medium text-foreground underline"
                                 >
                                     backup pengaman
@@ -154,7 +154,7 @@ export default function Update() {
                                 Belum ada backup pengaman di server, jadi update
                                 belum dapat dipasang. Buat dulu di{' '}
                                 <Link
-                                    href="/pengaturan/backup"
+                                    href="/admin/pengaturan/backup"
                                     className="font-medium underline"
                                 >
                                     menu Backup &amp; Restore
