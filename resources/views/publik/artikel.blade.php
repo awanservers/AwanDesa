@@ -40,7 +40,9 @@
     .kategori { font-weight: 700; color: var(--aksen); font-size: 14px; }
     .artikel-utama {
         display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px;
-        padding: 28px 0; border-bottom: 1px solid var(--garis);
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 18px; box-shadow: var(--bayang-kartu);
+        padding: 22px; margin: 24px 0 18px; align-items: center;
     }
     .artikel-utama img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
@@ -56,7 +58,9 @@
     .artikel-utama.tanpa-gambar > div, .artikel-baris.tanpa-gambar > div { max-width: 760px; }
     .artikel-baris {
         display: grid; grid-template-columns: 220px 1fr; gap: 22px;
-        padding: 22px 0; border-bottom: 1px solid var(--garis);
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 16px; box-shadow: var(--bayang-kartu);
+        padding: 16px; margin-bottom: 14px; align-items: center;
     }
     .artikel-baris img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
