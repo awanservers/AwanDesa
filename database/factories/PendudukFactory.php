@@ -47,4 +47,14 @@ class PendudukFactory extends Factory
     {
         return $this->state(fn (): array => ['status_aktif' => 'aktif']);
     }
+
+    public function meninggal(): static
+    {
+        return $this->state(fn (): array => ['status_aktif' => 'meninggal']);
+    }
+
+    public function pindah(): static
+    {
+        return $this->state(fn (): array => ['status_aktif' => 'pindah']);
+    }
 }
