@@ -3,15 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Dusun;
+use App\Models\Penduduk;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\User;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -240,18 +239,12 @@ class WilayahTest extends TestCase
 
     public function test_rt_tidak_dapat_dihapus_bila_masih_ada_penduduk(): void
     {
-        // Tabel penduduk dibangun Task 7; guard harus aktif begitu
-        // tabel dan kolom rt_id-nya ada.
-        Schema::create('penduduk', function (Blueprint $table): void {
-            $table->id();
-            $table->unsignedBigInteger('rt_id')->nullable();
-        });
-        $rt = Rt::factory()->create();
-        DB::table('penduduk')->insert(['rt_id' => $rt->id]);
+        $penduduk = Penduduk::factory()->create();
 
         $this->actingAs(User::factory()->admin()->create())
-            ->delete("/wilayah/rt/{$rt->id}")->assertSessionHasErrors('wilayah');
+            ->delete("/wilayah/rt/{$penduduk->rt_id}")
+            ->assertSessionHasErrors('wilayah');
 
-        $this->assertDatabaseHas('rt', ['id' => $rt->id]);
+        $this->assertDatabaseHas('rt', ['id' => $penduduk->rt_id]);
     }
 }
