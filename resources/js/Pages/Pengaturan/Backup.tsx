@@ -1,6 +1,9 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { PilihBerkas } from '@/components/pilih-berkas';
+import { StatusProses } from '@/components/status-proses';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -57,6 +60,7 @@ export default function Backup() {
     // berjalan; server tidak menyimpannya.
     const [kataSandiBerjalan, setKataSandiBerjalan] = useState('');
     const [kataSandiLanjut, setKataSandiLanjut] = useState('');
+    const [persenRestore, setPersenRestore] = useState<number | null>(null);
     const potonganDikirim = useRef<string | null>(null);
 
     const formBuat = useForm({
@@ -95,6 +99,11 @@ export default function Backup() {
         );
     }, [pekerjaan, kataSandiBerjalan]);
 
+    const daftarPengaman = daftar.filter((b) => b.jenis === 'pengaman');
+    const daftarGalatRestore = Object.values(formRestore.errors).filter(
+        Boolean,
+    );
+
     function buatBackup(event: FormEvent) {
         event.preventDefault();
         setKataSandiBerjalan(formBuat.data.kata_sandi);
@@ -103,13 +112,55 @@ export default function Backup() {
 
     function restore(event: FormEvent) {
         event.preventDefault();
+        // Validasi sebelum kirim, termasuk backup pengaman: kekurangan
+        // ditunjuk langsung, bukan sesudah unggahan besar ditolak.
+        let sah = true;
+        if (!formRestore.data.paket) {
+            formRestore.setError(
+                'paket',
+                'Paket backup belum dipilih. Klik "Pilih berkas" lalu pilih paket backup (.zip).',
+            );
+            sah = false;
+        }
+        if (!formRestore.data.kata_sandi) {
+            formRestore.setError(
+                'kata_sandi',
+                'Kata sandi paket belum diisi.',
+            );
+            sah = false;
+        }
+        if (!formRestore.data.backup_pengaman) {
+            formRestore.setError(
+                'backup_pengaman',
+                daftarPengaman.length === 0
+                    ? 'Backup pengaman belum ada. Buat dulu di bagian "Buat backup" di atas (jenis pengaman), lalu pilih backup itu di sini.'
+                    : 'Backup pengaman belum dipilih. Pilih backup pengaman keadaan saat ini (maksimal berumur 24 jam) sebelum restore.',
+            );
+            sah = false;
+        }
+        if (formRestore.data.konfirmasi !== 'PULIHKAN') {
+            formRestore.setError(
+                'konfirmasi',
+                'Ketik PULIHKAN untuk mengonfirmasi restore.',
+            );
+            sah = false;
+        }
+        if (!sah) {
+            return;
+        }
+        setPersenRestore(0);
         formRestore.post('/pengaturan/backup/restore', {
             forceFormData: true,
             preserveScroll: true,
+            onProgress: (kemajuan) =>
+                setPersenRestore(
+                    kemajuan?.percentage != null
+                        ? Math.round(kemajuan.percentage)
+                        : null,
+                ),
+            onFinish: () => setPersenRestore(null),
         });
     }
-
-    const daftarPengaman = daftar.filter((b) => b.jenis === 'pengaman');
 
     return (
         <AdminLayout judul="Backup & Restore">
@@ -267,7 +318,15 @@ export default function Backup() {
                                 type="submit"
                                 disabled={formBuat.processing}
                             >
-                                Mulai backup
+                                {formBuat.processing && (
+                                    <LoaderCircleIcon
+                                        aria-hidden
+                                        className="animate-spin"
+                                    />
+                                )}
+                                {formBuat.processing
+                                    ? 'Memulai backup…'
+                                    : 'Mulai backup'}
                             </Button>
                         </div>
                     </form>
@@ -335,23 +394,52 @@ export default function Backup() {
                     lalu pilih di sini. Paket dari versi aplikasi yang
                     lebih baru ditolak.
                 </p>
+                {daftarPengaman.length === 0 && (
+                    <p
+                        role="alert"
+                        className="mt-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+                    >
+                        Belum ada backup pengaman di server, jadi restore
+                        belum dapat dijalankan. Buat dulu di bagian
+                        &quot;Buat backup&quot; di atas (jenis pengaman),
+                        lalu pilih backup itu di bawah ini.
+                    </p>
+                )}
                 <form
                     onSubmit={restore}
                     className="mt-4 grid max-w-xl gap-4"
                 >
+                    {daftarGalatRestore.length > 0 &&
+                        !formRestore.processing && (
+                            <div
+                                role="alert"
+                                className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+                            >
+                                <p className="font-medium">
+                                    Restore belum dijalankan:
+                                </p>
+                                <ul className="mt-1 list-disc space-y-1 pl-5">
+                                    {daftarGalatRestore.map((pesan) => (
+                                        <li key={pesan}>{pesan}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                     <div>
                         <Label htmlFor="paket-restore">Paket backup (.zip)</Label>
-                        <Input
-                            id="paket-restore"
-                            type="file"
-                            accept=".zip"
-                            onChange={(e) =>
-                                formRestore.setData(
-                                    'paket',
-                                    e.target.files?.[0] ?? null,
-                                )
-                            }
-                        />
+                        <div className="mt-1">
+                            <PilihBerkas
+                                id="paket-restore"
+                                accept=".zip"
+                                berkas={formRestore.data.paket}
+                                disabled={formRestore.processing}
+                                teksKosong="Belum ada paket dipilih"
+                                onPilih={(berkas) => {
+                                    formRestore.setData('paket', berkas);
+                                    formRestore.clearErrors('paket');
+                                }}
+                            />
+                        </div>
                         <Galat pesan={formRestore.errors.paket} />
                     </div>
                     <div>
@@ -363,12 +451,14 @@ export default function Backup() {
                             type="password"
                             autoComplete="current-password"
                             value={formRestore.data.kata_sandi}
-                            onChange={(e) =>
+                            disabled={formRestore.processing}
+                            onChange={(e) => {
                                 formRestore.setData(
                                     'kata_sandi',
                                     e.target.value,
-                                )
-                            }
+                                );
+                                formRestore.clearErrors('kata_sandi');
+                            }}
                         />
                         <Galat pesan={formRestore.errors.kata_sandi} />
                     </div>
@@ -379,12 +469,17 @@ export default function Backup() {
                         <NativeSelect
                             id="pengaman-restore"
                             value={formRestore.data.backup_pengaman}
-                            onChange={(e) =>
+                            disabled={formRestore.processing}
+                            aria-invalid={
+                                !!formRestore.errors.backup_pengaman
+                            }
+                            onChange={(e) => {
                                 formRestore.setData(
                                     'backup_pengaman',
                                     e.target.value,
-                                )
-                            }
+                                );
+                                formRestore.clearErrors('backup_pengaman');
+                            }}
                         >
                             <option value="">
                                 Pilih backup pengaman (maks. 24 jam)
@@ -404,22 +499,46 @@ export default function Backup() {
                         <Input
                             id="konfirmasi-restore"
                             value={formRestore.data.konfirmasi}
-                            onChange={(e) =>
+                            disabled={formRestore.processing}
+                            onChange={(e) => {
                                 formRestore.setData(
                                     'konfirmasi',
                                     e.target.value,
-                                )
-                            }
+                                );
+                                formRestore.clearErrors('konfirmasi');
+                            }}
                         />
                         <Galat pesan={formRestore.errors.konfirmasi} />
                     </div>
+                    {formRestore.processing && (
+                        <StatusProses
+                            tahap={
+                                persenRestore !== null && persenRestore < 100
+                                    ? `Mengunggah paket backup… ${persenRestore}%`
+                                    : 'Paket terunggah. Memulihkan data dan berkas…'
+                            }
+                            persen={
+                                persenRestore !== null && persenRestore < 100
+                                    ? persenRestore
+                                    : null
+                            }
+                        />
+                    )}
                     <div>
                         <Button
                             type="submit"
                             variant="destructive"
                             disabled={formRestore.processing}
                         >
-                            Restore sekarang
+                            {formRestore.processing && (
+                                <LoaderCircleIcon
+                                    aria-hidden
+                                    className="animate-spin"
+                                />
+                            )}
+                            {formRestore.processing
+                                ? 'Memulihkan…'
+                                : 'Restore sekarang'}
                         </Button>
                     </div>
                 </form>
