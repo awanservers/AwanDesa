@@ -2,6 +2,8 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { DialogHapus } from '@/components/dialog-hapus';
+import { InputTanggal } from '@/components/input-tanggal';
+import { PilihBerkas } from '@/components/pilih-berkas';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
@@ -313,8 +315,8 @@ export default function Index() {
                         <Badge
                             variant={
                                 item.status === 'aktif'
-                                    ? 'default'
-                                    : 'secondary'
+                                    ? 'sukses'
+                                    : 'outline'
                             }
                         >
                             {item.status === 'aktif' ? 'Aktif' : 'Nonaktif'}
@@ -354,9 +356,8 @@ export default function Index() {
                     {izin.hapus && (
                         <Button
                             type="button"
-                            variant="ghost"
+                            variant="destructive-outline"
                             size="sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => setTargetHapus(item)}
                         >
                             Hapus
@@ -454,7 +455,7 @@ export default function Index() {
                 {adaFilter && (
                     <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => {
                             const kosong = { q: '', status: '' };
                             setCari(kosong);
@@ -615,12 +616,11 @@ export default function Index() {
                                 <Label htmlFor="mulai">
                                     Mulai masa jabatan
                                 </Label>
-                                <Input
+                                <InputTanggal
                                     id="mulai"
-                                    type="date"
                                     value={form.data.mulai}
-                                    onChange={(e) =>
-                                        form.setData('mulai', e.target.value)
+                                    onChange={(iso) =>
+                                        form.setData('mulai', iso)
                                     }
                                     aria-invalid={Boolean(galat.mulai)}
                                 />
@@ -630,12 +630,11 @@ export default function Index() {
                                 <Label htmlFor="selesai">
                                     Selesai masa jabatan (opsional)
                                 </Label>
-                                <Input
+                                <InputTanggal
                                     id="selesai"
-                                    type="date"
                                     value={form.data.selesai}
-                                    onChange={(e) =>
-                                        form.setData('selesai', e.target.value)
+                                    onChange={(iso) =>
+                                        form.setData('selesai', iso)
                                     }
                                     aria-invalid={Boolean(galat.selesai)}
                                 />
@@ -692,7 +691,7 @@ export default function Index() {
                                     </span>
                                     <Button
                                         type="button"
-                                        variant="ghost"
+                                        variant="outline"
                                         size="sm"
                                         onClick={lepasPenduduk}
                                     >
@@ -793,17 +792,15 @@ export default function Index() {
                                             className="size-18 rounded-md object-cover"
                                         />
                                     )}
-                                <Input
+                                <PilihBerkas
                                     id="foto"
-                                    type="file"
                                     accept="image/jpeg,image/png,image/webp"
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'foto',
-                                            e.target.files?.[0] ?? null,
-                                        )
+                                    berkas={form.data.foto}
+                                    ariaInvalid={Boolean(galat.foto)}
+                                    teksKosong="Belum ada foto dipilih"
+                                    onPilih={(berkas) =>
+                                        form.setData('foto', berkas)
                                     }
-                                    aria-invalid={Boolean(galat.foto)}
                                 />
                                 <p className="text-sm text-muted-foreground">
                                     JPG, PNG, atau WebP maksimal 2 MB. Foto
