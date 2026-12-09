@@ -1,0 +1,1069 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AuditLog;
+use App\Models\PengaturanDesa;
+use App\Models\User;
+use App\Support\Audit;
+use Closure;
+use DomainException;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+use ZipArchive;
+
+/**
+ * Backup dan restore AwanDesa untuk shared hosting tanpa worker.
+ *
+ * Backup dibuat per potongan request berantai (UI memanggil endpoint
+ * potongan sampai selesai): tiap potongan menyalin sebagian baris
+ * database atau berkas unggahan ke folder kerja privat, potongan
+ * terakhir membungkusnya menjadi zip terenkripsi AES-256 dengan kata
+ * sandi pilihan admin. Paket berisi dump JSON per tabel dan berkas
+ * privat/publik; .env dan tabel ephemeral (sesi, cache, antrean)
+ * tidak pernah ikut.
+ *
+ * Restore hanya menerima paket yang manifest dan checksum-nya valid,
+ * dan wajib didahului backup pengaman segar (<24 jam) agar keadaan
+ * sebelum restore selalu dapat dikembalikan.
+ */
+class BackupService
+{
+    /** Tabel ephemeral yang tidak dibackup dan tidak direstore. */
+    /** Ekstensi unggahan sah aplikasi; selain ini tidak dibackup/direstore. */
+    private const EKSTENSI_DIIZINKAN = [
+        'publik' => ['png', 'jpg', 'jpeg', 'webp'],
+        'privat' => ['png', 'jpg', 'jpeg', 'webp', 'xlsx'],
+    ];
+
+    private const TABEL_DILEWATI = [
+        'sessions', 'cache', 'cache_locks', 'jobs', 'job_batches',
+        'failed_jobs', 'password_reset_tokens',
+    ];
+
+    /** @param  (Closure(): void)|null  $migrator  pengganti `migrate` untuk tes */
+    public function __construct(private ?Closure $migrator = null) {}
+
+    private function backupPath(): string
+    {
+        return rtrim((string) config('awandesa.backup_path'), '/');
+    }
+
+    private function privatPath(): string
+    {
+        return rtrim((string) config('awandesa.privat_path'), '/');
+    }
+
+    private function publikPath(): string
+    {
+        return rtrim((string) config('awandesa.publik_path'), '/');
+    }
+
+    /** Mulai pekerjaan backup; kembalikan id pekerjaan. */
+    public function mulai(string $jenis, ?User $pengguna = null, ?string $kataSandi = null): string
+    {
+        $this->bersihkanStagingKedaluwarsa();
+        File::ensureDirectoryExists($this->backupPath());
+        $id = Str::random(16);
+        $kerja = $this->dirKerja($id);
+        File::ensureDirectoryExists("{$kerja}/isi/database");
+
+        $tabel = [];
+        $unitTotal = 0;
+        foreach ($this->daftarTabel() as $nama) {
+            $total = DB::table($nama)->count();
+            $tabel[] = ['nama' => $nama, 'total' => $total, 'offset' => 0, 'selesai' => false];
+            $unitTotal += max($total, 1);
+        }
+
+        $berkas = [];
+        foreach (['privat' => $this->privatPath(), 'publik' => $this->publikPath()] as $asal => $akar) {
+            foreach ($this->pindaiBerkas($akar) as $relatif) {
+                $berkas[] = [
+                    'asal' => $asal,
+                    'relatif' => $relatif,
+                    'entri' => "berkas/{$asal}/{$relatif}",
+                ];
+            }
+        }
+        $unitTotal += count($berkas);
+        // Cap entri selaras batas paket saat restore (PaketZip).
+        if (count($tabel) + count($berkas) + 1 > max(1, (int) config('awandesa.backup_maks_entri', 10000))) {
+            File::deleteDirectory($kerja);
+            throw ValidationException::withMessages([
+                'pekerjaan' => 'Jumlah berkas unggahan melebihi batas paket backup. Hubungi pengelola aplikasi.',
+            ]);
+        }
+        // Unit tambahan untuk tahap finalisasi zip per potongan.
+        $unitTotal += count($tabel) + count($berkas);
+
+        $this->simpanState($id, [
+            'id' => $id,
+            'jenis' => $jenis === 'pengaman' ? 'pengaman' : 'manual',
+            'dibuat' => now()->toIso8601String(),
+            'tabel' => $tabel,
+            'berkas' => $berkas,
+            'berkas_selesai' => 0,
+            'unit_total' => max($unitTotal, 1),
+            'unit_selesai' => 0,
+            'pemilik_id' => $pengguna?->getKey(),
+            // Hash untuk memastikan potongan lanjutan memakai kata
+            // sandi yang sama; kata sandi aslinya tidak disimpan.
+            'sandi_hash' => $kataSandi !== null ? Hash::make($kataSandi) : null,
+            'tahap' => 'isi',
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * Kerjakan satu potongan. Kata sandi hanya dipakai pada potongan
+     * terakhir untuk mengenkripsi zip dan tidak pernah disimpan.
+     *
+     * @return array{selesai: bool, persen: int, nama: string|null}
+     */
+    public function potongan(string $id, string $kataSandi, ?User $pengguna = null): array
+    {
+        $kerja = $this->dirKerja($id);
+        if (! is_file("{$kerja}/state.json")) {
+            throw ValidationException::withMessages([
+                'pekerjaan' => 'Pekerjaan backup tidak ditemukan. Mulai backup baru.',
+            ]);
+        }
+        $kunci = fopen("{$kerja}/kunci.lock", 'cb');
+        // Satu potongan pada satu waktu: klik ganda/tab lain menunggu.
+        flock($kunci, LOCK_EX);
+        try {
+            return $this->potonganDalam($id, $kataSandi, $pengguna);
+        } finally {
+            flock($kunci, LOCK_UN);
+            fclose($kunci);
+        }
+    }
+
+    /** @return array{selesai: bool, persen: int, nama: string|null} */
+    private function potonganDalam(string $id, string $kataSandi, ?User $pengguna): array
+    {
+        $state = $this->bacaState($id);
+        $this->pastikanPemilikDanSandi($state, $kataSandi, $pengguna);
+        $kerja = $this->dirKerja($id);
+        $barisPerPotongan = max(1, (int) config('awandesa.backup_baris_per_potongan', 1000));
+
+        foreach ($state['tabel'] as $i => $tabel) {
+            if ($tabel['selesai']) {
+                continue;
+            }
+            $kolom = Schema::getColumnListing($tabel['nama']);
+            $query = DB::table($tabel['nama']);
+            if ($kolom !== []) {
+                $query->orderBy($kolom[0]);
+            }
+            $baris = $query->offset($tabel['offset'])->limit($barisPerPotongan)->get();
+            $tujuan = "{$kerja}/isi/database/{$tabel['nama']}.json";
+            $handle = fopen($tujuan, $tabel['offset'] === 0 ? 'wb' : 'ab');
+            foreach ($baris as $satu) {
+                // Nilai biner bukan UTF-8 sah dibungkus base64 agar
+                // tidak hilang diam-diam saat di-JSON-kan.
+                $data = array_map(
+                    fn (mixed $nilai): mixed => is_string($nilai) && ! mb_check_encoding($nilai, 'UTF-8')
+                        ? ['__b64' => base64_encode($nilai)]
+                        : $nilai,
+                    (array) $satu
+                );
+                fwrite($handle, json_encode($data, JSON_UNESCAPED_UNICODE)."\n");
+            }
+            fclose($handle);
+
+            $state['tabel'][$i]['offset'] += $baris->count();
+            $state['unit_selesai'] += max($baris->count(), $tabel['total'] === 0 ? 1 : 0);
+            if ($baris->count() < $barisPerPotongan
+                || $state['tabel'][$i]['offset'] >= $tabel['total']) {
+                $state['tabel'][$i]['selesai'] = true;
+                if (! file_exists($tujuan)) {
+                    File::put($tujuan, '');
+                }
+            }
+            $this->simpanState($id, $state);
+
+            return $this->progres($state);
+        }
+
+        $berkasPerPotongan = max(1, (int) config('awandesa.backup_berkas_per_potongan', 20));
+        $diambil = 0;
+        $byteDiambil = 0;
+        while ($state['berkas_selesai'] < count($state['berkas'])
+            && $diambil < $berkasPerPotongan && $byteDiambil < 33554432) {
+            $berkas = $state['berkas'][$state['berkas_selesai']];
+            $akar = $berkas['asal'] === 'privat' ? $this->privatPath() : $this->publikPath();
+            $sumber = "{$akar}/{$berkas['relatif']}";
+            $tujuan = "{$kerja}/isi/{$berkas['entri']}";
+            File::ensureDirectoryExists(dirname($tujuan));
+            if (is_file($sumber)) {
+                if (! File::copy($sumber, $tujuan)) {
+                    throw PaketZip::galat("Gagal menyalin berkas {$berkas['relatif']} untuk backup.");
+                }
+                $byteDiambil += (int) filesize($sumber);
+            } else {
+                // Berkas hilang di tengah backup: catat kosong agar
+                // manifest tetap konsisten, bukan menggagalkan backup.
+                File::put($tujuan, '');
+            }
+            $state['berkas_selesai']++;
+            $state['unit_selesai']++;
+            $diambil++;
+        }
+        if ($state['berkas_selesai'] < count($state['berkas'])) {
+            $this->simpanState($id, $state);
+
+            return $this->progres($state);
+        }
+
+        return $this->finalisasiPotongan($state, $kataSandi, $pengguna);
+    }
+
+    /** Batalkan pekerjaan backup yang belum selesai. */
+    public function batalkan(string $id, ?User $pengguna = null): void
+    {
+        $kerja = $this->dirKerja($id);
+        $kunci = is_dir($kerja) ? fopen("{$kerja}/kunci.lock", 'cb') : null;
+        if ($kunci !== null) {
+            flock($kunci, LOCK_EX);
+        }
+        try {
+            $state = $this->bacaState($id);
+            if (($state['pemilik_id'] ?? null) !== null
+                && $pengguna?->getKey() !== $state['pemilik_id']) {
+                throw ValidationException::withMessages([
+                    'pekerjaan' => 'Pekerjaan backup ini milik admin lain.',
+                ]);
+            }
+            File::deleteDirectory($kerja);
+        } finally {
+            if ($kunci !== null) {
+                flock($kunci, LOCK_UN);
+                fclose($kunci);
+            }
+        }
+    }
+
+    /** @param  array<string, mixed>  $state */
+    private function pastikanPemilikDanSandi(array $state, string $kataSandi, ?User $pengguna): void
+    {
+        if (($state['pemilik_id'] ?? null) !== null
+            && $pengguna?->getKey() !== $state['pemilik_id']) {
+            throw ValidationException::withMessages([
+                'pekerjaan' => 'Pekerjaan backup ini milik admin lain.',
+            ]);
+        }
+        if (! empty($state['sandi_hash']) && ! Hash::check($kataSandi, $state['sandi_hash'])) {
+            throw ValidationException::withMessages([
+                'kata_sandi' => 'Kata sandi tidak sama dengan kata sandi saat backup dimulai.',
+            ]);
+        }
+    }
+
+    /** Pekerjaan backup yang belum selesai (terbaru), untuk dilanjutkan UI. */
+    public function pekerjaanAktif(?User $pengguna = null): ?array
+    {
+        $this->bersihkanStagingKedaluwarsa();
+        $terbaru = null;
+        foreach (File::glob($this->backupPath().'/.kerja-*/state.json') ?: [] as $path) {
+            $state = json_decode((string) File::get($path), true);
+            if (is_array($state)
+                && ($pengguna === null || ($state['pemilik_id'] ?? null) === null
+                    || $state['pemilik_id'] === $pengguna->getKey())
+                && ($terbaru === null || $state['dibuat'] > $terbaru['dibuat'])) {
+                $terbaru = $state;
+            }
+        }
+        if ($terbaru === null) {
+            return null;
+        }
+
+        return [
+            'id' => $terbaru['id'],
+            'jenis' => $terbaru['jenis'],
+            'dibuat' => $terbaru['dibuat'],
+            'persen' => $this->persen($terbaru),
+        ];
+    }
+
+    /**
+     * Daftar backup tersimpan di server, terbaru dulu.
+     *
+     * @return list<array{nama: string, jenis: string, dibuat: string, ukuran: int, versi_app: string}>
+     */
+    public function daftar(): array
+    {
+        $this->bersihkanStagingKedaluwarsa();
+        $hasil = [];
+        foreach (File::glob($this->backupPath().'/*.json') ?: [] as $metaPath) {
+            $meta = json_decode((string) File::get($metaPath), true);
+            if (is_array($meta) && isset($meta['nama'])
+                && preg_match('/^(backup|pengaman)-[A-Za-z0-9-]+\.zip$/', (string) $meta['nama']) === 1
+                && is_file($this->backupPath().'/'.$meta['nama'])) {
+                $hasil[] = $meta;
+            }
+        }
+        usort($hasil, fn (array $a, array $b): int => strcmp($b['dibuat'], $a['dibuat']));
+
+        return $hasil;
+    }
+
+    /** Path berkas backup untuk diunduh, atau null bila nama tidak sah. */
+    public function pathUnduh(string $nama): ?string
+    {
+        if (preg_match('/^(backup|pengaman)-[A-Za-z0-9-]+\.zip$/', $nama) !== 1) {
+            return null;
+        }
+        $path = $this->backupPath().'/'.$nama;
+
+        return is_file($path) ? $path : null;
+    }
+
+    /** Backup pengaman wajib ada dan berumur <24 jam sebelum restore/update. */
+    public function pastikanPengamanSegar(?string $nama): string
+    {
+        foreach ($this->daftar() as $meta) {
+            if ($meta['nama'] === $nama && $meta['jenis'] === 'pengaman'
+                && strtotime($meta['dibuat']) >= now()->subDay()->timestamp) {
+                $this->pastikanIntegritasPengaman($meta);
+
+                return $nama;
+            }
+        }
+        throw ValidationException::withMessages([
+            'backup_pengaman' => 'Buat backup pengaman terlebih dahulu (maksimal berumur 24 jam) '
+                .'agar keadaan saat ini dapat dikembalikan bila terjadi kegagalan.',
+        ]);
+    }
+
+    /** Pengaman harus utuh: ukuran cocok, zip terbaca, semua entri terenkripsi. */
+    private function pastikanIntegritasPengaman(array $meta): void
+    {
+        $path = $this->backupPath().'/'.$meta['nama'];
+        $zip = new ZipArchive;
+        $sah = is_file($path)
+            && (int) ($meta['ukuran'] ?? 0) === (int) filesize($path)
+            && $zip->open($path) === true
+            && $zip->statName('manifest.json') !== false;
+        if ($sah) {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                if (($zip->statIndex($i)['encryption_method'] ?? 0) === 0) {
+                    $sah = false;
+                    break;
+                }
+            }
+            $zip->close();
+        }
+        if (! $sah) {
+            throw ValidationException::withMessages([
+                'backup_pengaman' => 'Backup pengaman rusak. Buat backup pengaman baru.',
+            ]);
+        }
+    }
+
+    /**
+     * Restore paket backup: validasi penuh sebelum data disentuh,
+     * lalu tukar berkas dan ganti isi database dalam transaksi.
+     * Kegagalan di tengah mengembalikan berkas lama.
+     */
+    public function restore(string $pathPaket, string $kataSandi, ?string $namaPengaman, User $pengguna): void
+    {
+        $pengaman = $this->pastikanPengamanSegar($namaPengaman);
+        ['zip' => $zip, 'manifest' => $manifest] = PaketZip::bukaTervalidasi($pathPaket, $kataSandi);
+        $rollback = null;
+
+        try {
+            if (($manifest['jenis'] ?? null) !== 'backup') {
+                throw PaketZip::galat('Paket ini bukan paket backup AwanDesa.');
+            }
+            $versiPaket = (string) ($manifest['versi_app'] ?? '');
+            if ($versiPaket === '' || version_compare($versiPaket, (string) config('awandesa.versi'), '>')) {
+                throw PaketZip::galat(
+                    "Paket dibuat aplikasi versi {$versiPaket} yang lebih baru dari versi terpasang. "
+                    .'Perbarui aplikasi terlebih dahulu.'
+                );
+            }
+            $tabelPaket = [];
+            foreach (array_keys($manifest['berkas']) as $entri) {
+                if (preg_match('#^database/([a-z0-9_]+)\.json$#', $entri, $m) === 1) {
+                    $tabelPaket[] = $m[1];
+                } elseif (preg_match('#^berkas/(privat|publik)/(.+)$#', $entri, $m) === 1) {
+                    // Hanya ekstensi unggahan sah; php/htaccess/dotfile
+                    // di tingkat mana pun ditolak sebelum data disentuh.
+                    if (! $this->berkasDiizinkan($m[1], $m[2])) {
+                        throw PaketZip::galat("Berkas paket tidak diizinkan: {$entri}");
+                    }
+                } else {
+                    throw PaketZip::galat("Entri paket tidak dikenal: {$entri}");
+                }
+            }
+            $tabelDikenal = $this->daftarTabel();
+            foreach ($tabelPaket as $tabel) {
+                if (! in_array($tabel, $tabelDikenal, true)) {
+                    throw PaketZip::galat("Tabel {$tabel} dalam paket tidak dikenal aplikasi ini.");
+                }
+            }
+            // Kelengkapan dinilai terhadap skema paket itu sendiri
+            // (daftar tabel di manifest), bukan skema saat ini: backup
+            // versi lama tetap dapat direstore, tabel yang baru ada
+            // di versi sekarang dihapus lalu dibuat kembali kosong
+            // oleh migrasi. Paket lama tanpa daftar tabel wajib
+            // memuat tabel inti.
+            $tabelManifest = $manifest['tabel'] ?? null;
+            if (is_array($tabelManifest)) {
+                $hilang = array_diff($tabelManifest, $tabelPaket);
+                $lebih = array_diff($tabelPaket, $tabelManifest);
+                if ($hilang !== [] || $lebih !== []) {
+                    throw PaketZip::galat(
+                        'Paket backup tidak lengkap terhadap manifestnya'
+                        .($hilang !== [] ? ', tabel hilang: '.implode(', ', $hilang) : '')
+                        .($lebih !== [] ? ', tabel tak terdaftar: '.implode(', ', $lebih) : '')
+                        .'.'
+                    );
+                }
+            } else {
+                $hilang = array_diff(['users', 'pengaturan_desa', 'migrations'], $tabelPaket);
+                if ($hilang !== []) {
+                    throw PaketZip::galat(
+                        'Paket backup tidak lengkap, tabel inti hilang: '.implode(', ', $hilang).'.'
+                    );
+                }
+            }
+
+            $staging = $this->backupPath().'/.restore-'.Str::random(12);
+            File::ensureDirectoryExists($staging);
+            try {
+                foreach (array_keys($manifest['berkas']) as $entri) {
+                    PaketZip::ekstrakEntri($zip, $entri, "{$staging}/{$entri}");
+                }
+                $rollback = $this->terapkanRestore($staging, $tabelPaket);
+            } finally {
+                File::deleteDirectory($staging);
+            }
+        } finally {
+            $zip->close();
+        }
+
+        // Samakan skema bila backup berasal dari versi lebih lama.
+        // Migrasi gagal: data dan berkas sebelum restore dikembalikan
+        // dari salinan rollback, bukan dibiarkan setengah jadi.
+        try {
+            $this->jalankanMigrasi();
+        } catch (Throwable $e) {
+            $catatan = $this->pulihkanRollback($rollback, $tabelPaket);
+            throw PaketZip::galat(
+                'Migrasi setelah restore gagal: '.$e->getMessage().' '.$catatan
+                ." Backup pengaman: {$pengaman}."
+            );
+        }
+        if ($rollback !== null) {
+            File::deleteDirectory($rollback);
+        }
+
+        // Cabut semua sesi: akun dan kata sandi bisa berubah oleh restore.
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')->delete();
+        }
+
+        // Akun pelaku mungkin tidak ada di database hasil restore;
+        // audit tetap dicatat dengan snapshot username.
+        AuditLog::create([
+            'user_id' => User::whereKey($pengguna->getKey())->exists() ? $pengguna->getKey() : null,
+            'username' => $pengguna->username ?? $pengguna->name,
+            'aksi' => 'backup.restore',
+            'model_type' => PengaturanDesa::class,
+            'model_id' => PengaturanDesa::current()->getKey(),
+            'perubahan' => [
+                'versi_paket' => [null, $versiPaket],
+                'backup_pengaman' => [null, $pengaman],
+            ],
+            'ip' => request()?->ip(),
+            'user_agent' => request()?->userAgent(),
+        ]);
+    }
+
+    /**
+     * Terapkan restore, kembalikan path salinan rollback (berkas lama
+     * + dump database lama) yang baru boleh dihapus setelah migrasi
+     * pasca-restore berhasil.
+     *
+     * @param  list<string>  $tabelPaket
+     */
+    private function terapkanRestore(string $staging, array $tabelPaket): string
+    {
+        $rollback = $this->backupPath().'/.rollback-'.Str::random(12);
+        $tabelSaatIni = $this->daftarTabel();
+        $tabelBaru = array_values(array_diff($tabelSaatIni, $tabelPaket));
+        try {
+            File::ensureDirectoryExists("{$rollback}/database");
+            // Dump semua tabel saat ini (termasuk tabel baru yang akan
+            // dihapus) + skemanya, agar rollback tuntas. Kegagalan di
+            // sini belum menyentuh data; salinan parsial dibersihkan.
+            $this->dumpDatabase("{$rollback}/database", $tabelSaatIni);
+            $skema = [];
+            foreach ($tabelBaru as $tabel) {
+                $skema[$tabel] = $this->skemaTabel($tabel);
+            }
+            File::put("{$rollback}/meta.json", json_encode([
+                'tabel' => $tabelSaatIni,
+                'skema_tabel_baru' => $skema,
+            ]));
+        } catch (Throwable) {
+            File::deleteDirectory($rollback);
+            throw PaketZip::galat(
+                'Restore gagal sebelum data disentuh. Coba lagi; bila berulang hubungi pengelola hosting.'
+            );
+        }
+
+        $ditukar = [];
+        $gagalAsal = null;
+        try {
+            foreach (['privat' => $this->privatPath(), 'publik' => $this->publikPath()] as $asal => $akar) {
+                // Catat SEBELUM menukar: kegagalan di tengah tukar
+                // tetap masuk daftar yang harus dipulihkan.
+                $ditukar[] = $asal;
+                $gagalAsal = $asal;
+                $this->tukarDirektori($akar, "{$staging}/berkas/{$asal}", "{$rollback}/{$asal}", $asal === 'privat');
+                $gagalAsal = null;
+            }
+            $this->gantiDatabase("{$staging}/database", $tabelPaket);
+            // Tabel versi baru yang tidak ada di paket dihapus agar
+            // migrasi pasca-restore membuatnya kembali kosong.
+            Schema::disableForeignKeyConstraints();
+            try {
+                foreach ($tabelBaru as $tabel) {
+                    Schema::dropIfExists($tabel);
+                }
+            } finally {
+                Schema::enableForeignKeyConstraints();
+            }
+        } catch (Throwable $e) {
+            // tukarDirektori memulihkan dirinya sendiri bila gagal di
+            // tengah (kode 1); direktori itu tidak ditukar balik lagi.
+            $perluPulih = $ditukar;
+            if ($e instanceof DomainException && $e->getCode() === 1 && $gagalAsal !== null) {
+                $perluPulih = array_diff($perluPulih, [$gagalAsal]);
+            }
+            $gagalPulih = null;
+            foreach ($perluPulih as $asal) {
+                try {
+                    $akar = $asal === 'privat' ? $this->privatPath() : $this->publikPath();
+                    $this->tukarDirektori($akar, "{$rollback}/{$asal}", "{$rollback}/gagal-{$asal}", $asal === 'privat');
+                } catch (Throwable $ePulih) {
+                    // Direktori lain tetap dicoba dipulihkan.
+                    $gagalPulih ??= $ePulih;
+                }
+            }
+            try {
+                // Database mungkin sudah terganti/terhapus sebagian:
+                // kembalikan dari dump rollback.
+                $this->pulihkanDatabaseRollback($rollback);
+            } catch (Throwable $ePulih) {
+                $gagalPulih ??= $ePulih;
+            }
+            if ($gagalPulih !== null) {
+                // Salinan rollback TIDAK dihapus bila pemulihan gagal.
+                throw PaketZip::galat(
+                    'Restore gagal ('.$e->getMessage().') dan pengembalian juga gagal ('
+                    .$gagalPulih->getMessage()."). Salinan keadaan lama dipertahankan di {$rollback}."
+                );
+            }
+            File::deleteDirectory($rollback);
+            throw $e instanceof ValidationException ? $e : PaketZip::galat(
+                'Restore gagal dan data lama dipertahankan: '.$e->getMessage()
+            );
+        }
+
+        return $rollback;
+    }
+
+    /**
+     * Kembalikan keadaan sebelum restore dari salinan rollback.
+     * Kembalikan catatan untuk pesan galat; salinan hanya dihapus
+     * bila pengembalian tuntas.
+     *
+     * @param  list<string>  $tabelPaket
+     */
+    private function pulihkanRollback(?string $rollback, array $tabelPaket): string
+    {
+        if ($rollback === null || ! is_dir($rollback)) {
+            return 'Salinan rollback tidak tersedia; pulihkan dari backup pengaman.';
+        }
+        $gagal = null;
+        foreach (['privat' => $this->privatPath(), 'publik' => $this->publikPath()] as $asal => $akar) {
+            try {
+                $this->tukarDirektori($akar, "{$rollback}/{$asal}", "{$rollback}/gagal-{$asal}", $asal === 'privat');
+            } catch (Throwable $e) {
+                $gagal ??= $e;
+            }
+        }
+        try {
+            $this->pulihkanDatabaseRollback($rollback);
+        } catch (Throwable $e) {
+            $gagal ??= $e;
+        }
+        if ($gagal !== null) {
+            return 'Pengembalian otomatis gagal ('.$gagal->getMessage()
+                ."); salinan keadaan lama dipertahankan di {$rollback}, pulihkan manual atau dari backup pengaman.";
+        }
+        File::deleteDirectory($rollback);
+
+        return 'Data dan berkas sebelum restore sudah dikembalikan.';
+    }
+
+    /** Buat kembali tabel baru yang terhapus lalu isi semua tabel dari dump rollback. */
+    private function pulihkanDatabaseRollback(string $rollback): void
+    {
+        $meta = json_decode((string) File::get("{$rollback}/meta.json"), true);
+        $tabel = is_array($meta['tabel'] ?? null) ? $meta['tabel'] : [];
+        Schema::disableForeignKeyConstraints();
+        try {
+            foreach (($meta['skema_tabel_baru'] ?? []) as $nama => $sql) {
+                if (is_string($sql) && $sql !== '' && ! Schema::hasTable($nama)) {
+                    DB::statement($sql);
+                }
+            }
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
+        $this->gantiDatabase("{$rollback}/database", $tabel);
+    }
+
+    /** SQL CREATE TABLE untuk membuat kembali tabel yang dihapus restore. */
+    private function skemaTabel(string $tabel): ?string
+    {
+        $driver = DB::connection()->getDriverName();
+        if ($driver === 'sqlite') {
+            $baris = DB::selectOne(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$tabel]
+            );
+
+            return $baris->sql ?? null;
+        }
+        if ($driver === 'mysql') {
+            $baris = DB::selectOne("SHOW CREATE TABLE `{$tabel}`");
+            $nilai = $baris !== null ? array_values((array) $baris) : [];
+
+            return isset($nilai[1]) ? (string) $nilai[1] : null;
+        }
+
+        return null;
+    }
+
+    /** @param  list<string>  $tabel */
+    private function dumpDatabase(string $dir, array $tabel): void
+    {
+        foreach ($tabel as $nama) {
+            $kolom = Schema::getColumnListing($nama);
+            $handle = fopen("{$dir}/{$nama}.json", 'wb');
+            DB::table($nama)->orderBy($kolom[0] ?? 'id')->chunk(1000, function ($baris) use ($handle): void {
+                foreach ($baris as $satu) {
+                    $data = array_map(
+                        fn (mixed $nilai): mixed => is_string($nilai) && ! mb_check_encoding($nilai, 'UTF-8')
+                            ? ['__b64' => base64_encode($nilai)]
+                            : $nilai,
+                        (array) $satu
+                    );
+                    fwrite($handle, json_encode($data, JSON_UNESCAPED_UNICODE).'
+');
+                }
+            });
+            fclose($handle);
+        }
+    }
+
+    /** Ganti isi tabel dari dump JSON per tabel, dalam satu transaksi. */
+    private function gantiDatabase(string $dir, array $tabelPaket): void
+    {
+        Schema::disableForeignKeyConstraints();
+        try {
+            DB::transaction(function () use ($dir, $tabelPaket): void {
+                foreach ($tabelPaket as $tabel) {
+                    DB::table($tabel)->delete();
+                    $kolom = Schema::getColumnListing($tabel);
+                    $batch = [];
+                    $handle = fopen("{$dir}/{$tabel}.json", 'rb');
+                    while (($baris = fgets($handle)) !== false) {
+                        $baris = trim($baris);
+                        if ($baris === '') {
+                            continue;
+                        }
+                        $data = json_decode($baris, true);
+                        if (! is_array($data)) {
+                            fclose($handle);
+                            throw PaketZip::galat("Data tabel {$tabel} dalam paket rusak.");
+                        }
+                        $data = array_map(
+                            fn (mixed $nilai): mixed => is_array($nilai) && isset($nilai['__b64'])
+                                ? base64_decode((string) $nilai['__b64'])
+                                : $nilai,
+                            $data
+                        );
+                        $batch[] = array_intersect_key($data, array_flip($kolom));
+                        if (count($batch) >= 500) {
+                            DB::table($tabel)->insert($batch);
+                            $batch = [];
+                        }
+                    }
+                    fclose($handle);
+                    if ($batch !== []) {
+                        DB::table($tabel)->insert($batch);
+                    }
+                }
+            });
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
+    }
+
+    /**
+     * Ganti isi $akar dengan isi $sumber, memindahkan isi lama ke
+     * $cadangan. Folder backup di dalam privat tidak ikut ditukar.
+     */
+    protected function tukarDirektori(string $akar, string $sumber, string $cadangan, bool $privat): void
+    {
+        $lamaDipindah = [];
+        $baruDipindah = [];
+        try {
+            // Seluruh tahap di dalam try: kegagalan ensure sebelum
+            // ada yang pindah pun menjadi kode 1 (belum terganggu),
+            // sehingga pemanggil tidak menukar balik direktori yang
+            // belum tersentuh sampai kosong.
+            $this->pastikanDirektori($akar);
+            $this->pastikanDirektori($cadangan);
+            $namaBackup = null;
+            if ($privat && str_starts_with($this->backupPath().'/', $akar.'/')) {
+                $namaBackup = explode('/', substr($this->backupPath(), strlen($akar) + 1))[0];
+            }
+            foreach (File::directories($akar) as $dir) {
+                if (basename($dir) !== $namaBackup) {
+                    $this->pindah($dir, $cadangan.'/'.basename($dir));
+                    $lamaDipindah[] = basename($dir);
+                }
+            }
+            foreach (File::files($akar) as $berkas) {
+                $this->pindah($berkas->getPathname(), $cadangan.'/'.$berkas->getFilename());
+                $lamaDipindah[] = $berkas->getFilename();
+            }
+            if (is_dir($sumber)) {
+                foreach (File::directories($sumber) as $dir) {
+                    if (basename($dir) !== $namaBackup) {
+                        $this->pindah($dir, $akar.'/'.basename($dir));
+                        $baruDipindah[] = basename($dir);
+                    }
+                }
+                foreach (File::files($sumber) as $berkas) {
+                    $this->pindah($berkas->getPathname(), $akar.'/'.$berkas->getFilename());
+                    $baruDipindah[] = $berkas->getFilename();
+                }
+            }
+        } catch (Throwable $e) {
+            // Gagal di tengah: kembalikan keadaan semula sebisa
+            // mungkin. Kode 1 = belum pindah/sudah dipulihkan;
+            // kode 2 = belum pulih, pemanggil wajib mempertahankan
+            // salinan cadangan.
+            try {
+                foreach ($baruDipindah as $nama) {
+                    $this->pastikanDirektori(dirname("{$sumber}/{$nama}"));
+                    $this->pindah("{$akar}/{$nama}", "{$sumber}/{$nama}");
+                }
+                foreach ($lamaDipindah as $nama) {
+                    $dari = "{$cadangan}/{$nama}";
+                    $ke = "{$akar}/{$nama}";
+                    if (file_exists($dari) && ! file_exists($ke)) {
+                        $this->pindah($dari, $ke);
+                    }
+                }
+            } catch (Throwable $gagalUndo) {
+                throw new DomainException(
+                    'Penukaran berkas gagal dan pemulihan sebagian gagal: '.$gagalUndo->getMessage(),
+                    2, $e
+                );
+            }
+            throw new DomainException('Penukaran berkas gagal: '.$e->getMessage(), 1, $e);
+        }
+    }
+
+    /** ensureDirectoryExists yang jujur: gagal membuat = exception. */
+    private function pastikanDirektori(string $path): void
+    {
+        File::ensureDirectoryExists($path);
+        if (! is_dir($path)) {
+            throw new \RuntimeException("Gagal membuat direktori {$path}.");
+        }
+    }
+
+    /** Pindah berkas/direktori; return false dari File::move* = exception. */
+    private function pindah(string $dari, string $ke): void
+    {
+        $berhasil = is_dir($dari)
+            ? File::moveDirectory($dari, $ke)
+            : File::move($dari, $ke);
+        if (! $berhasil || ! file_exists($ke)) {
+            throw new \RuntimeException("Gagal memindahkan {$dari} ke {$ke}.");
+        }
+    }
+
+    /**
+     * Tahap akhir backup per potongan: entri zip ditambah sebagian
+     * demi sebagian agar request tidak raksasa. Potongan terakhir
+     * menulis manifest, membuka ulang zip untuk verifikasi, baru
+     * menerbitkan berkas dan menerapkan retensi.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array{selesai: bool, persen: int, nama: string|null}
+     */
+    private function finalisasiPotongan(array $state, string $kataSandi, ?User $pengguna): array
+    {
+        $kerja = $this->dirKerja($state['id']);
+        if (($state['tahap'] ?? 'isi') !== 'finalisasi') {
+            $entri = [];
+            foreach (File::allFiles("{$kerja}/isi") as $berkas) {
+                $entri[] = str_replace('\\', '/', $berkas->getRelativePathname());
+            }
+            sort($entri);
+            $awalan = $state['jenis'] === 'pengaman' ? 'pengaman' : 'backup';
+            $state['tahap'] = 'finalisasi';
+            $state['entri_final'] = $entri;
+            $state['entri_selesai'] = 0;
+            $state['checksums'] = [];
+            $state['nama_tujuan'] = $awalan.'-'.now()->format('Ymd-His')
+                .'-'.Str::lower(Str::random(6)).'.zip';
+        }
+
+        $zipPath = "{$kerja}/paket.zip";
+        $zip = new ZipArchive;
+        $bendera = $state['entri_selesai'] === 0 ? ZipArchive::CREATE | ZipArchive::OVERWRITE : 0;
+        if ($zip->open($zipPath, $bendera) !== true) {
+            throw PaketZip::galat('Gagal membuat berkas backup di server.');
+        }
+        $perPotongan = max(1, (int) config('awandesa.backup_berkas_per_potongan', 20));
+        $diambil = 0;
+        $byteDiambil = 0;
+        while ($state['entri_selesai'] < count($state['entri_final'])
+            && $diambil < $perPotongan && $byteDiambil < 33554432) {
+            $entri = $state['entri_final'][$state['entri_selesai']];
+            $path = "{$kerja}/isi/{$entri}";
+            $state['checksums'][$entri] = hash_file('sha256', $path);
+            if (! $zip->addFile($path, $entri)
+                || ! $zip->setEncryptionName($entri, ZipArchive::EM_AES_256, $kataSandi)) {
+                $zip->close();
+                throw PaketZip::galat("Gagal memasukkan {$entri} ke paket backup.");
+            }
+            $byteDiambil += (int) filesize($path);
+            $state['entri_selesai']++;
+            $state['unit_selesai']++;
+            $diambil++;
+        }
+        if ($state['entri_selesai'] < count($state['entri_final'])) {
+            if (! $zip->close()) {
+                throw PaketZip::galat('Gagal menulis paket backup di server.');
+            }
+            $this->simpanState($state['id'], $state);
+
+            return $this->progres($state);
+        }
+
+        ksort($state['checksums']);
+        $manifest = [
+            'jenis' => 'backup',
+            'versi_app' => (string) config('awandesa.versi'),
+            'tabel' => array_column($state['tabel'], 'nama'),
+            'dibuat' => now()->toIso8601String(),
+            'berkas' => $state['checksums'],
+        ];
+        $zip->addFromString('manifest.json', json_encode($manifest, JSON_PRETTY_PRINT));
+        $zip->setEncryptionName('manifest.json', ZipArchive::EM_AES_256, $kataSandi);
+        if (! $zip->close()) {
+            throw PaketZip::galat('Gagal menulis paket backup di server.');
+        }
+
+        // Buka ulang dan verifikasi sebelum diterbitkan/retensi:
+        // backup yang tidak terbaca tidak boleh menggusur yang lama.
+        $periksa = new ZipArchive;
+        $sah = $periksa->open($zipPath) === true
+            && $periksa->numFiles === count($state['entri_final']) + 1;
+        if ($sah) {
+            $periksa->setPassword($kataSandi);
+            $terbaca = json_decode((string) $periksa->getFromName('manifest.json'), true);
+            $sah = is_array($terbaca) && ($terbaca['berkas'] ?? null) === $state['checksums'];
+            $periksa->close();
+        }
+        if (! $sah) {
+            throw PaketZip::galat('Paket backup hasil akhir tidak lolos verifikasi. Coba lagi.');
+        }
+
+        $nama = $state['nama_tujuan'];
+        if (! File::move($zipPath, $this->backupPath().'/'.$nama)) {
+            throw PaketZip::galat('Gagal menerbitkan berkas backup di server.');
+        }
+        File::put($this->backupPath().'/'.pathinfo($nama, PATHINFO_FILENAME).'.json', json_encode([
+            'nama' => $nama,
+            'jenis' => $state['jenis'],
+            'dibuat' => $manifest['dibuat'],
+            'ukuran' => (int) filesize($this->backupPath().'/'.$nama),
+            'versi_app' => $manifest['versi_app'],
+        ]));
+        File::deleteDirectory($kerja);
+        $this->terapkanRetensi();
+        if ($pengguna !== null) {
+            Audit::catat($pengguna, 'backup.buat', PengaturanDesa::current(), [
+                'berkas' => [null, $nama],
+                'jenis' => [null, $state['jenis']],
+            ]);
+        }
+
+        return ['selesai' => true, 'persen' => 100, 'nama' => $nama];
+    }
+
+    private function terapkanRetensi(): void
+    {
+        $retensi = max(1, (int) config('awandesa.backup_retensi', 5));
+        foreach (array_slice($this->daftar(), $retensi) as $meta) {
+            File::delete($this->backupPath().'/'.$meta['nama']);
+            File::delete($this->backupPath().'/'.pathinfo($meta['nama'], PATHINFO_FILENAME).'.json');
+        }
+    }
+
+    /** @return list<string> */
+    private function daftarTabel(): array
+    {
+        $nama = [];
+        foreach (Schema::getTables() as $tabel) {
+            if (! in_array($tabel['name'], self::TABEL_DILEWATI, true)
+                && ! str_starts_with($tabel['name'], 'sqlite_')) {
+                $nama[] = $tabel['name'];
+            }
+        }
+        sort($nama);
+
+        return $nama;
+    }
+
+    /**
+     * Path relatif berkas di bawah $akar, tanpa folder backup dan
+     * tanpa berkas .env* di tingkat mana pun.
+     *
+     * @return list<string>
+     */
+    private function pindaiBerkas(string $akar): array
+    {
+        if (! is_dir($akar)) {
+            return [];
+        }
+        $hasil = [];
+        foreach (File::allFiles($akar) as $berkas) {
+            $path = $berkas->getPathname();
+            $relatif = str_replace('\\', '/', $berkas->getRelativePathname());
+            if (str_starts_with($path, $this->backupPath().'/')
+                || ! $this->berkasDiizinkan(
+                    $akar === $this->privatPath() ? 'privat' : 'publik', $relatif
+                )) {
+                continue;
+            }
+            $hasil[] = $relatif;
+        }
+        sort($hasil);
+
+        return $hasil;
+    }
+
+    /**
+     * Berkas unggahan sah: ekstensi daftar putih per asal dan tidak
+     * ada segmen dotfile (.env, .htaccess, .tersembunyi) di tingkat
+     * mana pun.
+     */
+    private function berkasDiizinkan(string $asal, string $relatif): bool
+    {
+        foreach (explode('/', $relatif) as $segmen) {
+            if ($segmen === '' || str_starts_with($segmen, '.')) {
+                return false;
+            }
+        }
+        $ekstensi = strtolower(pathinfo($relatif, PATHINFO_EXTENSION));
+
+        return in_array($ekstensi, self::EKSTENSI_DIIZINKAN[$asal] ?? [], true);
+    }
+
+    private function dirKerja(string $id): string
+    {
+        if (preg_match('/^[A-Za-z0-9]{8,32}$/', $id) !== 1) {
+            throw ValidationException::withMessages(['pekerjaan' => 'Pekerjaan backup tidak dikenal.']);
+        }
+
+        return $this->backupPath().'/.kerja-'.$id;
+    }
+
+    /** @return array<string, mixed> */
+    private function bacaState(string $id): array
+    {
+        $path = $this->dirKerja($id).'/state.json';
+        $state = is_file($path) ? json_decode((string) File::get($path), true) : null;
+        if (! is_array($state)) {
+            throw ValidationException::withMessages([
+                'pekerjaan' => 'Pekerjaan backup tidak ditemukan. Mulai backup baru.',
+            ]);
+        }
+
+        return $state;
+    }
+
+    /** @param  array<string, mixed>  $state */
+    private function simpanState(string $id, array $state): void
+    {
+        File::put($this->dirKerja($id).'/state.json', json_encode($state));
+    }
+
+    /** @param  array<string, mixed>  $state */
+    private function persen(array $state): int
+    {
+        return min(99, (int) floor(100 * $state['unit_selesai'] / max(1, $state['unit_total'])));
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array{selesai: bool, persen: int, nama: string|null}
+     */
+    private function progres(array $state): array
+    {
+        return ['selesai' => false, 'persen' => $this->persen($state), 'nama' => null];
+    }
+
+    /**
+     * Sapu staging plaintext yang ditinggalkan: folder kerja/restore/
+     * update >24 jam, salinan rollback >7 hari.
+     */
+    private function bersihkanStagingKedaluwarsa(): void
+    {
+        foreach (['.kerja-*', '.restore-*', '.update-*'] as $pola) {
+            foreach (File::glob($this->backupPath().'/'.$pola) ?: [] as $dir) {
+                if (is_dir($dir) && filemtime($dir) < now()->subDay()->timestamp) {
+                    File::deleteDirectory($dir);
+                }
+            }
+        }
+        foreach (File::glob($this->backupPath().'/.rollback-*') ?: [] as $dir) {
+            if (is_dir($dir) && filemtime($dir) < now()->subDays(7)->timestamp) {
+                File::deleteDirectory($dir);
+            }
+        }
+    }
+
+    private function jalankanMigrasi(): void
+    {
+        if ($this->migrator !== null) {
+            ($this->migrator)();
+
+            return;
+        }
+        Artisan::call('migrate', ['--force' => true]);
+    }
+}
