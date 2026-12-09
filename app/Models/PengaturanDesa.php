@@ -76,6 +76,7 @@ class PengaturanDesa extends Model
     {
         return [
             'terpasang_at' => 'datetime',
+            'versi' => 'integer',
         ];
     }
 }
