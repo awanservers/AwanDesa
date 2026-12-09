@@ -15,11 +15,22 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(PeranIzinSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Akun admin pertama hanya dibuat bila sandinya diberikan lewat
+        // environment, agar tidak ada sandi bawaan yang dikenal publik.
+        // Pemasangan di hosting mengisi AWANDESA_ADMIN_PASSWORD.
+        $password = env('AWANDESA_ADMIN_PASSWORD');
+        if (is_string($password) && $password !== '') {
+            $admin = User::updateOrCreate(
+                ['username' => strtolower(trim((string) env('AWANDESA_ADMIN_USERNAME', 'admin')))],
+                [
+                    'name' => env('AWANDESA_ADMIN_NAME', 'Admin Desa'),
+                    'password' => $password,
+                    'aktif' => true,
+                ],
+            );
+            $admin->sinkronPeran('admin');
+        }
     }
 }
