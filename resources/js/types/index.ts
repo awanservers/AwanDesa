@@ -3,14 +3,20 @@ export type Tema = 'light' | 'dark';
 export interface Pengguna {
     id: number;
     name: string;
-    email: string;
+    username: string | null;
+    email: string | null;
     tema: Tema;
+    peran: string | null;
+    izin: string[];
 }
 
 /** Props bersama dari HandleInertiaRequests. */
 export interface PropsBersama {
     auth: {
         user: Pengguna | null;
+    };
+    flash: {
+        status: string | null;
     };
     [key: string]: unknown;
 }
