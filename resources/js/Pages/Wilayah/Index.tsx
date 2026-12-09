@@ -129,10 +129,10 @@ export default function Index() {
         };
         if (id === null) {
             form.transform(() => data);
-            form.post(`/wilayah/${jenis}`, pilihan);
+            form.post(`/admin/wilayah/${jenis}`, pilihan);
         } else {
             form.transform(() => data);
-            form.put(`/wilayah/${jenis}/${id}`, pilihan);
+            form.put(`/admin/wilayah/${jenis}/${id}`, pilihan);
         }
     }
 
@@ -141,7 +141,7 @@ export default function Index() {
             return;
         }
         setMenghapus(true);
-        router.delete(`/wilayah/${targetHapus.jenis}/${targetHapus.id}`, {
+        router.delete(`/admin/wilayah/${targetHapus.jenis}/${targetHapus.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 setTargetHapus(null);
