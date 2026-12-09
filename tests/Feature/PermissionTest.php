@@ -259,4 +259,57 @@ class PermissionTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'sesi-operator']);
         $this->assertNotSame('token-remember-lama', $operator->fresh()->remember_token);
     }
+
+    public function test_izin_mati_keluar_dari_katalog_dan_gate_admin_terbatas(): void
+    {
+        foreach ([
+            'keluarga.ekspor', 'keluarga.import', 'wilayah.ekspor',
+            'wilayah.import', 'perangkat.ekspor', 'perangkat.import',
+        ] as $mati) {
+            $this->assertNotContains($mati, KatalogIzin::semua());
+        }
+        // Surat ditandai belum aktif; akun/backup/update khusus admin.
+        $grup = collect(KatalogIzin::terkelompok())->keyBy('modul');
+        $this->assertTrue($grup['surat']['belum_aktif']);
+        foreach (['akun', 'backup', 'update'] as $modul) {
+            $this->assertTrue($grup[$modul]['khusus_admin']);
+        }
+
+        $admin = User::factory()->admin()->create();
+        $this->assertTrue($admin->can('penduduk.lihat'));
+        $this->assertFalse($admin->can('kemampuan.ngawur'));
+        $this->assertFalse($admin->can('keluarga.ekspor'));
+        $this->assertFalse($admin->punyaIzin('kemampuan.ngawur'));
+
+        // Sisa izin mati di database dibersihkan sinkronisasi paksa.
+        DB::table('permissions')->insert([
+            'name' => 'keluarga.ekspor', 'label' => 'Mati',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        KatalogIzin::sinkronkan(paksa: true);
+        $this->assertDatabaseMissing('permissions', ['name' => 'keluarga.ekspor']);
+        $this->assertSame(
+            count(KatalogIzin::semua()),
+            DB::table('permissions')->count(),
+        );
+    }
+
+    public function test_izin_khusus_admin_tidak_diberikan_ke_operator(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post('/pengaturan/akun', [
+            'name' => 'Operator Cadangan',
+            'username' => 'operator.cadangan',
+            'password' => 'sandi-operator',
+            'peran' => 'operator',
+            'izin' => ['penduduk.lihat', 'backup.buat', 'update.jalankan', 'akun.lihat'],
+            'aktif' => true,
+        ])->assertRedirect('/pengaturan/akun');
+
+        $operator = User::where('username', 'operator.cadangan')->firstOrFail();
+        $this->assertSame(
+            ['penduduk.lihat'],
+            $operator->permissions->pluck('name')->all(),
+        );
+    }
 }
