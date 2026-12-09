@@ -417,6 +417,10 @@ class PendudukController extends Controller
         return response()->streamDownload(function () use ($filter): void {
             $keluar = fopen('php://output', 'w');
             fwrite($keluar, "\xEF\xBB\xBF");
+            // Escape kosong: kutip di dalam sel digandakan sesuai
+            // RFC 4180. Escape backslash bawaan PHP dapat dibobol
+            // nilai berisi \" sehingga spreadsheet membaca sisa
+            // nilai sebagai sel baru yang mungkin berupa rumus.
             fputcsv($keluar, [
                 'NIK', 'Nama', 'Jenis Kelamin', 'Tempat Lahir',
                 'Tanggal Lahir', 'Agama', 'Pendidikan', 'Pekerjaan',
@@ -425,7 +429,7 @@ class PendudukController extends Controller
                 'RT', 'Alamat', 'Domisili Luar Desa', 'Punya KTP',
                 'Punya KK', 'Nama Ayah', 'Nama Ibu', 'Telepon',
                 'Status Aktif',
-            ]);
+            ], ',', '"', '');
             // Streaming per potongan agar hemat memori di shared hosting.
             $this->kueriDaftar($filter)
                 ->with([
@@ -462,7 +466,7 @@ class PendudukController extends Controller
                                 $p->nama_ayah, $p->nama_ibu, $p->telepon,
                                 $p->status_aktif,
                             ],
-                        ));
+                        ), ',', '"', '');
                     }
                 });
             fclose($keluar);
