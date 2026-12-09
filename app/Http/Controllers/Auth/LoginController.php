@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\AlamatPanelLama;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,7 +46,22 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended('/');
+        // Tujuan semula dipertahankan; sesi dari sebelum panel pindah
+        // ke /admin bisa menyimpan alamat lama (termasuk akar), yang
+        // dinormalisasi ke padanannya. Tanpa tujuan, mendarat di panel.
+        $tujuan = $request->session()->pull('url.intended');
+        if (is_string($tujuan) && $tujuan !== '') {
+            $path = parse_url($tujuan, PHP_URL_PATH) ?: '/';
+            $padanan = AlamatPanelLama::padanan($path);
+            if ($padanan !== null) {
+                $query = parse_url($tujuan, PHP_URL_QUERY);
+                $tujuan = $padanan.($query ? '?'.$query : '');
+            }
+
+            return redirect($tujuan);
+        }
+
+        return redirect()->route('beranda');
     }
 
     public function destroy(Request $request): RedirectResponse
