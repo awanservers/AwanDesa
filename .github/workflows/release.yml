@@ -1,0 +1,142 @@
+name: Rilis
+
+# Paket rilis cPanel dibangun dari tag versi (v1.0.0 dan seterusnya)
+# atau manual dari tab Actions. CI biasa tetap hanya berjalan di
+# main; workflow ini tidak menggantikannya.
+#
+# Job bangun hanya membaca repo (tanpa kredensial tersimpan);
+# job terbit yang menulis GitHub Release terpisah dan tidak
+# menjalankan kode dari repo, hanya mengunggah artefak hasil bangun.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      versi:
+        description: 'Versi rilis, bentuk x.y.z (tanpa awalan v)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bangun:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      versi: ${{ steps.versi.outputs.versi }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # Versi masuk lewat env, tidak pernah disisipkan langsung ke
+      # skrip shell, dan wajib bentuk x.y.z sebelum dipakai.
+      - name: Tentukan versi
+        id: versi
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSI: ${{ inputs.versi }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSI="$INPUT_VERSI"
+          else
+            VERSI="${REF_NAME#v}"
+          fi
+          if ! printf '%s' "$VERSI" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Versi tidak sah: harus bentuk x.y.z." >&2
+            exit 1
+          fi
+          echo "versi=$VERSI" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, dom, fileinfo, sqlite3, pdo_sqlite, sodium, zip, gd, intl, bcmath
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Typecheck dan build aset
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Run tests
+        run: php artisan test
+
+      # Kunci publik ditanam ke paket; tanpa kunci, update manual
+      # pada instalasi hasil rilis ini akan ditolak. Isi variable
+      # AWANDESA_UPDATE_PUBLIC_KEY di Settings > Secrets and
+      # variables > Actions > Variables dengan kunci publik dari
+      # scripts/buat-kunci-rilis.php. Kunci privat tidak pernah
+      # masuk GitHub.
+      - name: Bangun paket rilis
+        env:
+          AWANDESA_UPDATE_PUBLIC_KEY: ${{ vars.AWANDESA_UPDATE_PUBLIC_KEY }}
+          AWANDESA_RELEASE_WAJIB_KUNCI: '1'
+          VERSI: ${{ steps.versi.outputs.versi }}
+        run: bash scripts/build-release.sh "$VERSI"
+
+      - name: Unggah artefak
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: AwanDesa-v${{ steps.versi.outputs.versi }}
+          path: |
+            dist/AwanDesa-v${{ steps.versi.outputs.versi }}.zip
+            dist/AwanDesa-v${{ steps.versi.outputs.versi }}.zip.sha256
+          if-no-files-found: error
+
+  terbit:
+    needs: bangun
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Unduh artefak
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: AwanDesa-v${{ needs.bangun.outputs.versi }}
+          path: dist
+
+      - name: Terbitkan GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          VERSI: ${{ needs.bangun.outputs.versi }}
+        run: |
+          if ! printf '%s' "$VERSI" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Versi tidak sah: harus bentuk x.y.z." >&2
+            exit 1
+          fi
+          if [ "$REF_NAME" != "v$VERSI" ]; then
+            echo "Tag tidak cocok dengan versi artefak." >&2
+            exit 1
+          fi
+          gh release create "$REF_NAME" \
+            "dist/AwanDesa-v${VERSI}.zip" \
+            "dist/AwanDesa-v${VERSI}.zip.sha256" \
+            --title "AwanDesa v${VERSI}" \
+            --notes "Paket instalasi cPanel/DirectAdmin. Ikuti docs/panduan-instalasi.md di dalam zip. Verifikasi unduhan dengan berkas .sha256."
