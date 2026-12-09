@@ -83,7 +83,7 @@ export default function Index() {
     function terapkan(event: FormEvent) {
         event.preventDefault();
         setGalatMuat(false);
-        router.get('/penduduk', { ...cari }, {
+        router.get('/admin/penduduk', { ...cari }, {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
@@ -98,7 +98,7 @@ export default function Index() {
             status_domisili_id: '', status_aktif: '',
         };
         setCari(kosong);
-        router.get('/penduduk', {}, {
+        router.get('/admin/penduduk', {}, {
             preserveState: true,
             onStart: () => setMemuat(true),
             onFinish: () => setMemuat(false),
@@ -111,7 +111,7 @@ export default function Index() {
         }
         setMenghapus(true);
         setGalatHapus(undefined);
-        router.delete(`/penduduk/${targetHapus.id}`, {
+        router.delete(`/admin/penduduk/${targetHapus.id}`, {
             data: { alasan_hapus: alasan, versi: targetHapus.versi },
             preserveScroll: true,
             onSuccess: () => {
@@ -148,7 +148,7 @@ export default function Index() {
                 <div className="flex flex-wrap gap-2">
                     {izin.ekspor && (
                         <a
-                            href={`/penduduk/ekspor${parameterEkspor ? `?${parameterEkspor}` : ''}`}
+                            href={`/admin/penduduk/ekspor${parameterEkspor ? `?${parameterEkspor}` : ''}`}
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             Ekspor CSV
@@ -156,14 +156,14 @@ export default function Index() {
                     )}
                     {izin.import && (
                         <Link
-                            href="/penduduk/import"
+                            href="/admin/penduduk/import"
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             Import Excel
                         </Link>
                     )}
                     {izin.tambah && (
-                        <Link href="/penduduk/tambah" className={buttonVariants()}>
+                        <Link href="/admin/penduduk/tambah" className={buttonVariants()}>
                             Tambah Penduduk
                         </Link>
                     )}
@@ -268,7 +268,7 @@ export default function Index() {
                                     Atur Ulang Filter
                                 </Button>
                             ) : izin.tambah ? (
-                                <Link href="/penduduk/tambah" className={buttonVariants()}>
+                                <Link href="/admin/penduduk/tambah" className={buttonVariants()}>
                                     Tambah Penduduk
                                 </Link>
                             ) : undefined
@@ -292,7 +292,7 @@ export default function Index() {
                                 <TableRow key={baris.id}>
                                     <TableCell className="font-medium">
                                         <Link
-                                            href={`/penduduk/${baris.id}`}
+                                            href={`/admin/penduduk/${baris.id}`}
                                             className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                         >
                                             {baris.nama}
@@ -337,7 +337,7 @@ export default function Index() {
                                     <TableCell>
                                         <div className="flex flex-wrap justify-end gap-1">
                                             <Link
-                                                href={`/penduduk/${baris.id}`}
+                                                href={`/admin/penduduk/${baris.id}`}
                                                 className={buttonVariants({
                                                     variant: 'outline',
                                                     size: 'sm',
@@ -347,7 +347,7 @@ export default function Index() {
                                             </Link>
                                             {izin.ubah && (
                                                 <Link
-                                                    href={`/penduduk/${baris.id}/ubah`}
+                                                    href={`/admin/penduduk/${baris.id}/ubah`}
                                                     className={buttonVariants({
                                                         variant: 'outline',
                                                         size: 'sm',
