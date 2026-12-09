@@ -221,7 +221,7 @@ export default function Index() {
                                     <Badge
                                         variant={
                                             item.aktif
-                                                ? 'secondary'
+                                                ? 'sukses'
                                                 : 'outline'
                                         }
                                     >
@@ -244,7 +244,7 @@ export default function Index() {
                                     {item.aktif ? (
                                         <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
                                             onClick={() =>
                                                 setTargetKonfirmasi({
@@ -258,7 +258,7 @@ export default function Index() {
                                     ) : (
                                         <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
                                             disabled={memproses}
                                             onClick={() =>
@@ -271,9 +271,8 @@ export default function Index() {
                                     {item.jumlah_surat === 0 && (
                                         <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="destructive-outline"
                                             size="sm"
-                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                             onClick={() =>
                                                 setTargetKonfirmasi({
                                                     aksi: 'hapus',
