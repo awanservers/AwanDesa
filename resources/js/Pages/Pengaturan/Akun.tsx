@@ -47,6 +47,8 @@ interface Akun {
 interface GrupIzin {
     modul: string;
     label: string;
+    belum_aktif?: boolean;
+    khusus_admin?: boolean;
     izin: { nama: string; label: string }[];
 }
 
@@ -390,13 +392,19 @@ export default function Akun() {
                             <legend className="text-sm font-medium">
                                 Izin tambahan
                             </legend>
-                            {/* Izin akun.* khusus admin; tidak ditawarkan ke operator. */}
+                            {/* Izin khusus admin tidak ditawarkan ke operator. */}
                             {katalog
-                                .filter((grup) => grup.modul !== 'akun')
+                                .filter((grup) => !grup.khusus_admin)
                                 .map((grup) => (
                                 <div key={grup.modul}>
                                     <p className="text-sm font-semibold">
                                         {grup.label}
+                                        {grup.belum_aktif && (
+                                            <span className="ml-2 font-normal text-muted-foreground">
+                                                (belum aktif, disiapkan
+                                                untuk fase berikutnya)
+                                            </span>
+                                        )}
                                     </p>
                                     <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                                         {grup.izin.map((izin) => (
