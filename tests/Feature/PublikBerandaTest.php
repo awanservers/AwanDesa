@@ -284,6 +284,32 @@ class PublikBerandaTest extends TestCase
             ->assertDontSee('**');
     }
 
+    public function test_navigasi_bawah_hp_dan_lembar_lainnya(): void
+    {
+        // Permintaan pengguna v0.3.2: menu HP jangan geser samping,
+        // pakai navigasi bawah ala aplikasi HP.
+        $this->desa();
+
+        $isi = $this->get('/')->assertOk()->getContent();
+
+        // Bar bawah lima tujuan, menu atas disembunyikan di HP.
+        $this->assertStringContainsString('nav-bawah', $isi);
+        $this->assertStringContainsString('aria-label="Navigasi bawah"', $isi);
+        foreach (['Beranda', 'Artikel', 'Agenda', 'Pengumuman', 'Lainnya'] as $label) {
+            $this->assertStringContainsString($label, $isi);
+        }
+        // Lembar Lainnya tanpa JS berat: details/summary bawaan.
+        $this->assertStringContainsString('<details class="lainnya', $isi);
+        foreach (['Profil', 'Galeri', 'Statistik', 'Kontak', 'Masuk panel'] as $label) {
+            $this->assertStringContainsString($label, $isi);
+        }
+        // Ruang bawah agar bar tidak menutup footer, aman notch.
+        $this->assertStringContainsString('safe-area-inset-bottom', $isi);
+        $this->assertStringContainsString('padding-bottom: calc(var(--tinggi-nav-bawah)', $isi);
+        // Menu geser samping lama tidak ada lagi.
+        $this->assertStringNotContainsString('overflow-x: auto', $isi);
+    }
+
     public function test_isi_konten_diescape_tidak_menjadi_html(): void
     {
         $this->desa();

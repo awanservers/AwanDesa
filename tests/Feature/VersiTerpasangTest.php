@@ -86,9 +86,9 @@ class VersiTerpasangTest extends TestCase
     {
         // Berkas diganti zip instalasi baru, kolom database tertinggal.
         PengaturanDesa::current()->update(['versi_terpasang' => '0.1.0']);
-        config(['awandesa.versi' => '0.3.1']);
+        config(['awandesa.versi' => '0.3.2']);
 
-        $this->assertSame('0.3.1', VersiApp::terpasang());
+        $this->assertSame('0.3.2', VersiApp::terpasang());
     }
 
     public function test_versi_database_lebih_baru_menang_atas_config(): void
