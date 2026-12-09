@@ -7,6 +7,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ImportPendudukController;
 use App\Http\Controllers\InstallerController;
+use App\Http\Controllers\JenisSuratController;
 use App\Http\Controllers\KeluargaController;
 use App\Http\Controllers\PendudukController;
 use App\Http\Controllers\Pengaturan\AkunController;
@@ -16,7 +17,9 @@ use App\Http\Controllers\PengaturanDesaController;
 use App\Http\Controllers\PerangkatDesaController;
 use App\Http\Controllers\PeristiwaController;
 use App\Http\Controllers\StatistikController;
+use App\Http\Controllers\SuratController;
 use App\Http\Controllers\UpdateController;
+use App\Http\Controllers\VerifikasiSuratController;
 use App\Http\Controllers\WilayahController;
 use Illuminate\Support\Facades\Route;
 
@@ -222,7 +225,79 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('can:perangkat.ubah')->name('perangkat.update');
     Route::delete('/perangkat/{perangkat}', [PerangkatDesaController::class, 'destroy'])
         ->middleware('can:perangkat.hapus')->name('perangkat.destroy');
+
+    // Arsip layanan surat: daftar dan detail snapshot berizin
+    // surat.lihat, ekspor CSV berizin surat.ekspor, pembatalan
+    // beralasan berizin surat.ubah. Rute ekspor didaftarkan sebelum
+    // {surat} dan id dibatasi angka agar tidak tertangkap kata lain.
+    Route::get('/surat', [SuratController::class, 'index'])
+        ->middleware('can:surat.lihat')->name('surat.index');
+    Route::get('/surat/ekspor', [SuratController::class, 'ekspor'])
+        ->middleware('can:surat.ekspor')->name('surat.ekspor');
+    Route::get('/surat/{surat}', [SuratController::class, 'show'])
+        ->whereNumber('surat')
+        ->middleware('can:surat.lihat')->name('surat.show');
+    Route::post('/surat/{surat}/batal', [SuratController::class, 'batal'])
+        ->whereNumber('surat')
+        ->middleware('can:surat.ubah')->name('surat.batal');
+
+    // Buat surat layanan operator: semua aksi berizin surat.tambah.
+    // Pratinjau POST merender tanpa menyimpan/membakar nomor;
+    // pencarian penduduk anti-oracle dibatasi throttle:cari dan
+    // khusus pemegang penduduk.lihat (sumber tercatat memang
+    // wajib izin itu, ditegakkan SuratController).
+    Route::middleware('can:surat.tambah')->group(function (): void {
+        Route::get('/surat/buat', [SuratController::class, 'create'])
+            ->name('surat.buat');
+        Route::get('/surat/cari-penduduk', [SuratController::class, 'cariPenduduk'])
+            ->middleware(['can:penduduk.lihat', 'throttle:cari'])
+            ->name('surat.cari-penduduk');
+        Route::post('/surat/pratinjau', [SuratController::class, 'pratinjau'])
+            ->middleware('throttle:cari')->name('surat.pratinjau');
+        Route::post('/surat', [SuratController::class, 'store'])
+            ->name('surat.store');
+    });
+
+    // Cetak surat dari snapshot beku: cukup surat.lihat, termasuk
+    // cetak ulang arsip. Penerbit tanpa izin lihat tidak diarahkan
+    // ke sini setelah terbit (lihat SuratController::store).
+    Route::get('/surat/{surat}/cetak', [SuratController::class, 'cetak'])
+        ->whereNumber('surat')
+        ->middleware('can:surat.lihat')->name('surat.cetak');
+
+    // Kelola jenis surat layanan operator: semua aksi berizin
+    // surat.ubah. Rute tambah didaftarkan sebelum {jenis} agar tidak
+    // tertangkap sebagai id.
+    Route::middleware('can:surat.ubah')->group(function (): void {
+        Route::get('/surat/jenis', [JenisSuratController::class, 'index'])
+            ->name('surat.jenis.index');
+        Route::get('/surat/jenis/tambah', [JenisSuratController::class, 'create'])
+            ->name('surat.jenis.create');
+        Route::post('/surat/jenis', [JenisSuratController::class, 'store'])
+            ->name('surat.jenis.store');
+        Route::get('/surat/jenis/{jenis}/ubah', [JenisSuratController::class, 'edit'])
+            ->name('surat.jenis.edit');
+        Route::put('/surat/jenis/{jenis}', [JenisSuratController::class, 'update'])
+            ->name('surat.jenis.update');
+        Route::post('/surat/jenis/{jenis}/nonaktifkan', [JenisSuratController::class, 'nonaktifkan'])
+            ->name('surat.jenis.nonaktifkan');
+        Route::post('/surat/jenis/{jenis}/aktifkan', [JenisSuratController::class, 'aktifkan'])
+            ->name('surat.jenis.aktifkan');
+        Route::delete('/surat/jenis/{jenis}', [JenisSuratController::class, 'destroy'])
+            ->name('surat.jenis.destroy');
+    });
 });
+
+// Verifikasi keaslian surat untuk publik: tujuan QR di kaki surat
+// cetak, tanpa login. Kode opsional dan bebas garis miring agar kode
+// rusak format apa pun menjawab halaman tidak ditemukan yang sama,
+// bukan 404 bawaan yang berbeda. Sebelum terpasang,
+// InstallerBootstrap mengarahkan rute ini ke /install seperti rute
+// lain; sesudah terpasang ia tidak mengganggunya.
+Route::get('/verifikasi/{kode?}', VerifikasiSuratController::class)
+    ->where('kode', '.*')
+    ->middleware('throttle:verifikasi')
+    ->name('verifikasi-surat');
 
 // Installer sekali jalan; terkunci permanen (403) setelah terpasang.
 // CSRF bawaan grup web tetap aktif, POST dibatasi throttle:installer.
