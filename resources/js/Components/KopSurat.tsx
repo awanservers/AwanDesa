@@ -51,7 +51,7 @@ function BarisKop({ bagian }: { bagian: string[] }) {
  *
  * Ukuran mengikuti lebar wadahnya (container query), bukan layar:
  * di kertas A4 tampil penuh, di kolom pratinjau sempit mengecil
- * utuh tanpa penyeimbang logo yang memakan lebar teks. Baris
+ * utuh dengan penyeimbang logo agar teks tetap di tengah. Baris
  * hierarki tidak pernah nowrap: nama kabupaten/kecamatan/desa
  * yang sangat panjang patah seimbang (text-wrap: balance),
  * bukan meluber keluar kertas.
@@ -96,13 +96,13 @@ export default function KopSurat({ kop }: { kop: Kop }) {
                     <BarisKop bagian={alamat} />
                     <BarisKop bagian={kontak} />
                 </div>
-                {/* Penyeimbang lebar logo agar teks kop tetap di
-                    tengah kertas; di wadah sempit disembunyikan agar
-                    teks tidak terdesak patah. */}
+                {/* Penyeimbang seukuran logo agar blok teks kop
+                    benar-benar di tengah kertas di semua lebar
+                    wadah, sama antara pratinjau sempit dan cetak. */}
                 {kop.logo_url && (
                     <div
                         aria-hidden="true"
-                        className="hidden size-[72px] shrink-0 @min-[30rem]:block"
+                        className="size-12 shrink-0 @min-[30rem]:size-[72px]"
                     />
                 )}
             </div>
