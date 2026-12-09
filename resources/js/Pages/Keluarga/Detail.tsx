@@ -43,7 +43,7 @@ interface DetailKeluarga {
 
 interface DetailProps {
     keluarga: DetailKeluarga;
-    izin: { ubah: boolean; hapus: boolean };
+    izin: { ubah: boolean; hapus: boolean; penduduk_lihat: boolean };
     [key: string]: unknown;
 }
 
@@ -170,12 +170,16 @@ export default function Detail() {
                                 {keluarga.anggota.map((anggota) => (
                                     <TableRow key={anggota.id}>
                                         <TableCell className="font-medium">
-                                            <Link
-                                                href={`/penduduk/${anggota.id}`}
-                                                className="underline-offset-4 hover:underline"
-                                            >
-                                                {anggota.nama}
-                                            </Link>
+                                            {izin.penduduk_lihat ? (
+                                                <Link
+                                                    href={`/penduduk/${anggota.id}`}
+                                                    className="underline-offset-4 hover:underline"
+                                                >
+                                                    {anggota.nama}
+                                                </Link>
+                                            ) : (
+                                                anggota.nama
+                                            )}
                                             {anggota.kepala && (
                                                 <Badge
                                                     variant="secondary"
