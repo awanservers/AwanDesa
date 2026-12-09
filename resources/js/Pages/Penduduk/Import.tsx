@@ -116,7 +116,7 @@ export default function Import() {
         }
         potonganDikirim.current = kunci;
         router.post(
-            `/penduduk/import/${job.id}/potongan/${indeks}`,
+            `/admin/penduduk/import/${job.id}/potongan/${indeks}`,
             {},
             {
                 preserveScroll: true,
@@ -132,7 +132,7 @@ export default function Import() {
 
     function unggah(event: FormEvent) {
         event.preventDefault();
-        form.post('/penduduk/import', { forceFormData: true });
+        form.post('/admin/penduduk/import', { forceFormData: true });
     }
 
     function jalankan() {
@@ -141,7 +141,7 @@ export default function Import() {
         }
         setMenjalankan(true);
         router.post(
-            `/penduduk/import/${job.id}/jalankan`,
+            `/admin/penduduk/import/${job.id}/jalankan`,
             {},
             {
                 preserveScroll: true,
@@ -155,7 +155,7 @@ export default function Import() {
             return;
         }
         setMembatalkan(true);
-        router.delete(`/penduduk/import/${job.id}`, {
+        router.delete(`/admin/penduduk/import/${job.id}`, {
             onFinish: () => setMembatalkan(false),
         });
     }
@@ -176,7 +176,7 @@ export default function Import() {
                     </p>
                 </div>
                 <Link
-                    href="/penduduk"
+                    href="/admin/penduduk"
                     className={buttonVariants({ variant: 'outline' })}
                 >
                     Kembali ke Penduduk
@@ -214,7 +214,7 @@ export default function Import() {
                     maksimal {batas.maks_baris} baris dan {batas.maks_mb} MB.
                 </p>
                 <a
-                    href="/penduduk/import/template"
+                    href="/admin/penduduk/import/template"
                     className={`${buttonVariants({ variant: 'outline' })} mt-3`}
                 >
                     Unduh Template Excel
@@ -617,7 +617,7 @@ export default function Import() {
                                     <TableRow key={item.id}>
                                         <TableCell>
                                             <Link
-                                                href={`/penduduk/import/${item.id}`}
+                                                href={`/admin/penduduk/import/${item.id}`}
                                                 className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                             >
                                                 {item.nama_berkas}
