@@ -659,6 +659,41 @@ class InstallerTest extends TestCase
         }
     }
 
+    public function test_pesan_validasi_kata_sandi_installer_berbahasa_indonesia(): void
+    {
+        $this->pakaiSqlite();
+
+        $this->from('/install')->post('/install', $this->payload([
+            'admin_password' => 'pendek',
+            'admin_password_confirmation' => 'pendek',
+        ]))->assertRedirect('/install')->assertSessionHasErrors('admin_password');
+
+        $pesan = (string) session('errors')->first('admin_password');
+        $this->assertStringContainsString('minimal 10 karakter', $pesan);
+        $this->assertStringNotContainsString('validation.', $pesan);
+    }
+
+    public function test_halaman_depan_sebelum_terpasang_mengarah_ke_installer(): void
+    {
+        // Hosting segar: belum ada .env/APP_KEY dan belum ada berkas
+        // kunci terpasang. Halaman depan tidak boleh error 500
+        // (MissingAppKeyException), melainkan mengarah ke installer.
+        config(['app.key' => '']);
+        $this->app->forgetInstance('encrypter');
+        $this->assertFileDoesNotExist($this->envPath);
+        $this->assertFileDoesNotExist($this->lockPath);
+
+        $this->get('/')->assertRedirect('/install');
+        $this->get('/login')->assertRedirect('/install');
+    }
+
+    public function test_setelah_terpasang_halaman_depan_tidak_mengarah_ke_installer(): void
+    {
+        file_put_contents($this->lockPath, "terpasang\n");
+
+        $this->get('/')->assertRedirect('/login');
+    }
+
     public function test_app_url_tidak_valid_ditolak(): void
     {
         $this->pakaiSqlite();
