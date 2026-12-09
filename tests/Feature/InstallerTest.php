@@ -620,9 +620,11 @@ class InstallerTest extends TestCase
 
     public function test_pemeriksaan_folder_storage_rinci_dan_env_folder_tidak_dapat_ditulis(): void
     {
-        chmod($this->dir, 0555);
+        // Tulis .env dulu, baru kunci foldernya: urutan terbalik gagal
+        // di pengguna non-root (CI) walau lolos sebagai root lokal.
         file_put_contents($this->envPath, "APP_KEY=x\n");
         chmod($this->envPath, 0644);
+        chmod($this->dir, 0555);
 
         try {
             $cek = new ServerCheck(
