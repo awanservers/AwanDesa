@@ -55,9 +55,9 @@ interface DetailProps {
 
 function Baris({ label, nilai }: { label: string; nilai: string }) {
     return (
-        <div className="grid gap-1 border-b border-border py-3 last:border-b-0 sm:grid-cols-3">
+        <div className="grid gap-1 border-b border-border py-3 last:border-b-0 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-6">
             <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
-            <dd className="font-medium break-words sm:col-span-2">{nilai}</dd>
+            <dd className="font-medium break-words">{nilai}</dd>
         </div>
     );
 }
@@ -108,7 +108,7 @@ export default function Detail() {
                             <Badge
                                 variant={
                                     penduduk.status_aktif === 'aktif'
-                                        ? 'secondary'
+                                        ? 'sukses'
                                         : 'outline'
                                 }
                             >
@@ -176,14 +176,14 @@ export default function Detail() {
                         nilai={penduduk.nomor_kk ?? 'Belum terdaftar dalam KK'}
                     />
                     {penduduk.keluarga_id !== null && (
-                        <div className="grid gap-1 border-b border-border py-3 sm:grid-cols-3">
+                        <div className="grid gap-1 border-b border-border py-3 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-6">
                             <dt className="text-sm font-medium text-muted-foreground">
                                 Keluarga
                             </dt>
-                            <dd className="sm:col-span-2">
+                            <dd>
                                 <Link
                                     href={`/keluarga/${penduduk.keluarga_id}`}
-                                    className="font-medium underline-offset-4 hover:underline"
+                                    className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                 >
                                     Lihat data keluarga
                                 </Link>
@@ -236,7 +236,7 @@ export default function Detail() {
                 className="mt-6 rounded-lg border border-border bg-card px-4 text-card-foreground sm:px-6"
             >
                 <h2 className="pt-4 text-lg font-bold">Riwayat Peristiwa</h2>
-                <DaftarRiwayat riwayat={riwayat} />
+                <DaftarRiwayat riwayat={riwayat} kelasKosong="py-6" />
             </section>
 
             <DialogHapus
