@@ -29,14 +29,4 @@ class WilayahPolicy
     {
         return $user->punyaIzin('wilayah.hapus');
     }
-
-    public function ekspor(User $user): bool
-    {
-        return $user->punyaIzin('wilayah.ekspor');
-    }
-
-    public function import(User $user): bool
-    {
-        return $user->punyaIzin('wilayah.import');
-    }
 }
