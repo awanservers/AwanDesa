@@ -36,4 +36,12 @@ class Rw extends Model
     {
         return $this->hasMany(Rt::class);
     }
+
+    /**
+     * @return HasMany<Penduduk, $this>
+     */
+    public function penduduk(): HasMany
+    {
+        return $this->hasMany(Penduduk::class);
+    }
 }
