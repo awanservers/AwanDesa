@@ -76,6 +76,17 @@ class KatalogIzin
                 'ekspor' => 'Ekspor',
             ],
         ],
+        // Modul konten website publik (fase 3): artikel, galeri,
+        // agenda, pengumuman, sambutan, dan sampul beranda.
+        'konten' => [
+            'label' => 'Konten Website',
+            'aksi' => [
+                'lihat' => 'Lihat',
+                'tambah' => 'Tambah',
+                'ubah' => 'Ubah',
+                'hapus' => 'Hapus',
+            ],
+        ],
         'pengaturan' => [
             'label' => 'Pengaturan Desa',
             'aksi' => [
@@ -158,9 +169,13 @@ class KatalogIzin
             'keluarga.lihat',
             'perangkat.lihat',
         ],
-        // Izin khusus website menyusul bersama modulnya; sementara paket
-        // ini memberi akses lihat statistik dan pengaturan desa.
+        // Paket operator konten website publik (fase 3). Peran ini
+        // sudah ada sejak fase 1 sebagai penyiapan, jadi akun yang
+        // sudah memegangnya langsung mendapat izin konten saat
+        // sinkronisasi update berjalan. Hapus konten tetap admin,
+        // mengikuti pola paket lain.
         'operator-website' => [
+            'konten.lihat', 'konten.tambah', 'konten.ubah',
             'statistik.lihat',
             'pengaturan.lihat',
         ],
