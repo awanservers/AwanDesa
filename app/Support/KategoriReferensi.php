@@ -106,6 +106,18 @@ class KategoriReferensi
 
     public static function kode(string $nama): string
     {
+        // Slug polos menyamakan "A+", "A-", dan "A" menjadi "a",
+        // sehingga varian golongan darah +/- tidak pernah tercipta
+        // dan urutan "Tidak Tahu" melompat dari 4 ke 13. Tanda di
+        // akhir nama dikodekan agar kodenya berbeda.
+        $nama = trim($nama);
+        if (str_ends_with($nama, '+')) {
+            return Str::slug(substr($nama, 0, -1)).'-plus';
+        }
+        if (str_ends_with($nama, '-')) {
+            return Str::slug(substr($nama, 0, -1)).'-minus';
+        }
+
         return Str::slug($nama);
     }
 
@@ -171,6 +183,7 @@ class KategoriReferensi
                 );
             }
         }
+
     }
 
     /** Ambil satu kategori baku, buat bila belum ada (untuk factory). */
