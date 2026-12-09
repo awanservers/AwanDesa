@@ -1,8 +1,8 @@
 # Panduan Operator AwanDesa
 
 Panduan tugas harian: data penduduk, keluarga, wilayah,
-perangkat desa, layanan surat, statistik, import Excel, backup,
-dan update.
+perangkat desa, layanan surat, statistik, website publik desa,
+import Excel, backup, dan update.
 Menu yang tampil mengikuti izin akun Anda; bila menu tidak ada,
 akun Anda memang tidak diberi akses ke menu tersebut.
 
@@ -10,6 +10,20 @@ Nomor versi aplikasi terlihat di bagian bawah menu samping.
 Sebutkan nomor ini bila meminta bantuan.
 
 ## Masuk dan keluar
+
+Alamat aplikasi ada dua:
+
+- **Website publik desa** di alamat utama domain, misalnya
+  `https://domain-desa.example/`. Halaman ini terbuka untuk umum
+  tanpa login: beranda, profil, artikel, galeri, agenda,
+  pengumuman, statistik ringkas, dan kontak.
+- **Panel operator** di `https://domain-desa.example/admin`.
+  Di sinilah semua pekerjaan data dilakukan setelah masuk.
+  Halaman masuk tetap di `https://domain-desa.example/login`.
+  Tautan panel lama (misalnya `/penduduk`) otomatis dialihkan ke
+  alamat barunya (`/admin/penduduk`), kecuali `/statistik` yang
+  sekarang halaman statistik publik; statistik panel ada di menu
+  **Statistik** di dalam panel.
 
 - Masuk memakai username dan kata sandi dari admin. Jangan
   memakai akun bersama; tiap operator punya akun sendiri agar
@@ -177,12 +191,59 @@ data aktif saat ini. Angka berubah mengikuti data; bila angka
 terlihat janggal, periksa dulu peristiwa dan status aktif warga
 yang bersangkutan.
 
+## Website publik (menu Konten)
+
+Menu **Konten** di panel mengelola isi website publik desa.
+Menu ini tampil untuk akun berizin konten; peran **Operator
+Website** sudah berisi izin lihat, tambah, dan ubah konten.
+Menghapus konten tetap wilayah admin. Apa pun yang diterbitkan
+di sini dapat dilihat siapa pun di internet tanpa login, jadi
+periksa isinya sebelum terbit dan jangan memuat data pribadi
+warga (NIK, nomor KK, alamat lengkap, foto KTP/KK) pada artikel,
+pengumuman, keterangan galeri, maupun foto yang diunggah.
+
+Bagian-bagian menu Konten:
+
+- **Artikel**: berita dan tulisan desa. Isi judul, kategori,
+  ringkasan, isi artikel, dan foto sampul bila ada. Status
+  **draf** tidak tampil publik; status **terbit** tampil sejak
+  tanggal dan jam terbitnya, jadi tanggal mendatang berarti
+  artikel terjadwal dan belum tampil sampai waktunya.
+- **Kategori**: kategori artikel, dikelola dari tab **Kategori**
+  pada menu Konten (bukan dari halaman artikel dan bukan menu
+  Kategori Master penduduk). Menghapus kategori tidak menghapus
+  artikelnya; artikelnya menjadi tanpa kategori. Menghapus
+  kategori tetap wilayah admin.
+- **Galeri**: foto kegiatan desa beserta keterangan dan urutan
+  tampilnya. Foto yang diunggah di sini memang untuk publik.
+- **Agenda**: kegiatan desa dengan waktu mulai, waktu selesai
+  bila ada, lokasi, dan keterangan. Agenda yang sudah lewat
+  tidak lagi ditonjolkan di beranda publik.
+- **Pengumuman**: pemberitahuan untuk warga dengan masa tampil;
+  pengumuman yang masa tampilnya berakhir tidak tampil publik.
+  Kosongkan batas masa tampil bila pengumuman berlaku tanpa
+  batas di sisi itu.
+- **Sambutan & Sampul**: sambutan kepala desa dan foto sampul
+  yang tampil di beranda publik.
+
+Halaman publik lain terisi otomatis dari data panel dan tidak
+perlu diisi tersendiri: **Profil** dari identitas desa dan
+perangkat desa aktif, **Statistik** hanya angka gabungan
+(jumlah penduduk, keluarga, dusun, dan rincian sejenis, tanpa
+nama atau NIK warga), dan **Kontak** dari alamat, telepon,
+email, serta jam layanan pada Pengaturan Desa. Setelah
+menerbitkan atau mengubah konten, buka alamat publiknya untuk
+memastikan tampilannya benar.
+
 ## Pengaturan desa
 
 Menu **Pengaturan Desa** berisi identitas desa: nama, kecamatan,
 kabupaten/kota, provinsi, kode wilayah, alamat, kode pos, telepon,
-email, website, nama kepala desa, dan logo. Logo berformat PNG,
-JPG, atau WebP. Di menu yang sama diatur kode desa singkat dan
+email, jam layanan kantor desa, website, nama kepala desa, dan
+logo. Jam layanan teks bebas singkat, misalnya
+"Senin-Jumat, 08.00-15.00 WIB", dan tampil pada halaman Kontak
+website publik; kosongkan bila tidak ingin ditampilkan. Logo
+berformat PNG, JPG, atau WebP. Di menu yang sama diatur kode desa singkat dan
 pola nomor surat untuk layanan surat, misalnya pola bawaan
 `{kode}/{nomor_urut}/{kode_desa}/{bulan_romawi}/{tahun}` yang
 menghasilkan nomor seperti `470/001/Ds-Persemakmura/XII/2026`.
@@ -207,8 +268,9 @@ Menu **Akun Pengguna** hanya untuk admin.
 
 - Buat akun per operator dengan peran secukupnya:
   **Operator Kependudukan** untuk data penduduk/keluarga/import,
-  **Operator Surat** untuk layanan surat, peran lain sesuai
-  tugasnya. Izin hapus data kependudukan, backup, dan update
+  **Operator Surat** untuk layanan surat, **Operator Website**
+  untuk menu Konten website publik, peran lain sesuai tugasnya.
+  Izin hapus data kependudukan, hapus konten, backup, dan update
   sengaja tidak termasuk paket operator.
 - Nonaktifkan atau reset kata sandi akun operator yang berhenti
   bertugas pada hari yang sama.
@@ -238,10 +300,14 @@ Menu **Akun Pengguna** hanya untuk admin.
 3. Ikuti proses sampai selesai, jangan menutup halaman.
 4. Setelah selesai, periksa nomor versi di menu samping berubah
    dan halaman utama tampil normal. Data penduduk dan pengaturan
-   lama tetap utuh; fitur baru dari versi tersebut (misalnya menu
-   **Layanan Surat** beserta jenis surat bakunya) langsung
-   tersedia tanpa pemasangan ulang. Beri peran **Operator Surat**
-   kepada operator yang bertugas melayani surat.
+   lama tetap utuh; fitur baru dari versi tersebut langsung
+   tersedia tanpa pemasangan ulang. Pada update ke versi 0.3.0
+   misalnya, alamat utama domain menjadi website publik desa,
+   panel operator pindah ke `/admin` (tautan lama dialihkan
+   otomatis), dan menu **Konten** muncul untuk akun berizin
+   konten; beri peran **Operator Website** kepada operator yang
+   mengelola website. Sambutan, foto sampul, dan jam layanan
+   mulai kosong dan diisi dari menu Konten serta Pengaturan Desa.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan
