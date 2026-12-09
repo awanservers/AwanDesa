@@ -89,7 +89,7 @@ function FormKoreksi({
 
     function kirim(event: FormEvent) {
         event.preventDefault();
-        form.post(`/penduduk/${pendudukId}/peristiwa/${item.id}/koreksi`, {
+        form.post(`/admin/penduduk/${pendudukId}/peristiwa/${item.id}/koreksi`, {
             preserveScroll: true,
             onSuccess: () => {
                 toast.success('Koreksi riwayat berhasil disimpan.');
@@ -232,7 +232,7 @@ export default function Peristiwa() {
                 kepala: string | null;
                 alamat: string | null;
             }>(
-                `/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
+                `/admin/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
             )
                 .then(setHasilKeluarga)
                 .catch(() => setHasilKeluarga([]));
@@ -254,7 +254,7 @@ export default function Peristiwa() {
             rw_id: angka(data.rw_id),
             rt_id: angka(data.rt_id),
         }));
-        form.post(`/penduduk/${penduduk.id}/peristiwa`, {
+        form.post(`/admin/penduduk/${penduduk.id}/peristiwa`, {
             preserveScroll: true,
             onSuccess: (page) => {
                 toast.success('Peristiwa berhasil dicatat.');
@@ -312,7 +312,7 @@ export default function Peristiwa() {
                     </p>
                 </div>
                 <Link
-                    href={`/penduduk/${penduduk.id}`}
+                    href={`/admin/penduduk/${penduduk.id}`}
                     className={buttonVariants({ variant: 'outline' })}
                 >
                     Kembali ke Detail
