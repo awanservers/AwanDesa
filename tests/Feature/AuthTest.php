@@ -19,7 +19,7 @@ class AuthTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/admin')->assertRedirect('/login');
         $this->get('/login')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Auth/Login'));
     }
@@ -34,7 +34,7 @@ class AuthTest extends TestCase
         $this->post('/login', [
             'username' => 'admin.desa',
             'password' => 'sandi-rahasia',
-        ])->assertRedirect('/');
+        ])->assertRedirect('/admin');
 
         $this->assertAuthenticatedAs($user);
     }
@@ -95,7 +95,7 @@ class AuthTest extends TestCase
     {
         $user = User::factory()->admin()->create();
 
-        $this->actingAs($user)->post('/logout')->assertRedirect('/login');
+        $this->actingAs($user)->post('/admin/logout')->assertRedirect('/login');
         $this->assertGuest();
     }
 
@@ -106,7 +106,7 @@ class AuthTest extends TestCase
             'username' => 'op.satu',
         ]);
 
-        $this->actingAs($user)->get('/')
+        $this->actingAs($user)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.username', 'op.satu')
@@ -216,12 +216,12 @@ class AuthTest extends TestCase
         $this->post('/login', [
             'username' => 'operator1',
             'password' => 'sandi-rahasia',
-        ])->assertRedirect('/');
-        $this->get('/')->assertOk();
+        ])->assertRedirect('/admin');
+        $this->get('/admin')->assertOk();
 
         $user->update(['aktif' => false]);
 
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/admin')->assertRedirect('/login');
         $this->assertGuest();
     }
 
@@ -235,7 +235,7 @@ class AuthTest extends TestCase
         $cookie = $user->id.'|token-remember-lama|'.$user->password;
 
         $this->withCookie(Auth::guard()->getRecallerName(), $cookie)
-            ->get('/')
+            ->get('/admin')
             ->assertRedirect('/login');
 
         $this->assertGuest();
