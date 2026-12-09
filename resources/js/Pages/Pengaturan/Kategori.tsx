@@ -166,9 +166,36 @@ export default function KategoriMaster() {
                 </p>
             </div>
 
+            {/* Jangkar ke tiap kelompok: halaman berisi delapan kelompok
+                panjang, jadi operator tidak perlu menggulir dari atas.
+                Satu baris yang bisa digeser mendatar di HP dan menempel
+                di bawah bilah atas saat halaman digulir. */}
+            <nav
+                aria-label="Kelompok kategori"
+                className="sticky top-16 z-20 mt-6 rounded-md border border-border bg-background px-2 py-2"
+            >
+                <ul className="flex gap-1 overflow-x-auto">
+                    {jenis.map((grup) => (
+                        <li key={grup.jenis} className="shrink-0">
+                            <a
+                                href={`#kategori-${grup.jenis}`}
+                                className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap hover:bg-accent hover:text-accent-foreground"
+                            >
+                                {grup.label}
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            </nav>
+
             <div className="mt-6 flex flex-col gap-8">
                 {jenis.map((grup) => (
-                    <section key={grup.jenis} aria-label={grup.label}>
+                    <section
+                        key={grup.jenis}
+                        id={`kategori-${grup.jenis}`}
+                        aria-label={grup.label}
+                        className="scroll-mt-36"
+                    >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="text-lg font-bold">{grup.label}</h2>
                             {izin.ubah && (
@@ -191,7 +218,16 @@ export default function KategoriMaster() {
                                 {grup.kategori.map((kategori) => (
                                     <li
                                         key={kategori.id}
-                                        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
+                                        // Kolom badge dan aksi lebarnya tetap,
+                                        // jadi badge dan tombol Ubah sejajar
+                                        // lurus di semua baris, ada Hapus atau
+                                        // tidak. Di HP aksi turun ke baris
+                                        // kedua dengan kolom yang sama.
+                                        className={
+                                            izin.ubah
+                                                ? 'grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_5rem_16rem]'
+                                                : 'grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 gap-y-2 px-3 py-2'
+                                        }
                                     >
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate font-medium">
@@ -204,9 +240,10 @@ export default function KategoriMaster() {
                                             </span>
                                         </span>
                                         <Badge
+                                            className="w-full"
                                             variant={
                                                 kategori.aktif
-                                                    ? 'secondary'
+                                                    ? 'sukses'
                                                     : 'outline'
                                             }
                                         >
@@ -215,11 +252,12 @@ export default function KategoriMaster() {
                                                 : 'Nonaktif'}
                                         </Badge>
                                         {izin.ubah && (
-                                            <span className="flex flex-wrap gap-1">
+                                            <span className="col-span-2 grid grid-cols-[4rem_7.25rem_4.25rem] gap-1 sm:col-span-1">
                                                 <Button
                                                     type="button"
                                                     variant="outline"
                                                     size="sm"
+                                                    className="w-full"
                                                     onClick={() =>
                                                         bukaUbah(grup, kategori)
                                                     }
@@ -229,8 +267,9 @@ export default function KategoriMaster() {
                                                 {kategori.aktif ? (
                                                     <Button
                                                         type="button"
-                                                        variant="ghost"
+                                                        variant="outline"
                                                         size="sm"
+                                                        className="w-full"
                                                         onClick={() =>
                                                             setTargetKonfirmasi(
                                                                 {
@@ -245,8 +284,9 @@ export default function KategoriMaster() {
                                                 ) : (
                                                     <Button
                                                         type="button"
-                                                        variant="ghost"
+                                                        variant="outline"
                                                         size="sm"
+                                                        className="w-full"
                                                         disabled={memproses}
                                                         onClick={() =>
                                                             ubahAktif(
@@ -259,12 +299,12 @@ export default function KategoriMaster() {
                                                     </Button>
                                                 )}
                                                 {kategori.jumlah_terpakai ===
-                                                    0 && (
+                                                0 ? (
                                                     <Button
                                                         type="button"
-                                                        variant="ghost"
+                                                        variant="destructive-outline"
                                                         size="sm"
-                                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        className="w-full"
                                                         onClick={() =>
                                                             setTargetKonfirmasi(
                                                                 {
@@ -276,6 +316,10 @@ export default function KategoriMaster() {
                                                     >
                                                         Hapus
                                                     </Button>
+                                                ) : (
+                                                    // Slot kosong: tanpa Hapus,
+                                                    // kolom lain tidak bergeser.
+                                                    <span aria-hidden="true" />
                                                 )}
                                             </span>
                                         )}
