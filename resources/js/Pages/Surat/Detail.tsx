@@ -71,7 +71,7 @@ export default function Detail() {
         setMemproses(true);
         setGalatBatal(undefined);
         router.post(
-            `/surat/${surat.id}/batal`,
+            `/admin/surat/${surat.id}/batal`,
             { alasan_batal: alasan },
             {
                 preserveScroll: true,
@@ -127,7 +127,7 @@ export default function Detail() {
             />
 
             <Link
-                href="/surat"
+                href="/admin/surat"
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
                 <ArrowLeftIcon aria-hidden="true" />
@@ -158,14 +158,14 @@ export default function Detail() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Link
-                        href={`/surat/${surat.id}/cetak?dari=arsip`}
+                        href={`/admin/surat/${surat.id}/cetak?dari=arsip`}
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         <PrinterIcon aria-hidden="true" />
                         Cetak Ulang
                     </Link>
                     {izin.tambah && (
-                        <Link href="/surat/buat" className={buttonVariants()}>
+                        <Link href="/admin/surat/buat" className={buttonVariants()}>
                             Buat Surat
                         </Link>
                     )}

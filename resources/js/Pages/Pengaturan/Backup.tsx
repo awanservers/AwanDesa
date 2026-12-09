@@ -88,7 +88,7 @@ export default function Backup() {
         }
         potonganDikirim.current = kunci;
         router.post(
-            `/pengaturan/backup/${pekerjaan.id}/potongan`,
+            `/admin/pengaturan/backup/${pekerjaan.id}/potongan`,
             { kata_sandi: kataSandiBerjalan },
             {
                 preserveScroll: true,
@@ -108,7 +108,7 @@ export default function Backup() {
     function buatBackup(event: FormEvent) {
         event.preventDefault();
         setKataSandiBerjalan(formBuat.data.kata_sandi);
-        formBuat.post('/pengaturan/backup', { preserveScroll: true });
+        formBuat.post('/admin/pengaturan/backup', { preserveScroll: true });
     }
 
     function restore(event: FormEvent) {
@@ -150,7 +150,7 @@ export default function Backup() {
             return;
         }
         setPersenRestore(0);
-        formRestore.post('/pengaturan/backup/restore', {
+        formRestore.post('/admin/pengaturan/backup/restore', {
             forceFormData: true,
             preserveScroll: true,
             onProgress: (kemajuan) =>
@@ -225,7 +225,7 @@ export default function Backup() {
                                 onClick={() => {
                                     setKataSandiBerjalan('');
                                     router.delete(
-                                        `/pengaturan/backup/${pekerjaan.id}`,
+                                        `/admin/pengaturan/backup/${pekerjaan.id}`,
                                         { preserveScroll: true },
                                     );
                                 }}
@@ -368,7 +368,7 @@ export default function Backup() {
                                     </p>
                                 </div>
                                 <a
-                                    href={`/pengaturan/backup/${berkas.nama}/unduh`}
+                                    href={`/admin/pengaturan/backup/${berkas.nama}/unduh`}
                                     className={buttonVariants({ variant: 'outline', size: 'sm' })}
                                 >
                                     Unduh

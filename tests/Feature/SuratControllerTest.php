@@ -82,7 +82,7 @@ class SuratControllerTest extends TestCase
         PerangkatDesa::factory()->sekretarisDesaAktif()->create(['nama' => 'Sekdes Aktif']);
         PerangkatDesa::factory()->create(['nama' => 'Staf Nonaktif', 'status' => 'nonaktif']);
 
-        $this->actingAs($this->operator)->get('/surat/buat')
+        $this->actingAs($this->operator)->get('/admin/surat/buat')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Buat')
@@ -107,14 +107,14 @@ class SuratControllerTest extends TestCase
             'surat.lihat', 'surat.ubah', 'penduduk.lihat',
         ])->create();
 
-        $this->actingAs($bukanPenerbit)->get('/surat/buat')->assertForbidden();
+        $this->actingAs($bukanPenerbit)->get('/admin/surat/buat')->assertForbidden();
         $this->actingAs($bukanPenerbit)
-            ->get('/surat/cari-penduduk?q=Siti')->assertForbidden();
+            ->get('/admin/surat/cari-penduduk?q=Siti')->assertForbidden();
         $this->actingAs($bukanPenerbit)
-            ->postJson('/surat/pratinjau', $this->muatan($penduduk))
+            ->postJson('/admin/surat/pratinjau', $this->muatan($penduduk))
             ->assertForbidden();
         $this->actingAs($bukanPenerbit)
-            ->post('/surat', $this->muatan($penduduk))->assertForbidden();
+            ->post('/admin/surat', $this->muatan($penduduk))->assertForbidden();
 
         $this->assertSame(0, Surat::count());
     }
@@ -125,12 +125,12 @@ class SuratControllerTest extends TestCase
 
         // Operator memegang surat.lihat: setelah terbit langsung
         // diarahkan ke halaman cetak.
-        $this->actingAs($this->operator)->post('/surat', $this->muatan($penduduk, [
+        $this->actingAs($this->operator)->post('/admin/surat', $this->muatan($penduduk, [
             // Tanggal kiriman apa pun tidak pernah dipakai.
             'tanggal_surat' => '2020-01-01',
             'tanggal' => '2020-01-01',
             'diterbitkan_pada' => '2020-01-01 00:00:00',
-        ]))->assertRedirect('/surat/'.Surat::firstOrFail()->id.'/cetak')
+        ]))->assertRedirect('/admin/surat/'.Surat::firstOrFail()->id.'/cetak')
             ->assertSessionHasNoErrors()
             ->assertSessionHas('status');
 
@@ -148,7 +148,7 @@ class SuratControllerTest extends TestCase
         $penduduk = $this->penduduk();
 
         $this->actingAs($this->operator)
-            ->postJson('/surat/pratinjau', $this->muatan($penduduk, [
+            ->postJson('/admin/surat/pratinjau', $this->muatan($penduduk, [
                 'tanggal_surat' => '2020-01-01',
             ]))
             ->assertOk()
@@ -163,7 +163,7 @@ class SuratControllerTest extends TestCase
             ->assertJsonPath('penandatangan.jabatan', 'Kepala Desa');
 
         $isi = $this->actingAs($this->operator)
-            ->postJson('/surat/pratinjau', $this->muatan($penduduk))
+            ->postJson('/admin/surat/pratinjau', $this->muatan($penduduk))
             ->assertOk()->json('isi_html');
         $this->assertStringContainsString('Siti Warga', $isi);
         $this->assertStringContainsString('mengurus KTP', $isi);
@@ -173,7 +173,7 @@ class SuratControllerTest extends TestCase
 
         // Terbit sesudah pratinjau tetap mendapat nomor pertama.
         $this->actingAs($this->operator)
-            ->post('/surat', $this->muatan($penduduk))
+            ->post('/admin/surat', $this->muatan($penduduk))
             ->assertSessionHasNoErrors();
         $this->assertSame(1, Surat::firstOrFail()->nomor_urut);
     }
@@ -186,11 +186,11 @@ class SuratControllerTest extends TestCase
             'isian_tambahan' => ['nama_usaha' => 'Warung Siti'],
         ]);
 
-        $this->actingAs($this->operator)->postJson('/surat/pratinjau', $muatan)
+        $this->actingAs($this->operator)->postJson('/admin/surat/pratinjau', $muatan)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['isian_tambahan.bidang_usaha']);
 
-        $this->actingAs($this->operator)->post('/surat', $muatan)
+        $this->actingAs($this->operator)->post('/admin/surat', $muatan)
             ->assertSessionHasErrors(['isian_tambahan.bidang_usaha']);
         $this->assertSame(0, Surat::count());
     }
@@ -214,7 +214,7 @@ class SuratControllerTest extends TestCase
             'isian_tambahan' => [],
             'penandatangan' => 'an_sekdes',
         ];
-        $this->actingAs($this->operator)->post('/surat', $manual)
+        $this->actingAs($this->operator)->post('/admin/surat', $manual)
             ->assertSessionHasNoErrors();
         $pertama = Surat::firstOrFail();
         $this->assertTrue($pertama->sumber_manual);
@@ -222,7 +222,7 @@ class SuratControllerTest extends TestCase
         $this->assertSame('Sekdes Aktif', $pertama->penandatangan['nama']);
         $this->assertSame('a.n. Kepala Desa', $pertama->penandatangan['keterangan']);
 
-        $this->actingAs($this->operator)->post('/surat', [
+        $this->actingAs($this->operator)->post('/admin/surat', [
             ...$manual,
             'penandatangan' => 'plt',
             'penandatangan_id' => $kaur->id,
@@ -250,7 +250,7 @@ class SuratControllerTest extends TestCase
         // Nama sebagian cocok; status nonaktif ikut tampil agar surat
         // kematian/pindah dapat memilih orangnya, NIK tetap tersamar.
         $hasil = $this->actingAs($this->operator)
-            ->getJson('/surat/cari-penduduk?q=Siti')->assertOk()->json();
+            ->getJson('/admin/surat/cari-penduduk?q=Siti')->assertOk()->json();
         $this->assertCount(2, $hasil);
         // Urut nama: Siti Meninggal sebelum Siti Warga.
         $this->assertSame('320101******0002', $hasil[0]['nik_masked']);
@@ -260,15 +260,15 @@ class SuratControllerTest extends TestCase
 
         // NIK sebagian tidak pernah menjadi oracle.
         $this->actingAs($this->operator)
-            ->getJson('/surat/cari-penduduk?q=3201014912')
+            ->getJson('/admin/surat/cari-penduduk?q=3201014912')
             ->assertOk()->assertExactJson([]);
         $this->actingAs($this->operator)
-            ->getJson('/surat/cari-penduduk?q=0001')
+            ->getJson('/admin/surat/cari-penduduk?q=0001')
             ->assertOk()->assertExactJson([]);
 
         // NIK persis 16 digit cocok untuk pemegang penduduk.lihat.
         $persis = $this->actingAs($this->operator)
-            ->getJson('/surat/cari-penduduk?q=3201014912000001')
+            ->getJson('/admin/surat/cari-penduduk?q=3201014912000001')
             ->assertOk()->json();
         $this->assertCount(1, $persis);
         $this->assertSame('Siti Warga', $persis[0]['nama']);
@@ -277,20 +277,20 @@ class SuratControllerTest extends TestCase
         // hasil nama pun membocorkan id dan status penduduk.
         $tanpaLihat = User::factory()->operatorDenganIzin(['surat.tambah'])->create();
         $this->actingAs($tanpaLihat)
-            ->getJson('/surat/cari-penduduk?q=3201014912000001')
+            ->getJson('/admin/surat/cari-penduduk?q=3201014912000001')
             ->assertForbidden();
         $this->actingAs($tanpaLihat)
-            ->getJson('/surat/cari-penduduk?q=Siti%20Warga')
+            ->getJson('/admin/surat/cari-penduduk?q=Siti%20Warga')
             ->assertForbidden();
 
         // Hasil dibatasi 20.
         $banyak = $this->actingAs($this->operator)
-            ->getJson('/surat/cari-penduduk?q=Warga%20Serupa')
+            ->getJson('/admin/surat/cari-penduduk?q=Warga%20Serupa')
             ->assertOk()->json();
         $this->assertCount(20, $banyak);
 
         // Kata kosong tidak membocorkan daftar penduduk.
-        $this->actingAs($this->operator)->getJson('/surat/cari-penduduk?q=')
+        $this->actingAs($this->operator)->getJson('/admin/surat/cari-penduduk?q=')
             ->assertOk()->assertExactJson([]);
     }
 
@@ -322,7 +322,7 @@ class SuratControllerTest extends TestCase
 
         foreach ($kasus as $timpa) {
             $this->actingAs($this->operator)
-                ->postJson('/surat/pratinjau', $this->muatan($penduduk, $timpa))
+                ->postJson('/admin/surat/pratinjau', $this->muatan($penduduk, $timpa))
                 ->assertUnprocessable();
         }
 
@@ -334,11 +334,11 @@ class SuratControllerTest extends TestCase
                 'alamat_usaha' => 'Jl. Usaha',
             ],
         ]);
-        $this->actingAs($this->operator)->postJson('/surat/pratinjau', $usaha)
+        $this->actingAs($this->operator)->postJson('/admin/surat/pratinjau', $usaha)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['isian_tambahan.nama_usaha']);
         $usaha['isian_tambahan']['nama_usaha'] = true;
-        $this->actingAs($this->operator)->postJson('/surat/pratinjau', $usaha)
+        $this->actingAs($this->operator)->postJson('/admin/surat/pratinjau', $usaha)
             ->assertUnprocessable();
 
         // Manual: kunci asing, nilai non-skalar, dan penduduk_id
@@ -350,14 +350,14 @@ class SuratControllerTest extends TestCase
             'keperluan' => 'administrasi',
             'penandatangan' => 'kepala',
         ];
-        $this->actingAs($this->operator)->postJson('/surat/pratinjau', $manual)
+        $this->actingAs($this->operator)->postJson('/admin/surat/pratinjau', $manual)
             ->assertUnprocessable();
         $manual['isian_manual'] = ['nama' => ['Tamu']];
-        $this->actingAs($this->operator)->postJson('/surat/pratinjau', $manual)
+        $this->actingAs($this->operator)->postJson('/admin/surat/pratinjau', $manual)
             ->assertUnprocessable();
         $manual['isian_manual'] = ['nama' => 'Tamu'];
         $manual['penduduk_id'] = $penduduk->id;
-        $this->actingAs($this->operator)->postJson('/surat/pratinjau', $manual)
+        $this->actingAs($this->operator)->postJson('/admin/surat/pratinjau', $manual)
             ->assertUnprocessable();
 
         $this->assertSame(0, Surat::count());
@@ -369,11 +369,11 @@ class SuratControllerTest extends TestCase
 
         // Domisili untuk yang meninggal ditolak.
         $this->actingAs($this->operator)
-            ->post('/surat', $this->muatan($meninggal))
+            ->post('/admin/surat', $this->muatan($meninggal))
             ->assertSessionHasErrors(['penduduk_id']);
 
         // Surat kematian untuk yang meninggal diterima.
-        $this->actingAs($this->operator)->post('/surat', $this->muatan($meninggal, [
+        $this->actingAs($this->operator)->post('/admin/surat', $this->muatan($meninggal, [
             'jenis_surat_id' => $this->jenis('kematian')->id,
             'isian_tambahan' => [
                 'tanggal_meninggal' => '2026-12-08',
@@ -386,7 +386,7 @@ class SuratControllerTest extends TestCase
         $this->jenis('domisili')->update(['aktif' => false]);
         $aktif = $this->penduduk(['nik' => '3201014912000009', 'nama' => 'Warga Aktif']);
         $this->actingAs($this->operator)
-            ->post('/surat', $this->muatan($aktif))
+            ->post('/admin/surat', $this->muatan($aktif))
             ->assertSessionHasErrors(['jenis_surat_id']);
         $this->assertSame(1, Surat::count());
     }
@@ -399,18 +399,18 @@ class SuratControllerTest extends TestCase
         $penerbitSaja = User::factory()->operatorDenganIzin(['surat.tambah'])->create();
 
         $pratinjau = $this->actingAs($penerbitSaja)
-            ->postJson('/surat/pratinjau', $this->muatan($penduduk))
+            ->postJson('/admin/surat/pratinjau', $this->muatan($penduduk))
             ->assertForbidden();
         $pratinjau->assertDontSee($penduduk->nik);
         $pratinjau->assertDontSee('Siti Warga');
 
         // Id yang tidak ada pun 403 yang sama, bukan oracle keberadaan.
-        $this->actingAs($penerbitSaja)->postJson('/surat/pratinjau', $this->muatan($penduduk, [
+        $this->actingAs($penerbitSaja)->postJson('/admin/surat/pratinjau', $this->muatan($penduduk, [
             'penduduk_id' => 99999,
         ]))->assertForbidden();
 
         $store = $this->actingAs($penerbitSaja)
-            ->post('/surat', $this->muatan($penduduk))
+            ->post('/admin/surat', $this->muatan($penduduk))
             ->assertForbidden();
         $store->assertDontSee($penduduk->nik);
         $this->assertSame(0, Surat::count());
@@ -426,9 +426,9 @@ class SuratControllerTest extends TestCase
             'penandatangan' => 'kepala',
             'penandatangan_id' => null,
         ];
-        $this->actingAs($penerbitSaja)->postJson('/surat/pratinjau', $manual)
+        $this->actingAs($penerbitSaja)->postJson('/admin/surat/pratinjau', $manual)
             ->assertOk()->assertJsonPath('nama_warga', 'Tamu Belum Tercatat');
-        $this->actingAs($penerbitSaja)->post('/surat', $manual)
+        $this->actingAs($penerbitSaja)->post('/admin/surat', $manual)
             ->assertSessionHasNoErrors();
         $this->assertSame(1, Surat::count());
         $this->assertTrue(Surat::firstOrFail()->sumber_manual);
@@ -459,7 +459,7 @@ class SuratControllerTest extends TestCase
         $pesan = [];
         foreach ([$meninggal->nik, $pindah->nik] as $nik) {
             $respons = $this->actingAs($penerbitSaja)
-                ->postJson('/surat/pratinjau', $muatanManual($nik))
+                ->postJson('/admin/surat/pratinjau', $muatanManual($nik))
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors(['isian_manual.nik']);
             $pesan[] = $respons->json('errors.isian_manual\.nik.0')
@@ -471,13 +471,13 @@ class SuratControllerTest extends TestCase
         $this->assertStringNotContainsString('tercatat', $pesan[0]);
 
         // Store memakai pesan generik yang sama.
-        $this->actingAs($penerbitSaja)->post('/surat', $muatanManual($meninggal->nik))
+        $this->actingAs($penerbitSaja)->post('/admin/surat', $muatanManual($meninggal->nik))
             ->assertSessionHasErrors(['isian_manual.nik' => $pesan[0]]);
         $this->assertSame(0, Surat::count());
 
         // Pemegang penduduk.lihat tetap mendapat detail statusnya.
         $detail = $this->actingAs($this->operator)
-            ->postJson('/surat/pratinjau', $muatanManual($meninggal->nik))
+            ->postJson('/admin/surat/pratinjau', $muatanManual($meninggal->nik))
             ->assertUnprocessable();
         $pesanDetail = $detail->json('errors')['isian_manual.nik'][0];
         $this->assertStringContainsString('meninggal dunia', $pesanDetail);

@@ -1,7 +1,7 @@
 # Panduan Instalasi AwanDesa di cPanel / DirectAdmin
 
 AwanDesa dipasang dari satu berkas zip rilis, misalnya
-`AwanDesa-v0.2.4.zip`. Server tidak memerlukan Node, Composer, atau
+`AwanDesa-v0.3.0.zip`. Server tidak memerlukan Node, Composer, atau
 queue worker. Semua kebutuhan aplikasi sudah ada di dalam zip.
 
 Waktu pemasangan sekitar 15 menit bila database dan domain sudah
@@ -43,7 +43,7 @@ aplikasi lain.
 1. Buka **File Manager**, masuk ke folder `public_html` domain yang
    akan dipakai. Untuk subdomain, masuk ke folder document root
    subdomain tersebut.
-2. Unggah `AwanDesa-v0.2.4.zip`, lalu ekstrak di folder itu
+2. Unggah `AwanDesa-v0.3.0.zip`, lalu ekstrak di folder itu
    (klik kanan, **Extract**). Setelah ekstrak, folder berisi antara
    lain `app`, `public`, `storage`, `vendor`, dan `.htaccess`.
    Hapus berkas zip setelah ekstrak selesai.
@@ -153,26 +153,43 @@ database karena `.env` sempat terbuka. Periksa juga
 `https://domain-desa.example/install` menjawab 403 dan berkas
 `storage/app/token-pemasangan.txt` sudah terhapus di File Manager.
 
-1. Masuk dengan akun admin. Halaman utama (Beranda/Dashboard)
-   harus tampil, dan nomor versi aplikasi terlihat di bagian bawah
-   menu samping, misalnya "AwanDesa versi 0.2.4".
+Alamat utama domain adalah website publik desa yang terbuka
+tanpa login, sedangkan panel operator ada di bawah `/admin` dan
+halaman masuk di `/login`:
+
+1. Buka `https://domain-desa.example/` dan pastikan beranda
+   website publik desa tampil dengan nama desa Anda. Lalu masuk
+   lewat `https://domain-desa.example/login` dengan akun admin;
+   panel operator di `https://domain-desa.example/admin` harus
+   tampil (Beranda/Dashboard), dan nomor versi aplikasi terlihat
+   di bagian bawah menu samping, misalnya "AwanDesa versi 0.3.0".
 2. Buka menu **Wilayah** dan buat dusun pertama, atau buka
    **Penduduk**, lalu **Import**, unduh template Excel resmi, dan
    coba import data contoh dari template tersebut.
 3. Buka **Pengaturan Desa**, lengkapi identitas (termasuk kode pos
-   dan kode desa singkat untuk kop dan nomor surat) dan unggah
-   logo bila ada. Logo harus tampil setelah disimpan.
+   dan kode desa singkat untuk kop dan nomor surat, serta jam
+   layanan kantor desa untuk halaman Kontak website publik) dan
+   unggah logo bila ada. Logo harus tampil setelah disimpan.
 4. Buka menu **Layanan Surat** dan pastikan delapan jenis surat
    baku tampil. Cara membuat, mencetak, dan mengarsipkan surat
    ada pada panduan operator.
-5. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
+5. Buka menu **Konten** dan isi sambutan kepala desa serta foto
+   sampul beranda pada bagian **Sambutan & Sampul**, lalu periksa
+   tampilannya di alamat publik. Artikel, galeri, agenda, dan
+   pengumuman dikelola dari menu yang sama; cara pakainya ada
+   pada panduan operator bagian website publik.
+6. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
    backup, unduh berkasnya, dan simpan di luar server. Lakukan ini
    sebelum data warga asli dimasukkan.
 
 ## Setelah terpasang
 
 - Buat akun terpisah untuk tiap operator di menu **Akun Pengguna**
-  dengan peran secukupnya. Jangan berbagi akun admin.
+  dengan peran secukupnya, misalnya **Operator Website** untuk
+  pengelola menu Konten website publik. Jangan berbagi akun admin.
+- Ingatkan operator bahwa alamat utama domain adalah website
+  publik; pekerjaan data dilakukan di panel `/admin` setelah
+  masuk lewat `/login`.
 - Backup berkala dari menu **Backup & Restore**. Berkas backup
   terenkripsi kata sandi dan tidak memuat `.env`.
 - Update aplikasi dilakukan admin lewat menu **Update Aplikasi**

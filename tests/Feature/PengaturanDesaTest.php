@@ -38,10 +38,10 @@ class PengaturanDesaTest extends TestCase
 
     public function test_tamu_dan_operator_tanpa_izin_lihat_ditolak(): void
     {
-        $this->get('/pengaturan/desa')->assertRedirect('/login');
+        $this->get('/admin/pengaturan/desa')->assertRedirect('/login');
 
         $operator = User::factory()->operatorDenganIzin(['pengaturan.ubah'])->create();
-        $this->actingAs($operator)->get('/pengaturan/desa')->assertForbidden();
+        $this->actingAs($operator)->get('/admin/pengaturan/desa')->assertForbidden();
     }
 
     public function test_operator_lihat_saja_dapat_melihat_tetapi_tidak_mengubah(): void
@@ -50,7 +50,7 @@ class PengaturanDesaTest extends TestCase
         PengaturanDesa::factory()->create(['nama_desa' => 'Sukamaju']);
         $operator = User::factory()->operatorDenganIzin(['pengaturan.lihat'])->create();
 
-        $this->actingAs($operator)->get('/pengaturan/desa')
+        $this->actingAs($operator)->get('/admin/pengaturan/desa')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengaturan/Desa')
@@ -63,7 +63,7 @@ class PengaturanDesaTest extends TestCase
                 )
                 ->where('dapat_ubah', false));
 
-        $this->actingAs($operator)->post('/pengaturan/desa', $this->identitas())
+        $this->actingAs($operator)->post('/admin/pengaturan/desa', $this->identitas())
             ->assertForbidden();
     }
 
@@ -82,15 +82,15 @@ class PengaturanDesaTest extends TestCase
         $data['versi_terpasang'] = '9.9.9';
         $data['logo_path'] = 'logo/sisipan.png';
 
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
-            ->assertRedirect('/pengaturan/desa')
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+            ->assertRedirect('/admin/pengaturan/desa')
             ->assertSessionHas('status');
 
         $pengaturan->refresh();
         $this->assertSame('Sukamaju', $pengaturan->nama_desa);
         $this->assertSame('Budi Santoso', $pengaturan->nama_kepala_desa);
         $this->assertTrue($pengaturan->terpasang_at->equalTo($terpasangAt));
-        $this->assertSame('0.2.4', $pengaturan->versi_terpasang);
+        $this->assertSame('0.3.0', $pengaturan->versi_terpasang);
         $this->assertNull($pengaturan->logo_path);
         $this->assertDatabaseCount('pengaturan_desa', 1);
         $this->assertDatabaseHas('audit_log', [
@@ -107,7 +107,7 @@ class PengaturanDesaTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/pengaturan/desa', [
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', [
             'nama_desa' => '',
             'kecamatan' => str_repeat('a', 101),
             'kabupaten' => 'Bogor',
@@ -133,8 +133,8 @@ class PengaturanDesaTest extends TestCase
         $data['kode_desa_singkat'] = 'Ds-Skm';
         $data['pola_nomor_surat'] = '{kode}/{nomor_urut}/{tahun}';
 
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
-            ->assertRedirect('/pengaturan/desa')
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+            ->assertRedirect('/admin/pengaturan/desa')
             ->assertSessionHasNoErrors();
 
         $pengaturan = PengaturanDesa::current();
@@ -154,8 +154,8 @@ class PengaturanDesaTest extends TestCase
         $data['kode_desa_singkat'] = '';
         $data['pola_nomor_surat'] = '';
 
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
-            ->assertRedirect('/pengaturan/desa')
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+            ->assertRedirect('/admin/pengaturan/desa')
             ->assertSessionHasNoErrors();
 
         $pengaturan = PengaturanDesa::current();
@@ -177,14 +177,14 @@ class PengaturanDesaTest extends TestCase
         $data['kode_desa_singkat'] = 'Ds/Skm';
         // Tanpa {nomor_urut} nomor surat akan berulang.
         $data['pola_nomor_surat'] = '{kode}/{tahun}';
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors([
                 'kode_pos', 'kode_desa_singkat', 'pola_nomor_surat',
             ]);
 
         $data = $this->identitas();
         $data['pola_nomor_surat'] = '{nomor_urut}/{acak}';
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors('pola_nomor_surat');
 
         $pesan = (string) session('errors')->first('pola_nomor_surat');
@@ -195,7 +195,7 @@ class PengaturanDesaTest extends TestCase
         foreach (['{nomor_urut', '{nomor_urut}}', '{{nomor_urut}'] as $polaRusak) {
             $data = $this->identitas();
             $data['pola_nomor_surat'] = $polaRusak;
-            $this->actingAs($admin)->post('/pengaturan/desa', $data)
+            $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
                 ->assertSessionHasErrors('pola_nomor_surat');
         }
     }
@@ -210,8 +210,8 @@ class PengaturanDesaTest extends TestCase
         $data = $this->identitas();
         $data['logo'] = UploadedFile::fake()->image('logo desa.png', 120, 120);
 
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
-            ->assertRedirect('/pengaturan/desa');
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+            ->assertRedirect('/admin/pengaturan/desa');
 
         $pengaturan->refresh();
         $this->assertNotNull($pengaturan->logo_path);
@@ -231,15 +231,15 @@ class PengaturanDesaTest extends TestCase
 
         $data = $this->identitas();
         $data['logo'] = UploadedFile::fake()->create('logo.php', 10, 'application/x-php');
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors('logo');
 
         $data['logo'] = UploadedFile::fake()->image('logo.svg', 10, 10);
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors('logo');
 
         $data['logo'] = UploadedFile::fake()->image('besar.png', 10, 10)->size(2049);
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors('logo');
 
         $this->assertSame('logo/lama.png', PengaturanDesa::current()->logo_path);
@@ -255,14 +255,14 @@ class PengaturanDesaTest extends TestCase
 
         // Penyimpanan pertama menaikkan versi; yang kedua memakai versi
         // dasar lama sehingga harus ditolak di dalam transaksi.
-        $this->actingAs($admin)->post('/pengaturan/desa', $this->identitas())
-            ->assertRedirect('/pengaturan/desa')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $this->identitas())
+            ->assertRedirect('/admin/pengaturan/desa')->assertSessionHasNoErrors();
         $this->assertSame(2, PengaturanDesa::current()->versi);
 
         $data = $this->identitas();
         $data['nama_desa'] = 'Nama Penimpa';
         $data['logo'] = UploadedFile::fake()->image('baru.png', 60, 60);
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors('pengaturan');
 
         $pengaturan = PengaturanDesa::current();
@@ -280,7 +280,7 @@ class PengaturanDesaTest extends TestCase
 
         $data = $this->identitas();
         $data['logo'] = UploadedFile::fake()->image('lebar.png', 2001, 10);
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
             ->assertSessionHasErrors('logo');
     }
 
@@ -294,8 +294,8 @@ class PengaturanDesaTest extends TestCase
             $data = $this->identitas();
             $data['versi_dasar'] = $index + 1;
             $data['logo'] = $this->berkasGambar($format, 40, 40);
-            $this->actingAs($admin)->post('/pengaturan/desa', $data)
-                ->assertRedirect('/pengaturan/desa')->assertSessionHasNoErrors();
+            $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+                ->assertRedirect('/admin/pengaturan/desa')->assertSessionHasNoErrors();
             $path = PengaturanDesa::current()->logo_path;
             $this->assertStringEndsWith(".{$format}", (string) $path);
             Storage::disk('public')->assertExists($path);
@@ -313,8 +313,8 @@ class PengaturanDesaTest extends TestCase
 
         $data = $this->identitas();
         $data['logo'] = $this->berkasGambar('png', 40, 40, '<?php echo "sisipan";');
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
-            ->assertRedirect('/pengaturan/desa')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+            ->assertRedirect('/admin/pengaturan/desa')->assertSessionHasNoErrors();
 
         $isi = Storage::disk('public')->get(PengaturanDesa::current()->logo_path);
         $this->assertStringNotContainsString('sisipan', $isi);
@@ -348,8 +348,8 @@ class PengaturanDesaTest extends TestCase
         $data = $this->identitas();
         $data['hapus_logo'] = true;
 
-        $this->actingAs($admin)->post('/pengaturan/desa', $data)
-            ->assertRedirect('/pengaturan/desa');
+        $this->actingAs($admin)->post('/admin/pengaturan/desa', $data)
+            ->assertRedirect('/admin/pengaturan/desa');
 
         $this->assertNull(PengaturanDesa::current()->logo_path);
         Storage::disk('public')->assertMissing('logo/lama.png');

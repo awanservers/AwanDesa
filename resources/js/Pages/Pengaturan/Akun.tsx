@@ -129,9 +129,9 @@ export default function Akun() {
             },
         };
         if (sedangDiubah) {
-            form.put(`/pengaturan/akun/${sedangDiubah.id}`, pilihan);
+            form.put(`/admin/pengaturan/akun/${sedangDiubah.id}`, pilihan);
         } else {
-            form.post('/pengaturan/akun', pilihan);
+            form.post('/admin/pengaturan/akun', pilihan);
         }
     }
 

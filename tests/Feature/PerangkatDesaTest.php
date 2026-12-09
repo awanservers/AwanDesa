@@ -23,7 +23,7 @@ class PerangkatDesaTest extends TestCase
     {
         PerangkatDesa::factory()->kepalaDesaAktif()->create();
         $this->actingAs(User::factory()->admin()->create())
-            ->post('/perangkat', ['jabatan' => 'Kepala Desa', 'nama' => 'Lain', 'mulai' => now()])
+            ->post('/admin/perangkat', ['jabatan' => 'Kepala Desa', 'nama' => 'Lain', 'mulai' => now()])
             ->assertSessionHasErrors('jabatan');
     }
 
@@ -32,14 +32,14 @@ class PerangkatDesaTest extends TestCase
         $this->withoutVite();
         $perangkat = PerangkatDesa::factory()->create(['foto' => 'perangkat/foto/x.jpg']);
 
-        $this->get('/perangkat')->assertRedirect('/login');
+        $this->get('/admin/perangkat')->assertRedirect('/login');
 
         $tanpaLihat = User::factory()->operatorDenganIzin(['perangkat.tambah'])->create();
-        $this->actingAs($tanpaLihat)->get('/perangkat')->assertForbidden();
-        $this->actingAs($tanpaLihat)->get("/perangkat/{$perangkat->id}/foto")->assertForbidden();
+        $this->actingAs($tanpaLihat)->get('/admin/perangkat')->assertForbidden();
+        $this->actingAs($tanpaLihat)->get("/admin/perangkat/{$perangkat->id}/foto")->assertForbidden();
 
         $lihatSaja = User::factory()->operatorDenganIzin(['perangkat.lihat'])->create();
-        $this->actingAs($lihatSaja)->get('/perangkat')
+        $this->actingAs($lihatSaja)->get('/admin/perangkat')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Perangkat/Index')
@@ -47,23 +47,23 @@ class PerangkatDesaTest extends TestCase
                 ->where('izin.tambah', false)
                 ->where('izin.ubah', false)
                 ->where('izin.hapus', false));
-        $this->actingAs($lihatSaja)->post('/perangkat', [
+        $this->actingAs($lihatSaja)->post('/admin/perangkat', [
             'jabatan' => 'Staf', 'nama' => 'Baru', 'mulai' => '2026-01-01',
         ])->assertForbidden();
-        $this->actingAs($lihatSaja)->put("/perangkat/{$perangkat->id}", [
+        $this->actingAs($lihatSaja)->put("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Staf', 'nama' => 'Baru', 'mulai' => '2026-01-01', 'versi' => 1,
         ])->assertForbidden();
-        $this->actingAs($lihatSaja)->delete("/perangkat/{$perangkat->id}", [
+        $this->actingAs($lihatSaja)->delete("/admin/perangkat/{$perangkat->id}", [
             'alasan_hapus' => 'data ganda',
         ])->assertForbidden();
-        $this->actingAs($lihatSaja)->get('/perangkat/cari-penduduk?q=a')->assertForbidden();
+        $this->actingAs($lihatSaja)->get('/admin/perangkat/cari-penduduk?q=a')->assertForbidden();
     }
 
     public function test_crud_perangkat_audit_dan_kunci_versi(): void
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => '  Kaur   Keuangan ',
             'jabatan_tunggal' => true,
             'nama' => '  Sari  ',
@@ -71,7 +71,7 @@ class PerangkatDesaTest extends TestCase
             'selesai' => '2031-01-01',
             'status' => 'aktif',
             'urutan' => 5,
-        ])->assertRedirect('/perangkat')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/perangkat')->assertSessionHasNoErrors();
 
         $perangkat = PerangkatDesa::firstOrFail();
         $this->assertSame('Kaur Keuangan', $perangkat->jabatan);
@@ -83,18 +83,18 @@ class PerangkatDesaTest extends TestCase
         ]);
 
         // Versi basi ditolak, data tidak berubah.
-        $this->actingAs($admin)->put("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Kaur Keuangan', 'jabatan_tunggal' => true,
             'nama' => 'Sari Baru', 'mulai' => '2025-01-01',
             'status' => 'aktif', 'versi' => 99,
         ])->assertSessionHasErrors('versi');
         $this->assertSame('Sari', $perangkat->fresh()->nama);
 
-        $this->actingAs($admin)->put("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Kaur Keuangan', 'jabatan_tunggal' => true,
             'nama' => 'Sari Baru', 'mulai' => '2025-01-01',
             'selesai' => '2030-12-31', 'status' => 'nonaktif', 'versi' => 1,
-        ])->assertRedirect('/perangkat')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/perangkat')->assertSessionHasNoErrors();
         $perangkat->refresh();
         $this->assertSame('nonaktif', $perangkat->status);
         $this->assertSame(2, $perangkat->versi);
@@ -102,14 +102,14 @@ class PerangkatDesaTest extends TestCase
 
         // Nonaktif tetap tampil sebagai riwayat.
         $this->withoutVite();
-        $this->actingAs($admin)->get('/perangkat?status=nonaktif')
+        $this->actingAs($admin)->get('/admin/perangkat?status=nonaktif')
             ->assertInertia(fn (Assert $page) => $page->has('perangkat', 1));
-        $this->actingAs($admin)->get('/perangkat?status=aktif')
+        $this->actingAs($admin)->get('/admin/perangkat?status=aktif')
             ->assertInertia(fn (Assert $page) => $page->has('perangkat', 0));
 
-        $this->actingAs($admin)->delete("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->delete("/admin/perangkat/{$perangkat->id}", [
             'alasan_hapus' => 'data ganda', 'versi' => 2,
-        ])->assertRedirect('/perangkat');
+        ])->assertRedirect('/admin/perangkat');
         $this->assertSoftDeleted('perangkat_desa', ['id' => $perangkat->id]);
         $this->assertDatabaseHas('audit_log', ['aksi' => 'perangkat_dihapus']);
     }
@@ -122,7 +122,7 @@ class PerangkatDesaTest extends TestCase
         ]);
 
         // Jabatan boleh banyak: dua aktif dengan jabatan sama diterima.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'kepala dusun', 'jabatan_tunggal' => false,
             'nama' => 'Dua', 'mulai' => '2025-01-01', 'status' => 'aktif',
         ])->assertSessionHasNoErrors();
@@ -130,7 +130,7 @@ class PerangkatDesaTest extends TestCase
         // Mengubah salah satunya menjadi tunggal saat jabatan sama
         // masih aktif dipegang orang lain ditolak.
         $kedua = PerangkatDesa::where('nama', 'Dua')->firstOrFail();
-        $this->actingAs($admin)->put("/perangkat/{$kedua->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$kedua->id}", [
             'jabatan' => 'Kepala Dusun', 'jabatan_tunggal' => true,
             'nama' => 'Dua', 'mulai' => '2025-01-01', 'status' => 'aktif',
             'versi' => $kedua->versi,
@@ -138,20 +138,20 @@ class PerangkatDesaTest extends TestCase
 
         // Sekretaris Desa selalu tunggal walau formulir bilang boleh banyak.
         PerangkatDesa::factory()->sekretarisDesaAktif()->create();
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => ' sekretaris  desa ', 'jabatan_tunggal' => false,
             'nama' => 'Lain', 'mulai' => '2025-01-01', 'status' => 'aktif',
         ])->assertSessionHasErrors('jabatan');
 
         // Riwayat nonaktif jabatan tunggal boleh dicatat, tetapi
         // mengaktifkannya kembali saat jabatan terisi ditolak.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Sekretaris Desa', 'jabatan_tunggal' => true,
             'nama' => 'Mantan', 'mulai' => '2019-01-01',
             'selesai' => '2024-12-31', 'status' => 'nonaktif',
         ])->assertSessionHasNoErrors();
         $mantan = PerangkatDesa::where('nama', 'Mantan')->firstOrFail();
-        $this->actingAs($admin)->put("/perangkat/{$mantan->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$mantan->id}", [
             'jabatan' => 'Sekretaris Desa', 'jabatan_tunggal' => true,
             'nama' => 'Mantan', 'mulai' => '2019-01-01', 'status' => 'aktif',
             'versi' => $mantan->versi,
@@ -180,17 +180,17 @@ class PerangkatDesaTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf', 'nama' => 'A', 'mulai' => '2025-06-01',
             'selesai' => '2025-01-01', 'status' => 'aktif',
         ])->assertSessionHasErrors('selesai');
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf', 'nama' => 'A', 'mulai' => '2025-06-01',
             'status' => 'cuti',
         ])->assertSessionHasErrors('status');
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => '', 'nama' => '', 'mulai' => 'bukan-tanggal',
         ])->assertSessionHasErrors(['jabatan', 'nama', 'mulai']);
     }
@@ -202,13 +202,13 @@ class PerangkatDesaTest extends TestCase
         $akun = User::factory()->operator()->create();
 
         // Tanpa tautan sama sekali diterima.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf Umum', 'jabatan_tunggal' => false,
             'nama' => 'Tanpa Tautan', 'mulai' => '2025-01-01',
         ])->assertSessionHasNoErrors();
 
         // Dengan tautan penduduk dan akun diterima.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kasi Pelayanan', 'jabatan_tunggal' => true,
             'nama' => 'Budi Warga', 'mulai' => '2025-01-01',
             'penduduk_id' => $penduduk->id, 'user_id' => $akun->id,
@@ -218,13 +218,13 @@ class PerangkatDesaTest extends TestCase
         $this->assertSame($akun->id, $terhubung->user_id);
 
         // Satu akun hanya untuk satu perangkat aktif.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf Lain', 'jabatan_tunggal' => false,
             'nama' => 'Peniru', 'mulai' => '2025-01-01', 'user_id' => $akun->id,
         ])->assertSessionHasErrors('user_id');
 
         // Akun yang sama pada riwayat nonaktif diterima.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kasi Pelayanan', 'jabatan_tunggal' => true,
             'nama' => 'Budi Warga', 'mulai' => '2019-01-01',
             'selesai' => '2024-12-31', 'status' => 'nonaktif',
@@ -232,18 +232,18 @@ class PerangkatDesaTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         // Tautan ke data yang tidak ada ditolak.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf', 'nama' => 'X', 'mulai' => '2025-01-01',
             'penduduk_id' => 99999,
         ])->assertSessionHasErrors('penduduk_id');
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf', 'nama' => 'X', 'mulai' => '2025-01-01',
             'user_id' => 99999,
         ])->assertSessionHasErrors('user_id');
 
         // Akun nonaktif tidak dapat ditautkan ke perangkat aktif.
         $akunMati = User::factory()->operator()->create(['aktif' => false]);
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Staf', 'nama' => 'X', 'mulai' => '2025-01-01',
             'user_id' => $akunMati->id,
         ])->assertSessionHasErrors('user_id');
@@ -255,7 +255,7 @@ class PerangkatDesaTest extends TestCase
         Penduduk::factory()->create(['nama' => 'Budi Warga']);
         Penduduk::factory()->create(['nama' => 'Ani Warga', 'status_aktif' => 'pindah']);
 
-        $respons = $this->actingAs($admin)->getJson('/perangkat/cari-penduduk?q=Budi');
+        $respons = $this->actingAs($admin)->getJson('/admin/perangkat/cari-penduduk?q=Budi');
         $respons->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.nama', 'Budi Warga');
         $this->assertArrayNotHasKey('nik', $respons->json('0'));
@@ -267,7 +267,7 @@ class PerangkatDesaTest extends TestCase
         Storage::fake('public');
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kaur Umum', 'jabatan_tunggal' => true,
             'nama' => 'Berfoto', 'mulai' => '2025-01-01',
             'foto' => UploadedFile::fake()->image('foto.jpg', 100, 100),
@@ -279,11 +279,11 @@ class PerangkatDesaTest extends TestCase
         Storage::disk('public')->assertMissing($perangkat->foto);
 
         $lihat = User::factory()->operatorDenganIzin(['perangkat.lihat'])->create();
-        $this->actingAs($lihat)->get("/perangkat/{$perangkat->id}/foto")->assertOk();
+        $this->actingAs($lihat)->get("/admin/perangkat/{$perangkat->id}/foto")->assertOk();
 
         // Ganti lalu hapus foto lewat formulir ubah.
         $fotoLama = $perangkat->foto;
-        $this->actingAs($admin)->post("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->post("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Kaur Umum', 'jabatan_tunggal' => true,
             'nama' => 'Berfoto', 'mulai' => '2025-01-01', 'status' => 'aktif',
             'versi' => $perangkat->versi,
@@ -294,13 +294,13 @@ class PerangkatDesaTest extends TestCase
         Storage::disk('privat')->assertMissing($fotoLama);
         Storage::disk('privat')->assertExists($perangkat->foto);
 
-        $this->actingAs($admin)->post("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->post("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Kaur Umum', 'jabatan_tunggal' => true,
             'nama' => 'Berfoto', 'mulai' => '2025-01-01', 'status' => 'aktif',
             'versi' => $perangkat->versi, 'hapus_foto' => true,
         ])->assertSessionHasNoErrors();
         $this->assertNull($perangkat->fresh()->foto);
-        $this->actingAs($lihat)->get("/perangkat/{$perangkat->id}/foto")->assertNotFound();
+        $this->actingAs($lihat)->get("/admin/perangkat/{$perangkat->id}/foto")->assertNotFound();
     }
 
     public function test_kepala_desa_aktif_mengisi_nama_penandatangan_pengaturan(): void
@@ -310,28 +310,28 @@ class PerangkatDesaTest extends TestCase
 
         // Mencatat riwayat mantan kepala desa tidak menghapus nama
         // penandatangan yang sudah terisi.
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kepala Desa', 'nama' => 'Mantan Kepala',
             'mulai' => '2019-01-01', 'selesai' => '2024-12-31',
             'status' => 'nonaktif',
         ])->assertSessionHasNoErrors();
         $this->assertSame('Nama Lama', PengaturanDesa::current()->nama_kepala_desa);
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kepala Desa', 'nama' => 'Joko Kepala',
             'mulai' => '2025-01-01', 'status' => 'aktif',
         ])->assertSessionHasNoErrors();
         $this->assertSame('Joko Kepala', PengaturanDesa::current()->nama_kepala_desa);
 
         $kepala = PerangkatDesa::where('nama', 'Joko Kepala')->firstOrFail();
-        $this->actingAs($admin)->put("/perangkat/{$kepala->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$kepala->id}", [
             'jabatan' => 'Kepala Desa', 'nama' => 'Joko Kepala, S.IP',
             'mulai' => '2025-01-01', 'status' => 'aktif', 'versi' => $kepala->versi,
         ])->assertSessionHasNoErrors();
         $this->assertSame('Joko Kepala, S.IP', PengaturanDesa::current()->nama_kepala_desa);
 
         $kepala->refresh();
-        $this->actingAs($admin)->put("/perangkat/{$kepala->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$kepala->id}", [
             'jabatan' => 'Kepala Desa', 'nama' => 'Joko Kepala, S.IP',
             'mulai' => '2025-01-01', 'selesai' => '2030-12-31',
             'status' => 'nonaktif', 'versi' => $kepala->versi,
@@ -344,7 +344,7 @@ class PerangkatDesaTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kepala Dusun', 'jabatan_tunggal' => false,
             'nama' => 'Satu', 'mulai' => '2025-01-01',
         ])->assertSessionHasNoErrors();
@@ -356,7 +356,7 @@ class PerangkatDesaTest extends TestCase
         ]);
 
         $satu = PerangkatDesa::firstOrFail();
-        $this->actingAs($admin)->put("/perangkat/{$satu->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$satu->id}", [
             'jabatan' => 'Kaur Umum', 'jabatan_tunggal' => true,
             'nama' => 'Satu', 'mulai' => '2025-01-01', 'status' => 'aktif',
             'versi' => $satu->versi,
@@ -379,7 +379,7 @@ class PerangkatDesaTest extends TestCase
                 'penduduk_id' => $penduduk->id,
             ]);
 
-            $this->actingAs($admin)->post("/penduduk/{$penduduk->id}/peristiwa", [
+            $this->actingAs($admin)->post("/admin/penduduk/{$penduduk->id}/peristiwa", [
                 'jenis' => $jenis,
                 'tanggal' => now()->format('Y-m-d'),
                 'versi' => $penduduk->versi,
@@ -399,7 +399,7 @@ class PerangkatDesaTest extends TestCase
         $perangkat = PerangkatDesa::factory()->create([
             'penduduk_id' => $penduduk->id,
         ]);
-        $this->actingAs($admin)->delete("/penduduk/{$penduduk->id}", [
+        $this->actingAs($admin)->delete("/admin/penduduk/{$penduduk->id}", [
             'alasan_hapus' => 'data ganda', 'versi' => $penduduk->versi,
         ])->assertSessionHasNoErrors();
         $this->assertNull($perangkat->fresh()->penduduk_id);
@@ -412,7 +412,7 @@ class PerangkatDesaTest extends TestCase
         $perangkat = PerangkatDesa::factory()->create(['user_id' => $akun->id]);
         $riwayat = PerangkatDesa::factory()->nonaktif()->create(['user_id' => $akun->id]);
 
-        $this->actingAs($admin)->put("/pengaturan/akun/{$akun->id}", [
+        $this->actingAs($admin)->put("/admin/pengaturan/akun/{$akun->id}", [
             'name' => $akun->name,
             'username' => $akun->username,
             'email' => $akun->email,
@@ -438,23 +438,23 @@ class PerangkatDesaTest extends TestCase
         $tanpaLihat = User::factory()
             ->operatorDenganIzin(['perangkat.tambah'])->create();
         $respons = $this->actingAs($tanpaLihat)
-            ->getJson('/perangkat/cari-penduduk?q=Budi');
+            ->getJson('/admin/perangkat/cari-penduduk?q=Budi');
         $respons->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.nik_masked', null);
         // Pencarian dengan NIK persis tidak menemukan apa pun tanpa
         // izin penduduk.lihat.
         $this->actingAs($tanpaLihat)
-            ->getJson('/perangkat/cari-penduduk?q=3201010101800001')
+            ->getJson('/admin/perangkat/cari-penduduk?q=3201010101800001')
             ->assertOk()->assertJsonCount(0);
 
         $denganLihat = User::factory()
             ->operatorDenganIzin(['perangkat.tambah', 'penduduk.lihat'])->create();
         $this->actingAs($denganLihat)
-            ->getJson('/perangkat/cari-penduduk?q=3201010101800001')
+            ->getJson('/admin/perangkat/cari-penduduk?q=3201010101800001')
             ->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.id', $penduduk->id);
         $respons = $this->actingAs($denganLihat)
-            ->getJson('/perangkat/cari-penduduk?q=Budi');
+            ->getJson('/admin/perangkat/cari-penduduk?q=Budi');
         $this->assertNotNull($respons->json('0.nik_masked'));
     }
 
@@ -463,14 +463,14 @@ class PerangkatDesaTest extends TestCase
         Storage::fake('privat');
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kaur Umum', 'jabatan_tunggal' => true,
             'nama' => 'Berfoto', 'mulai' => '2025-01-01',
             'foto' => UploadedFile::fake()->image('foto.jpg', 100, 100),
         ])->assertSessionHasNoErrors();
         $perangkat = PerangkatDesa::firstOrFail();
 
-        $this->actingAs($admin)->post("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->post("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Kaur Umum', 'jabatan_tunggal' => true,
             'nama' => 'Berfoto', 'mulai' => '2025-01-01', 'status' => 'aktif',
             'versi' => $perangkat->versi,
@@ -492,7 +492,7 @@ class PerangkatDesaTest extends TestCase
         $admin = User::factory()->admin()->create();
         $this->assertSame(0, PengaturanDesa::count());
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kepala Desa', 'nama' => 'Joko Kepala',
             'mulai' => '2025-01-01',
             'foto' => UploadedFile::fake()->image('foto.jpg', 100, 100),
@@ -504,11 +504,11 @@ class PerangkatDesaTest extends TestCase
         Storage::disk('privat')->assertExists($foto);
 
         // Versi wajib untuk hapus.
-        $this->actingAs($admin)->delete("/perangkat/{$kepala->id}", [
+        $this->actingAs($admin)->delete("/admin/perangkat/{$kepala->id}", [
             'alasan_hapus' => 'data ganda',
         ])->assertSessionHasErrors('versi');
 
-        $this->actingAs($admin)->delete("/perangkat/{$kepala->id}", [
+        $this->actingAs($admin)->delete("/admin/perangkat/{$kepala->id}", [
             'alasan_hapus' => 'data ganda', 'versi' => $kepala->versi,
         ])->assertSessionHasNoErrors();
         $this->assertSoftDeleted('perangkat_desa', ['id' => $kepala->id]);
@@ -521,7 +521,7 @@ class PerangkatDesaTest extends TestCase
         $admin = User::factory()->admin()->create();
         PerangkatDesa::factory()->kepalaDesaAktif()->create();
 
-        $this->actingAs($admin)->post('/perangkat', [
+        $this->actingAs($admin)->post('/admin/perangkat', [
             'jabatan' => 'Kepala-Desa.', 'nama' => 'Lain', 'mulai' => '2025-01-01',
         ])->assertSessionHasErrors('jabatan');
 
@@ -530,7 +530,7 @@ class PerangkatDesaTest extends TestCase
             'nama' => 'Sari', 'mulai' => '2025-01-01', 'urutan' => 5,
         ]);
         $jumlahAudit = AuditLog::where('model_id', $perangkat->id)->count();
-        $this->actingAs($admin)->put("/perangkat/{$perangkat->id}", [
+        $this->actingAs($admin)->put("/admin/perangkat/{$perangkat->id}", [
             'jabatan' => 'Kaur Keuangan', 'jabatan_tunggal' => true,
             'nama' => 'Sari', 'mulai' => '2025-01-01', 'status' => 'aktif',
             'urutan' => 5, 'versi' => $perangkat->versi,

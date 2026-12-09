@@ -56,13 +56,13 @@ class VersiTerpasangTest extends TestCase
 
         $this->assertSame($berkas, VersiApp::terpasang());
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->get('/pengaturan/update')
+        $this->actingAs($admin)->get('/admin/pengaturan/update')
             ->assertOk()
             ->assertInertia(fn ($p) => $p
                 ->component('Pengaturan/Update')
                 ->where('versi_terpasang', $berkas)
                 ->where('versi_app', $berkas));
-        $this->actingAs($admin)->get('/pengaturan/backup')
+        $this->actingAs($admin)->get('/admin/pengaturan/backup')
             ->assertOk()
             ->assertInertia(fn ($p) => $p
                 ->component('Pengaturan/Backup')
@@ -110,7 +110,7 @@ class VersiTerpasangTest extends TestCase
         $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $versi);
 
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->get('/pengaturan/update')
+        $this->actingAs($admin)->get('/admin/pengaturan/update')
             ->assertOk()
             ->assertInertia(fn ($p) => $p
                 ->where('versi_terpasang', $versi)

@@ -65,7 +65,7 @@ export default function Index() {
     function terapkan(event: FormEvent) {
         event.preventDefault();
         setGalatMuat(false);
-        router.get('/keluarga', { ...cari }, {
+        router.get('/admin/keluarga', { ...cari }, {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
@@ -76,7 +76,7 @@ export default function Index() {
 
     function aturUlang() {
         setCari({ q: '', dusun_id: '', rw_id: '', rt_id: '' });
-        router.get('/keluarga', {}, {
+        router.get('/admin/keluarga', {}, {
             preserveState: true,
             onStart: () => setMemuat(true),
             onFinish: () => setMemuat(false),
@@ -89,7 +89,7 @@ export default function Index() {
         }
         setMenghapus(true);
         setGalatHapus(undefined);
-        router.delete(`/keluarga/${targetHapus.id}`, {
+        router.delete(`/admin/keluarga/${targetHapus.id}`, {
             data: { alasan_hapus: alasan, versi: targetHapus.versi },
             preserveScroll: true,
             onSuccess: () => {
@@ -119,7 +119,7 @@ export default function Index() {
                     </p>
                 </div>
                 {izin.tambah && (
-                    <Link href="/keluarga/tambah" className={buttonVariants()}>
+                    <Link href="/admin/keluarga/tambah" className={buttonVariants()}>
                         Tambah Keluarga
                     </Link>
                 )}
@@ -196,7 +196,7 @@ export default function Index() {
                                     Atur Ulang Filter
                                 </Button>
                             ) : izin.tambah ? (
-                                <Link href="/keluarga/tambah" className={buttonVariants()}>
+                                <Link href="/admin/keluarga/tambah" className={buttonVariants()}>
                                     Tambah Keluarga
                                 </Link>
                             ) : undefined
@@ -219,7 +219,7 @@ export default function Index() {
                                 <TableRow key={baris.id}>
                                     <TableCell className="font-medium">
                                         <Link
-                                            href={`/keluarga/${baris.id}`}
+                                            href={`/admin/keluarga/${baris.id}`}
                                             className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                         >
                                             {baris.kepala ?? 'Belum ditentukan'}
@@ -257,7 +257,7 @@ export default function Index() {
                                     <TableCell>
                                         <div className="flex flex-wrap justify-end gap-1">
                                             <Link
-                                                href={`/keluarga/${baris.id}`}
+                                                href={`/admin/keluarga/${baris.id}`}
                                                 className={buttonVariants({
                                                     variant: 'outline',
                                                     size: 'sm',
@@ -267,7 +267,7 @@ export default function Index() {
                                             </Link>
                                             {izin.ubah && (
                                                 <Link
-                                                    href={`/keluarga/${baris.id}/ubah`}
+                                                    href={`/admin/keluarga/${baris.id}/ubah`}
                                                     className={buttonVariants({
                                                         variant: 'outline',
                                                         size: 'sm',

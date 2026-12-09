@@ -101,20 +101,20 @@ export default function KategoriMaster() {
                 nama: data.nama,
                 urutan: data.urutan === '' ? null : Number(data.urutan),
             }));
-            form.post('/pengaturan/kategori', pilihan);
+            form.post('/admin/pengaturan/kategori', pilihan);
         } else {
             form.transform((data) => ({
                 nama: data.nama,
                 urutan: Number(data.urutan),
             }));
-            form.put(`/pengaturan/kategori/${targetForm.id}`, pilihan);
+            form.put(`/admin/pengaturan/kategori/${targetForm.id}`, pilihan);
         }
     }
 
     function ubahAktif(kategori: Kategori, aktif: boolean) {
         setMemproses(true);
         router.post(
-            `/pengaturan/kategori/${kategori.id}/${aktif ? 'aktifkan' : 'nonaktifkan'}`,
+            `/admin/pengaturan/kategori/${kategori.id}/${aktif ? 'aktifkan' : 'nonaktifkan'}`,
             {},
             {
                 preserveScroll: true,
@@ -135,7 +135,7 @@ export default function KategoriMaster() {
 
     function hapus(kategori: Kategori) {
         setMemproses(true);
-        router.delete(`/pengaturan/kategori/${kategori.id}`, {
+        router.delete(`/admin/pengaturan/kategori/${kategori.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 setTargetKonfirmasi(null);

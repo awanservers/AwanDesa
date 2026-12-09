@@ -105,8 +105,8 @@ class ImportPendudukTest extends TestCase
         $job->refresh();
         for ($i = 0; $i < $job->jumlah_potongan; $i++) {
             $this->actingAs($user)
-                ->post("/penduduk/import/{$job->id}/potongan/{$i}")
-                ->assertRedirect("/penduduk/import/{$job->id}");
+                ->post("/admin/penduduk/import/{$job->id}/potongan/{$i}")
+                ->assertRedirect("/admin/penduduk/import/{$job->id}");
         }
     }
 
@@ -242,8 +242,8 @@ class ImportPendudukTest extends TestCase
         $operator = User::factory()->operatorDenganIzin(['penduduk.import'])->create();
         $lihatSaja = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
 
-        $this->actingAs($lihatSaja)->get('/penduduk/import')->assertForbidden();
-        $this->actingAs($operator)->get('/penduduk/import')->assertOk();
+        $this->actingAs($lihatSaja)->get('/admin/penduduk/import')->assertForbidden();
+        $this->actingAs($operator)->get('/admin/penduduk/import')->assertOk();
 
         $path = $this->buatBerkas([
             $this->baris(),
@@ -252,28 +252,28 @@ class ImportPendudukTest extends TestCase
                 'Jenis Kelamin' => 'Perempuan', 'Hubungan Keluarga' => 'Istri',
             ]),
         ]);
-        $unggah = fn (string $mode): mixed => $this->actingAs($operator)->post('/penduduk/import', [
+        $unggah = fn (string $mode): mixed => $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => new UploadedFile($path, 'penduduk.xlsx', null, null, true),
             'mode_duplikat' => $mode,
         ]);
 
         $respons = $unggah('lewati');
         $job = ImportJob::sole();
-        $respons->assertRedirect("/penduduk/import/{$job->id}");
+        $respons->assertRedirect("/admin/penduduk/import/{$job->id}");
         $this->assertSame('pratinjau', $job->status);
         $this->assertSame(2, $job->baru);
         Storage::disk('privat')->assertExists($job->path);
         $this->assertSame(0, Penduduk::count());
 
         $this->assertDatabaseHas('audit_log', ['aksi' => 'penduduk_import_diunggah']);
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/jalankan")
-            ->assertRedirect("/penduduk/import/{$job->id}");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/jalankan")
+            ->assertRedirect("/admin/penduduk/import/{$job->id}");
         // Tanpa queue worker: jalankan hanya menandai menunggu, potongan
         // dipanggil berantai oleh UI dan idempoten per indeks.
         $this->assertSame('menunggu', $job->refresh()->status);
         $this->assertSame(2, $job->jumlah_potongan);
         $this->jalankanPotongan($operator, $job);
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/0");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/0");
 
         $job->refresh();
         $this->assertSame('selesai', $job->status);
@@ -292,7 +292,7 @@ class ImportPendudukTest extends TestCase
         $unggah('lewati');
         $job2 = ImportJob::latest('id')->first();
         $this->assertSame(2, $job2->dilewati);
-        $this->actingAs($operator)->post("/penduduk/import/{$job2->id}/jalankan");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job2->id}/jalankan");
         $this->jalankanPotongan($operator, $job2);
         $this->assertSame(2, Penduduk::count());
         $this->assertSame(2, $job2->refresh()->hasil_dilewati);
@@ -306,25 +306,25 @@ class ImportPendudukTest extends TestCase
         $operator = User::factory()->operatorDenganIzin(['penduduk.import'])->create();
         $lain = User::factory()->operatorDenganIzin(['penduduk.import'])->create();
 
-        $this->actingAs($operator)->post('/penduduk/import', [
+        $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => UploadedFile::fake()->create('data.csv', 10, 'text/csv'),
             'mode_duplikat' => 'lewati',
         ])->assertSessionHasErrors('berkas');
 
         $path = $this->buatBerkas([$this->baris()]);
-        $this->actingAs($operator)->post('/penduduk/import', [
+        $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => new UploadedFile($path, 'penduduk.xlsx', null, null, true),
             'mode_duplikat' => 'lewati',
         ]);
         $job = ImportJob::sole();
 
-        $this->actingAs($lain)->get("/penduduk/import/{$job->id}")->assertForbidden();
-        $this->actingAs($lain)->post("/penduduk/import/{$job->id}/jalankan")->assertForbidden();
+        $this->actingAs($lain)->get("/admin/penduduk/import/{$job->id}")->assertForbidden();
+        $this->actingAs($lain)->post("/admin/penduduk/import/{$job->id}/jalankan")->assertForbidden();
 
         // Batalkan membersihkan berkas privat sementara.
         $pathJob = $job->path;
-        $this->actingAs($operator)->delete("/penduduk/import/{$job->id}")
-            ->assertRedirect('/penduduk/import');
+        $this->actingAs($operator)->delete("/admin/penduduk/import/{$job->id}")
+            ->assertRedirect('/admin/penduduk/import');
         $this->assertSame('dibatalkan', $job->refresh()->status);
         Storage::disk('privat')->assertMissing($pathJob);
         $this->assertDatabaseHas('audit_log', ['aksi' => 'penduduk_import_dibatalkan']);
@@ -384,24 +384,24 @@ class ImportPendudukTest extends TestCase
             $this->baris(),
             $this->baris(['NIK' => '3201014102850002', 'Hubungan Keluarga' => 'Istri']),
         ]);
-        $this->actingAs($operator)->post('/penduduk/import', [
+        $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => new UploadedFile($path, 'penduduk.xlsx', null, null, true),
             'mode_duplikat' => 'lewati',
         ]);
         $job = ImportJob::sole();
         $pathJob = $job->path;
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/jalankan");
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/0");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/jalankan");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/0");
         $this->assertSame('berjalan', $job->refresh()->status);
         $this->assertSame(1, Penduduk::count());
 
-        $this->actingAs($operator)->delete("/penduduk/import/{$job->id}")
-            ->assertRedirect('/penduduk/import');
+        $this->actingAs($operator)->delete("/admin/penduduk/import/{$job->id}")
+            ->assertRedirect('/admin/penduduk/import');
         $this->assertSame('dibatalkan', $job->refresh()->status);
         Storage::disk('privat')->assertMissing($pathJob);
 
         // Potongan berikutnya tidak menghidupkan import yang dibatalkan.
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/1");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/1");
         $this->assertSame('dibatalkan', $job->refresh()->status);
         $this->assertSame(1, Penduduk::count());
         $this->assertSame(1, $job->hasil_baru);
@@ -470,12 +470,12 @@ class ImportPendudukTest extends TestCase
             'kosong', implode(' ', $hasil->peringatan),
         );
 
-        $this->actingAs($operator)->post('/penduduk/import', [
+        $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => new UploadedFile($path, 'penduduk.xlsx', null, null, true),
             'mode_duplikat' => 'timpa',
         ]);
         $job = ImportJob::sole();
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/jalankan");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/jalankan");
         $this->jalankanPotongan($operator, $job);
 
         $lama->refresh();
@@ -520,12 +520,12 @@ class ImportPendudukTest extends TestCase
         $this->assertStringContainsString('Kepala', $peringatan);
         $this->assertStringNotContainsString('3201010101809001', $peringatan);
 
-        $this->actingAs($operator)->post('/penduduk/import', [
+        $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => new UploadedFile($path, 'penduduk.xlsx', null, null, true),
             'mode_duplikat' => 'timpa',
         ]);
         $job = ImportJob::sole();
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/jalankan");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/jalankan");
         $this->jalankanPotongan($operator, $job);
 
         $kepalaBaru = Penduduk::where('nik', '3201010101800001')->sole();
@@ -550,7 +550,7 @@ class ImportPendudukTest extends TestCase
         ]);
         $job->forceFill(['created_at' => now()->subDays(2)])->saveQuietly();
 
-        $this->actingAs($operator)->get('/penduduk/import')->assertOk();
+        $this->actingAs($operator)->get('/admin/penduduk/import')->assertOk();
         $this->assertSame('kedaluwarsa', $job->refresh()->status);
         Storage::disk('privat')->assertMissing('import/lama.xlsx');
 
@@ -581,16 +581,16 @@ class ImportPendudukTest extends TestCase
             $this->baris(),
             $this->baris(['NIK' => '3201014102850002', 'Hubungan Keluarga' => 'Istri']),
         ]);
-        $this->actingAs($operator)->post('/penduduk/import', [
+        $this->actingAs($operator)->post('/admin/penduduk/import', [
             'berkas' => new UploadedFile($path, 'penduduk.xlsx', null, null, true),
             'mode_duplikat' => 'lewati',
         ]);
         $job = ImportJob::sole();
         $pathJob = $job->path;
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/jalankan");
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/jalankan");
 
         // Indeks terakhir duluan ditolak jelas, tanpa efek apa pun.
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/1")
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/1")
             ->assertSessionHasErrors('jalankan');
         $job->refresh();
         $this->assertSame('menunggu', $job->status);
@@ -600,14 +600,14 @@ class ImportPendudukTest extends TestCase
         Storage::disk('privat')->assertExists($pathJob);
 
         // Urutan benar berjalan, ulang indeks selesai idempoten.
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/0")
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/0")
             ->assertSessionHasNoErrors();
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/0")
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/0")
             ->assertSessionHasNoErrors();
         $this->assertSame(1, $job->refresh()->hasil_baru);
         $this->assertSame(1, Penduduk::count());
 
-        $this->actingAs($operator)->post("/penduduk/import/{$job->id}/potongan/1")
+        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/1")
             ->assertSessionHasNoErrors();
         $this->assertSame('selesai', $job->refresh()->status);
         $this->assertSame(2, $job->hasil_baru);
@@ -631,7 +631,7 @@ class ImportPendudukTest extends TestCase
     {
         $operator = User::factory()->operatorDenganIzin(['penduduk.import'])->create();
 
-        $respons = $this->actingAs($operator)->get('/penduduk/import/template');
+        $respons = $this->actingAs($operator)->get('/admin/penduduk/import/template');
 
         $respons->assertOk();
         $respons->assertDownload('template-penduduk.xlsx');

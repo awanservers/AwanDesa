@@ -332,7 +332,7 @@ class StatistikTest extends TestCase
         $berizin = User::factory()->operatorDenganIzin(['statistik.lihat'])->create();
         $tanpaIzin = User::factory()->operator()->create();
 
-        $this->actingAs($berizin)->get('/statistik')
+        $this->actingAs($berizin)->get('/admin/statistik')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Statistik/Index')
@@ -340,34 +340,34 @@ class StatistikTest extends TestCase
                 ->missing('ringkasan.nik'))
             ->assertDontSee($penduduk->nik);
 
-        $this->actingAs($berizin)->get('/')
+        $this->actingAs($berizin)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dashboard')
                 ->where('ringkasan.total_aktif', 1))
             ->assertDontSee($penduduk->nik);
 
-        $this->actingAs($tanpaIzin)->get('/statistik')->assertForbidden();
+        $this->actingAs($tanpaIzin)->get('/admin/statistik')->assertForbidden();
         // Tanpa izin statistik, beranda tidak memuat angka statistik.
-        $this->actingAs($tanpaIzin)->get('/')
+        $this->actingAs($tanpaIzin)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Beranda')->missing('ringkasan'));
 
         auth()->logout();
-        $this->get('/statistik')->assertRedirect('/login');
+        $this->get('/admin/statistik')->assertRedirect('/login');
     }
 
     public function test_tanggal_acuan_statistik_divalidasi(): void
     {
         $berizin = User::factory()->operatorDenganIzin(['statistik.lihat'])->create();
 
-        $this->actingAs($berizin)->get('/statistik?tanggal=2020-01-31')
+        $this->actingAs($berizin)->get('/admin/statistik?tanggal=2020-01-31')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('ringkasan.tanggal_acuan', '2020-01-31'));
 
-        $this->actingAs($berizin)->get('/statistik?tanggal=bukan-tanggal')
+        $this->actingAs($berizin)->get('/admin/statistik?tanggal=bukan-tanggal')
             ->assertSessionHasErrors('tanggal');
     }
 }

@@ -75,7 +75,7 @@ export default function Index() {
     function ubahAktif(item: JenisSurat, aktif: boolean) {
         setMemproses(true);
         router.post(
-            `/surat/jenis/${item.id}/${aktif ? 'aktifkan' : 'nonaktifkan'}`,
+            `/admin/surat/jenis/${item.id}/${aktif ? 'aktifkan' : 'nonaktifkan'}`,
             {},
             {
                 preserveScroll: true,
@@ -96,7 +96,7 @@ export default function Index() {
 
     function hapus(item: JenisSurat) {
         setMemproses(true);
-        router.delete(`/surat/jenis/${item.id}`, {
+        router.delete(`/admin/surat/jenis/${item.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 setTargetKonfirmasi(null);
@@ -126,7 +126,7 @@ export default function Index() {
                         agar arsip lama tetap utuh.
                     </p>
                 </div>
-                <Link href="/surat/jenis/tambah" className={buttonVariants()}>
+                <Link href="/admin/surat/jenis/tambah" className={buttonVariants()}>
                     Tambah Jenis Surat
                 </Link>
             </div>
@@ -175,7 +175,7 @@ export default function Index() {
                         aksi={
                             jenis.length === 0 ? (
                                 <Link
-                                    href="/surat/jenis/tambah"
+                                    href="/admin/surat/jenis/tambah"
                                     className={buttonVariants()}
                                 >
                                     Tambah Jenis Surat
@@ -233,7 +233,7 @@ export default function Index() {
                                 </span>
                                 <span className="flex flex-wrap gap-1">
                                     <Link
-                                        href={`/surat/jenis/${item.id}/ubah`}
+                                        href={`/admin/surat/jenis/${item.id}/ubah`}
                                         className={buttonVariants({
                                             variant: 'outline',
                                             size: 'sm',

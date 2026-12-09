@@ -178,12 +178,50 @@ class ReleasePackageTest extends TestCase
         $this->assertStringContainsString('htaccess', $publik);
         $this->assertMatchesRegularExpression('/denied|Deny from all/i', $publik);
 
-        // Mode document root akar: URL logo gambar lolos pemeriksaan
-        // storage agar rewrite ke public dapat melayaninya, sisanya
-        // tetap ditolak.
+        // Mode document root akar: URL gambar publik (logo dan foto
+        // konten) lolos pemeriksaan storage agar rewrite ke public
+        // dapat melayaninya, sisanya tetap ditolak. Pola diuji
+        // sebagai regex sungguhan terhadap contoh URI, bukan hanya
+        // dicocokkan teksnya.
         $storage = $this->isiBerkasZip('storage/.htaccess');
-        $this->assertStringContainsString('storage/logo/[A-Za-z0-9]+\\.(png|jpg|webp)$', $storage);
+        $this->assertStringContainsString('SetHandler none', $storage);
+        $this->assertStringContainsString('Require all granted', $storage);
         $this->assertStringContainsString('Require all denied', $storage);
+        $this->assertSame(
+            1,
+            preg_match('/m#(.+?)#"/', $storage, $cocok),
+            'Pola pengecualian storage/.htaccess tidak ditemukan.',
+        );
+        $pola = '#'.$cocok[1].'#';
+        $uuid = '123e4567-e89b-12d3-a456-426614174000';
+        foreach ([
+            // Logo lama tetap lolos.
+            '/storage/logo/AbC123.png',
+            // Foto konten ketiga folder, ketiga ekstensi.
+            "/storage/konten/artikel/{$uuid}.jpg",
+            "/storage/konten/galeri/{$uuid}.png",
+            "/storage/konten/beranda/{$uuid}.webp",
+            // Instalasi subfolder dan huruf besar tetap lolos.
+            "/desa/storage/konten/artikel/{$uuid}.JPG",
+        ] as $uri) {
+            $this->assertMatchesRegularExpression($pola, $uri, $uri);
+        }
+        foreach ([
+            // Bukan UUID, folder konten lain, ekstensi skrip/ganda.
+            '/storage/konten/artikel/bukan-uuid.jpg',
+            "/storage/konten/lain/{$uuid}.jpg",
+            "/storage/konten/artikel/{$uuid}.php",
+            "/storage/konten/artikel/{$uuid}.jpg.php",
+            "/storage/konten/artikel/{$uuid}.jpeg",
+            // Segmen tambahan sesudah berkas.
+            "/storage/konten/artikel/{$uuid}.jpg/ekstra",
+            // Data privat dan log tidak pernah lolos.
+            '/storage/app/private/penduduk/foto/rahasia.jpg',
+            '/storage/logs/laravel.log',
+            '/storage/.env',
+        ] as $uri) {
+            $this->assertDoesNotMatchRegularExpression($pola, $uri, $uri);
+        }
     }
 
     public function test_workflow_rilis_pisah_izin_dan_versi_lewat_env(): void
@@ -438,7 +476,7 @@ class ReleasePackageTest extends TestCase
     public function test_nomor_versi_tampil_di_panel(): void
     {
         $this->withoutVite();
-        $this->actingAs(User::factory()->admin()->create())->get('/')
+        $this->actingAs(User::factory()->admin()->create())->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('versi_app', (string) config('awandesa.versi')));

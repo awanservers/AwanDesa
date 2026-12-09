@@ -143,7 +143,7 @@ export default function Index() {
                 q: kataPenduduk.trim(),
             });
             cariServer<CalonPenduduk>(
-                `/perangkat/cari-penduduk?${parameter.toString()}`,
+                `/admin/perangkat/cari-penduduk?${parameter.toString()}`,
             )
                 .then(setHasilPenduduk)
                 .catch(() => setGalatCariPenduduk(true))
@@ -154,7 +154,7 @@ export default function Index() {
 
     function muatUlang(parameter: { q: string; status: string }) {
         setGalatMuat(false);
-        router.get('/perangkat', { ...parameter }, {
+        router.get('/admin/perangkat', { ...parameter }, {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
@@ -258,9 +258,9 @@ export default function Index() {
             },
         };
         if (mengubah) {
-            form.post(`/perangkat/${targetForm.id}`, pilihan);
+            form.post(`/admin/perangkat/${targetForm.id}`, pilihan);
         } else {
-            form.post('/perangkat', pilihan);
+            form.post('/admin/perangkat', pilihan);
         }
     }
 
@@ -270,7 +270,7 @@ export default function Index() {
         }
         setMenghapus(true);
         setGalatHapus(undefined);
-        router.delete(`/perangkat/${targetHapus.id}`, {
+        router.delete(`/admin/perangkat/${targetHapus.id}`, {
             data: { alasan_hapus: alasan, versi: targetHapus.versi },
             preserveScroll: true,
             onSuccess: () => {

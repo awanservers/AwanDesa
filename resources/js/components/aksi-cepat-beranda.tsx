@@ -15,10 +15,11 @@ export interface IzinBeranda {
  * terbit memakai angka nyata dari server (null bila tanpa izin
  * surat.lihat, kartunya tidak ditampilkan sama sekali).
  *
- * Tombol dan kartu surat terbit satu baris sama tinggi dan sama
- * lebar (flex-1), mengisi penuh lebar konten; di layar sempit
- * bertumpuk selebar layar. Jumlah petak mengikuti izin, jadi
- * lebarnya selalu proporsional tanpa ruang kosong di kanan.
+ * Tombol berukuran wajar mengikuti teksnya (tidak meregang
+ * selebar kolom, keluhan pengguna v0.2.4) dan terpusat vertikal
+ * di baris yang sama dengan kartu surat terbit; kartu mengisi
+ * sisa lebar baris sehingga baris tetap seimbang. Di layar
+ * sempit kartu turun ke baris berikutnya selebar wadahnya.
  */
 export function AksiCepatBeranda({
     izin,
@@ -33,26 +34,19 @@ export function AksiCepatBeranda({
     }
 
     return (
-        <div className="mt-6 flex flex-wrap items-stretch gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
             {izin.penduduk_tambah && (
-                <Button
-                    asChild
-                    className="min-h-20 flex-1 basis-52 rounded-xl px-5 text-base"
-                >
-                    <Link href="/penduduk/tambah">Tambah Penduduk</Link>
+                <Button asChild size="lg">
+                    <Link href="/admin/penduduk/tambah">Tambah Penduduk</Link>
                 </Button>
             )}
             {izin.surat_tambah && (
-                <Button
-                    asChild
-                    variant="outline"
-                    className="min-h-20 flex-1 basis-52 rounded-xl px-5 text-base"
-                >
-                    <Link href="/surat/buat">Buat Surat</Link>
+                <Button asChild size="lg" variant="outline">
+                    <Link href="/admin/surat/buat">Buat Surat</Link>
                 </Button>
             )}
             {suratTerbit !== null && (
-                <div className="flex min-h-20 flex-1 basis-52 items-center justify-between gap-4 rounded-xl border bg-card px-5 py-3 text-card-foreground">
+                <div className="flex min-h-20 min-w-64 flex-1 items-center justify-between gap-4 rounded-xl border bg-card px-5 py-3 text-card-foreground">
                     <div>
                         <p className="text-sm text-muted-foreground">
                             Surat terbit
@@ -67,7 +61,7 @@ export function AksiCepatBeranda({
                             variant="link"
                             className="shrink-0 px-0 font-medium underline underline-offset-4"
                         >
-                            <Link href="/surat">Lihat arsip surat</Link>
+                            <Link href="/admin/surat">Lihat arsip surat</Link>
                         </Button>
                     )}
                 </div>

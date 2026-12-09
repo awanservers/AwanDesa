@@ -256,23 +256,23 @@ class PeristiwaTest extends TestCase
         $lihatSaja = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
         $pengubah = User::factory()->operatorDenganIzin(['penduduk.lihat', 'penduduk.ubah'])->create();
 
-        $this->actingAs($lihatSaja)->get("/penduduk/{$p->id}/peristiwa")
+        $this->actingAs($lihatSaja)->get("/admin/penduduk/{$p->id}/peristiwa")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Penduduk/Peristiwa')
                 ->where('izin.ubah', false)
                 ->has('riwayat', 0));
-        $this->actingAs($lihatSaja)->post("/penduduk/{$p->id}/peristiwa", [
+        $this->actingAs($lihatSaja)->post("/admin/penduduk/{$p->id}/peristiwa", [
             'jenis' => 'meninggal', 'tanggal' => now()->format('Y-m-d'), 'versi' => $p->versi,
         ])->assertForbidden();
 
-        $this->actingAs($pengubah)->post("/penduduk/{$p->id}/peristiwa", [
+        $this->actingAs($pengubah)->post("/admin/penduduk/{$p->id}/peristiwa", [
             'jenis' => 'meninggal', 'tanggal' => now()->addDay()->format('Y-m-d'), 'versi' => $p->versi,
         ])->assertSessionHasErrors('tanggal');
 
-        $this->actingAs($pengubah)->post("/penduduk/{$p->id}/peristiwa", [
+        $this->actingAs($pengubah)->post("/admin/penduduk/{$p->id}/peristiwa", [
             'jenis' => 'meninggal', 'tanggal' => now()->format('Y-m-d'), 'versi' => $p->versi,
-        ])->assertRedirect("/penduduk/{$p->id}/peristiwa")->assertSessionHasNoErrors();
+        ])->assertRedirect("/admin/penduduk/{$p->id}/peristiwa")->assertSessionHasNoErrors();
         $this->assertSame('meninggal', $p->fresh()->status_aktif);
         $this->assertTrue(AuditLog::where('aksi', 'peristiwa_dicatat')
             ->where('user_id', $pengubah->id)->exists());
@@ -285,7 +285,7 @@ class PeristiwaTest extends TestCase
         $p = Penduduk::factory()->create();
         $this->layanan()->catat($p, 'pindah_keluar', now(), ['tujuan' => 'Kota', 'user' => $admin]);
 
-        $this->actingAs($admin)->get("/penduduk/{$p->id}")
+        $this->actingAs($admin)->get("/admin/penduduk/{$p->id}")
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Penduduk/Detail')
                 ->has('riwayat', 1)
@@ -299,7 +299,7 @@ class PeristiwaTest extends TestCase
         $keluarga = Keluarga::factory()->create();
         $tanggalLahir = now()->subDays(3)->format('Y-m-d');
 
-        $this->actingAs($admin)->post('/penduduk', [
+        $this->actingAs($admin)->post('/admin/penduduk', [
             'nama' => 'Bayi Baru', 'nik' => '3201010101260001', 'jenis_kelamin' => 'P',
             'tempat_lahir' => 'Bogor', 'tanggal_lahir' => $tanggalLahir,
             'agama_id' => $contoh->agama_id, 'pendidikan_id' => $contoh->pendidikan_id,
@@ -324,7 +324,7 @@ class PeristiwaTest extends TestCase
         $admin = User::factory()->admin()->create();
         $p = Penduduk::factory()->create();
 
-        $this->actingAs($admin)->patch("/penduduk/{$p->id}", [
+        $this->actingAs($admin)->patch("/admin/penduduk/{$p->id}", [
             'status_aktif' => 'meninggal', 'versi' => $p->versi,
         ])->assertSessionHasErrors('status_aktif');
         $this->assertSame('aktif', $p->fresh()->status_aktif);
@@ -337,17 +337,17 @@ class PeristiwaTest extends TestCase
         [$keluarga, $kepala] = $this->keluargaBerkepala();
         $this->layanan()->catat($kepala, 'meninggal', now(), ['user' => $admin]);
 
-        $this->actingAs($admin)->get('/keluarga')
+        $this->actingAs($admin)->get('/admin/keluarga')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('keluarga.data.0.tanpa_kepala_sejak', now()->format('Y-m-d')));
-        $this->actingAs($admin)->get("/keluarga/{$keluarga->id}")
+        $this->actingAs($admin)->get("/admin/keluarga/{$keluarga->id}")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('keluarga.tanpa_kepala_sejak', now()->format('Y-m-d')));
 
         // Menunjuk kepala baru lewat ubah keluarga menghapus tanda.
         $anggota = Penduduk::where('keluarga_id', $keluarga->id)
             ->where('status_aktif', 'aktif')->firstOrFail();
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'kepala_keluarga_id' => $anggota->id,
             'versi' => $keluarga->fresh()->versi,
         ])->assertSessionHasNoErrors();
@@ -378,7 +378,7 @@ class PeristiwaTest extends TestCase
         $contoh = Penduduk::factory()->create();
         $keluarga = Keluarga::factory()->create();
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatanBaru($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatanBaru($contoh, [
             'keluarga_id' => $keluarga->id,
             'peristiwa_jenis' => 'pindah_datang',
             'peristiwa_tanggal' => now()->subDays(2)->format('Y-m-d'),
@@ -404,7 +404,7 @@ class PeristiwaTest extends TestCase
         file_put_contents($pathSementara, $jpeg);
         $foto = new UploadedFile($pathSementara, 'foto.jpg', 'image/jpeg', null, true);
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatanBaru($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatanBaru($contoh, [
             'nik' => '3201010101900008', 'foto' => $foto,
             'peristiwa_jenis' => 'pindah_datang',
             'peristiwa_tanggal' => now()->addDay()->format('Y-m-d'),
@@ -488,7 +488,7 @@ class PeristiwaTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $contoh = Penduduk::factory()->create();
-        $this->actingAs($admin)->post('/penduduk', $this->muatanBaru($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatanBaru($contoh, [
             'peristiwa_jenis' => 'pindah_datang',
             'peristiwa_tanggal' => now()->format('Y-m-d'),
         ]))->assertSessionHasNoErrors();
@@ -592,12 +592,12 @@ class PeristiwaTest extends TestCase
         $p = Penduduk::factory()->create();
         $peristiwa = $this->layanan()->catat($p, 'pindah_keluar', now(), ['tujuan' => 'Kota']);
 
-        $this->actingAs($pengubah)->get("/penduduk/{$p->id}/peristiwa")->assertOk();
+        $this->actingAs($pengubah)->get("/admin/penduduk/{$p->id}/peristiwa")->assertOk();
         $this->assertTrue(AuditLog::where('aksi', 'peristiwa_dilihat')
             ->where('model_id', $p->id)->where('user_id', $pengubah->id)->exists());
 
         $this->actingAs($pengubah)->post(
-            "/penduduk/{$p->id}/peristiwa/{$peristiwa->id}/koreksi",
+            "/admin/penduduk/{$p->id}/peristiwa/{$peristiwa->id}/koreksi",
             ['alasan_koreksi' => 'Tanpa versi', 'dibatalkan' => false],
         )->assertSessionHasErrors('versi');
         try {
@@ -618,13 +618,13 @@ class PeristiwaTest extends TestCase
             ['tanggal_lahir' => '1980-02-02'],
             ['jenis_kelamin' => $p->jenis_kelamin === 'L' ? 'P' : 'L'],
         ] as $ubahan) {
-            $this->actingAs($admin)->patch("/penduduk/{$p->id}", [
+            $this->actingAs($admin)->patch("/admin/penduduk/{$p->id}", [
                 ...$ubahan, 'versi' => $p->fresh()->versi,
             ])->assertSessionHasErrors(array_key_first($ubahan));
         }
         $this->assertSame('Nama Tetap', $p->fresh()->nama);
 
-        $this->actingAs($admin)->patch("/penduduk/{$p->id}", [
+        $this->actingAs($admin)->patch("/admin/penduduk/{$p->id}", [
             'alamat' => 'Alamat Baru Saja', 'versi' => $p->fresh()->versi,
         ])->assertSessionHasNoErrors();
         $this->assertSame('Alamat Baru Saja', $p->fresh()->alamat);

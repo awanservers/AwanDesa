@@ -401,7 +401,7 @@ export default function Buat() {
         setGalatCari(false);
         const penunda = window.setTimeout(() => {
             cariServer<HasilCari>(
-                `/surat/cari-penduduk?q=${encodeURIComponent(kata)}`,
+                `/admin/surat/cari-penduduk?q=${encodeURIComponent(kata)}`,
             )
                 .then((hasil) => {
                     setHasilCari(hasil);
@@ -527,7 +527,7 @@ export default function Buat() {
         setGalatPratinjau(null);
         setMemuatPratinjau(true);
         try {
-            const respons = await fetch('/surat/pratinjau', {
+            const respons = await fetch('/admin/surat/pratinjau', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
@@ -574,7 +574,7 @@ export default function Buat() {
 
     function terbitkan() {
         setMenerbitkan(true);
-        router.post('/surat', muatan(), {
+        router.post('/admin/surat', muatan(), {
             preserveScroll: true,
             onSuccess: (page) => {
                 // Draf dibersihkan setelah surat benar-benar terbit.
@@ -631,7 +631,7 @@ export default function Buat() {
                 <div className="flex flex-wrap gap-2">
                     {boleh_lihat_surat && (
                         <Link
-                            href="/surat"
+                            href="/admin/surat"
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             Arsip surat
@@ -639,7 +639,7 @@ export default function Buat() {
                     )}
                     {boleh_kelola_jenis && (
                         <Link
-                            href="/surat/jenis"
+                            href="/admin/surat/jenis"
                             className={buttonVariants({ variant: 'outline' })}
                         >
                             Kelola jenis surat
@@ -718,7 +718,7 @@ export default function Buat() {
                             aksi={
                                 boleh_kelola_jenis ? (
                                     <Link
-                                        href="/surat/jenis"
+                                        href="/admin/surat/jenis"
                                         className={buttonVariants()}
                                     >
                                         Kelola jenis surat

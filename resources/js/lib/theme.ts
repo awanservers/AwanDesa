@@ -99,7 +99,7 @@ export function useTheme(): HasilUseTheme {
             aturTema(temaBaru);
             if (auth?.user) {
                 router.patch(
-                    '/pengaturan/tema',
+                    '/admin/pengaturan/tema',
                     { tema: temaBaru },
                     {
                         preserveScroll: true,

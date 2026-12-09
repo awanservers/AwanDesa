@@ -11,8 +11,8 @@ use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\Surat;
 use App\Models\User;
-use App\Support\KategoriReferensi;
 use App\Support\KatalogJenisSurat;
+use App\Support\KategoriReferensi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -29,32 +29,32 @@ class PerbaikanKecilV021Test extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/wilayah/dusun', ['nama' => 'Dusun Krajan'])
-            ->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/wilayah/dusun', ['nama' => 'Dusun Krajan'])
+            ->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $dusun = Dusun::where('nama', 'Krajan')->firstOrFail();
 
-        $this->actingAs($admin)->post('/wilayah/rw', [
+        $this->actingAs($admin)->post('/admin/wilayah/rw', [
             'dusun_id' => $dusun->id, 'nama' => 'RW 001',
-        ])->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $rw = Rw::where('nama', '001')->firstOrFail();
 
-        $this->actingAs($admin)->post('/wilayah/rt', [
+        $this->actingAs($admin)->post('/admin/wilayah/rt', [
             'rw_id' => $rw->id, 'nama' => 'RT 099',
-        ])->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $rt = Rt::where('nama', '099')->firstOrFail();
 
         // Bentuk lain dari nama yang sama tetap duplikat sesudah normalisasi.
-        $this->actingAs($admin)->post('/wilayah/rt', [
+        $this->actingAs($admin)->post('/admin/wilayah/rt', [
             'rw_id' => $rw->id, 'nama' => 'rt.099',
         ])->assertSessionHasErrors('nama');
 
-        $this->actingAs($admin)->put("/wilayah/rt/{$rt->id}", [
+        $this->actingAs($admin)->put("/admin/wilayah/rt/{$rt->id}", [
             'rw_id' => $rw->id, 'nama' => 'RT-100',
-        ])->assertRedirect('/wilayah')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/wilayah')->assertSessionHasNoErrors();
         $this->assertSame('100', $rt->fresh()->nama);
 
         // Nama yang hanya awalan tanpa isi ditolak, bukan tersimpan kosong.
-        $this->actingAs($admin)->post('/wilayah/rt', [
+        $this->actingAs($admin)->post('/admin/wilayah/rt', [
             'rw_id' => $rw->id, 'nama' => 'RT',
         ])->assertSessionHasErrors('nama');
     }
@@ -162,7 +162,7 @@ class PerbaikanKecilV021Test extends TestCase
         $pengguna = User::factory()->operatorDenganIzin([
             'keluarga.lihat', 'penduduk.lihat',
         ])->create();
-        $this->actingAs($pengguna)->get("/keluarga/{$keluarga->id}")
+        $this->actingAs($pengguna)->get("/admin/keluarga/{$keluarga->id}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Keluarga/Detail')
@@ -201,7 +201,7 @@ class PerbaikanKecilV021Test extends TestCase
         $lengkap = User::factory()->operatorDenganIzin([
             'statistik.lihat', 'penduduk.tambah', 'surat.tambah', 'surat.lihat',
         ])->create();
-        $this->actingAs($lengkap)->get('/')
+        $this->actingAs($lengkap)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dashboard')
@@ -215,7 +215,7 @@ class PerbaikanKecilV021Test extends TestCase
         $operator = User::factory()->operatorDenganIzin([
             'penduduk.tambah', 'surat.tambah', 'surat.lihat',
         ])->create();
-        $this->actingAs($operator)->get('/')
+        $this->actingAs($operator)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Beranda')
@@ -228,7 +228,7 @@ class PerbaikanKecilV021Test extends TestCase
         // Tanpa surat.lihat jumlah surat tidak dibocorkan dan tombol
         // yang tidak berizin tidak ditawarkan.
         $terbatas = User::factory()->operator()->create();
-        $this->actingAs($terbatas)->get('/')
+        $this->actingAs($terbatas)->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Beranda')

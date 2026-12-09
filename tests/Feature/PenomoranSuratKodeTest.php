@@ -125,35 +125,35 @@ class PenomoranSuratKodeTest extends TestCase
             ->update(['nomor_lengkap' => '470/999/Ds-Persemakmura/XII/2026']);
 
         // Arsip daftar + pencarian nomor beku.
-        $this->actingAs($this->operator)->get('/surat')
+        $this->actingAs($this->operator)->get('/admin/surat')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Index')
                 ->where('surat.data.0.nomor_lengkap', $beku));
-        $this->actingAs($this->operator)->get('/surat?q='.urlencode($beku))
+        $this->actingAs($this->operator)->get('/admin/surat?q='.urlencode($beku))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 1));
-        $this->actingAs($this->operator)->get('/surat?q=999')
+        $this->actingAs($this->operator)->get('/admin/surat?q=999')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 0));
 
         // Detail dan cetak.
-        $this->actingAs($this->operator)->get('/surat/'.$surat->id)
+        $this->actingAs($this->operator)->get('/admin/surat/'.$surat->id)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Detail')
                 ->where('surat.nomor_lengkap', $beku)
                 ->where('surat.kode_klasifikasi', '470'));
-        $this->actingAs($this->operator)->get('/surat/'.$surat->id.'/cetak')
+        $this->actingAs($this->operator)->get('/admin/surat/'.$surat->id.'/cetak')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Cetak')
                 ->where('nomor_lengkap', $beku));
 
         // Ekspor CSV arsip.
-        $csv = $this->actingAs($this->operator)->get('/surat/ekspor')
+        $csv = $this->actingAs($this->operator)->get('/admin/surat/ekspor')
             ->assertOk()->streamedContent();
         $this->assertStringContainsString($beku, $csv);
         $this->assertStringNotContainsString('470/999', $csv);

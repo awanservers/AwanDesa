@@ -11,7 +11,7 @@ export default function KonfirmasiKataSandi() {
 
     function kirim(event: FormEvent) {
         event.preventDefault();
-        form.post('/konfirmasi-kata-sandi', {
+        form.post('/admin/konfirmasi-kata-sandi', {
             onFinish: () => form.reset('password'),
         });
     }

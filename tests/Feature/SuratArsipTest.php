@@ -129,7 +129,7 @@ class SuratArsipTest extends TestCase
             'nik' => '3201010101900002',
         ]);
 
-        $this->actingAs($this->operator)->get('/surat')
+        $this->actingAs($this->operator)->get('/admin/surat')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Index')
@@ -176,7 +176,7 @@ class SuratArsipTest extends TestCase
             'diterbitkan_pada' => '2026-12-01 10:00:00',
         ]);
 
-        $this->actingAs($this->operator)->get('/surat')
+        $this->actingAs($this->operator)->get('/admin/surat')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 4)
@@ -196,21 +196,21 @@ class SuratArsipTest extends TestCase
         ]);
 
         // Nama sebagian, tidak peka huruf besar/kecil.
-        $this->actingAs($this->operator)->get('/surat?q=budi')
+        $this->actingAs($this->operator)->get('/admin/surat?q=budi')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 1)
                 ->where('surat.data.0.id', $budi->id));
 
         // Nomor sebagian.
         $this->actingAs($this->operator)
-            ->get('/surat?q='.urlencode('470/001'))
+            ->get('/admin/surat?q='.urlencode('470/001'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 1)
                 ->where('surat.data.0.id', $siti->id));
 
         // NIK penuh bukan kunci pencarian: arsip tidak menjadi
         // oracle untuk menebak NIK warga.
-        $this->actingAs($this->operator)->get('/surat?q=3201014912000001')
+        $this->actingAs($this->operator)->get('/admin/surat?q=3201014912000001')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 0));
     }
@@ -230,7 +230,7 @@ class SuratArsipTest extends TestCase
         $this->buatSurat(['nama' => 'Warga Lain', 'tanggal' => '2026-12-09']);
 
         $this->actingAs($this->operator)->get(
-            "/surat?jenis_surat_id={$usaha->id}&status=dibatalkan"
+            "/admin/surat?jenis_surat_id={$usaha->id}&status=dibatalkan"
             .'&dari=2026-12-01&sampai=2026-12-31',
         )->assertInertia(fn (Assert $page) => $page
             ->where('surat.total', 1)
@@ -241,7 +241,7 @@ class SuratArsipTest extends TestCase
         // Rentang terbalik ditukar, bukan menghasilkan daftar kosong
         // yang membingungkan.
         $this->actingAs($this->operator)
-            ->get('/surat?dari=2026-12-31&sampai=2026-12-01')
+            ->get('/admin/surat?dari=2026-12-31&sampai=2026-12-01')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 2)
                 ->where('filter.dari', '2026-12-01')
@@ -249,7 +249,7 @@ class SuratArsipTest extends TestCase
 
         // Tanggal dan status tidak sah diabaikan, bukan error.
         $this->actingAs($this->operator)
-            ->get('/surat?dari=bukan-tanggal&status=ngawur&jenis_surat_id=abc')
+            ->get('/admin/surat?dari=bukan-tanggal&status=ngawur&jenis_surat_id=abc')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 3)
@@ -269,14 +269,14 @@ class SuratArsipTest extends TestCase
         ]);
 
         $this->actingAs($this->operator)
-            ->get('/surat?dari=2026-12-10&sampai=2026-12-10')
+            ->get('/admin/surat?dari=2026-12-10&sampai=2026-12-10')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 1)
                 ->where('surat.data.0.id', $surat->id)
                 ->where('surat.data.0.tanggal_terbit', '2026-12-10'));
 
         $this->actingAs($this->operator)
-            ->get('/surat?dari=2026-12-09&sampai=2026-12-09')
+            ->get('/admin/surat?dari=2026-12-09&sampai=2026-12-09')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('surat.total', 0));
     }
@@ -288,11 +288,11 @@ class SuratArsipTest extends TestCase
             'surat.tambah', 'surat.ubah', 'surat.ekspor',
         ])->create();
 
-        $this->actingAs($tanpaLihat)->get('/surat')->assertForbidden();
-        $this->actingAs($tanpaLihat)->get("/surat/{$surat->id}")
+        $this->actingAs($tanpaLihat)->get('/admin/surat')->assertForbidden();
+        $this->actingAs($tanpaLihat)->get("/admin/surat/{$surat->id}")
             ->assertForbidden();
         auth()->logout();
-        $this->get('/surat')->assertRedirect('/login');
+        $this->get('/admin/surat')->assertRedirect('/login');
     }
 
     public function test_detail_snapshot_utuh_tanpa_data_warga_mentah(): void
@@ -312,7 +312,7 @@ class SuratArsipTest extends TestCase
         $penduduk->update(['nama' => 'Nama Berubah Total']);
         $usaha->update(['nama' => 'Nama Jenis Baru']);
 
-        $this->actingAs($this->operator)->get("/surat/{$surat->id}")
+        $this->actingAs($this->operator)->get("/admin/surat/{$surat->id}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Detail')
@@ -339,7 +339,7 @@ class SuratArsipTest extends TestCase
                 ->where('izin.ubah', true)
             );
 
-        $this->actingAs($this->operator)->get('/surat/999999')
+        $this->actingAs($this->operator)->get('/admin/surat/999999')
             ->assertNotFound();
     }
 
@@ -348,10 +348,10 @@ class SuratArsipTest extends TestCase
         $surat = $this->buatSurat();
 
         $this->actingAs($this->operator)
-            ->post("/surat/{$surat->id}/batal", [
+            ->post("/admin/surat/{$surat->id}/batal", [
                 'alasan_batal' => 'Salah ketik nama warga',
             ])
-            ->assertRedirect("/surat/{$surat->id}")
+            ->assertRedirect("/admin/surat/{$surat->id}")
             ->assertSessionHas('status');
 
         $surat->refresh();
@@ -368,10 +368,10 @@ class SuratArsipTest extends TestCase
         $surat = $this->buatSurat();
 
         $this->actingAs($this->operator)
-            ->post("/surat/{$surat->id}/batal", ['alasan_batal' => '   '])
+            ->post("/admin/surat/{$surat->id}/batal", ['alasan_batal' => '   '])
             ->assertSessionHasErrors('alasan_batal');
         $this->actingAs($this->operator)
-            ->post("/surat/{$surat->id}/batal", [])
+            ->post("/admin/surat/{$surat->id}/batal", [])
             ->assertSessionHasErrors('alasan_batal');
         $this->assertSame(Surat::STATUS_TERBIT, $surat->fresh()->status);
 
@@ -379,7 +379,7 @@ class SuratArsipTest extends TestCase
             'surat.lihat', 'surat.tambah', 'surat.ekspor',
         ])->create();
         $this->actingAs($tanpaUbah)
-            ->post("/surat/{$surat->id}/batal", [
+            ->post("/admin/surat/{$surat->id}/batal", [
                 'alasan_batal' => 'Mencoba membatalkan',
             ])
             ->assertForbidden();
@@ -394,7 +394,7 @@ class SuratArsipTest extends TestCase
         ]);
 
         $this->actingAs($this->operator)
-            ->post("/surat/{$surat->id}/batal", [
+            ->post("/admin/surat/{$surat->id}/batal", [
                 'alasan_batal' => 'Alasan kedua',
             ])
             ->assertSessionHasErrors('surat');
@@ -409,7 +409,7 @@ class SuratArsipTest extends TestCase
             'surat.lihat', 'surat.tambah', 'surat.ubah',
         ])->create();
 
-        $this->actingAs($tanpaEkspor)->get('/surat/ekspor')
+        $this->actingAs($tanpaEkspor)->get('/admin/surat/ekspor')
             ->assertForbidden();
         $this->assertFalse(AuditLog::query()
             ->where('aksi', 'surat_diekspor')->exists());
@@ -430,7 +430,7 @@ class SuratArsipTest extends TestCase
         $this->buatSurat(['nama' => 'Tidak Ikut Ekspor']);
 
         $respons = $this->actingAs($this->operator)
-            ->get('/surat/ekspor?status=dibatalkan')
+            ->get('/admin/surat/ekspor?status=dibatalkan')
             ->assertOk()
             ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
 
@@ -465,7 +465,7 @@ class SuratArsipTest extends TestCase
         $payload = 'x\\",=2+2,\\"y';
         $this->buatSurat(['keperluan' => $payload]);
 
-        $csv = $this->actingAs($this->operator)->get('/surat/ekspor')
+        $csv = $this->actingAs($this->operator)->get('/admin/surat/ekspor')
             ->assertOk()->streamedContent();
 
         // Kutip di dalam sel digandakan (RFC 4180), bukan di-escape
@@ -494,10 +494,10 @@ class SuratArsipTest extends TestCase
         // diarahkan ke halaman yang dapat dibukanya, dengan flash
         // keberhasilan yang sama.
         $this->actingAs($pengubahSaja)
-            ->post("/surat/{$surat->id}/batal", [
+            ->post("/admin/surat/{$surat->id}/batal", [
                 'alasan_batal' => 'Salah ketik nama warga',
             ])
-            ->assertRedirect('/surat/jenis')
+            ->assertRedirect('/admin/surat/jenis')
             ->assertSessionHas('status');
 
         $this->assertSame(
@@ -510,7 +510,7 @@ class SuratArsipTest extends TestCase
         $this->buatSurat();
 
         $this->actingAs($this->operator)
-            ->get('/surat/ekspor?q=3201014912000001')
+            ->get('/admin/surat/ekspor?q=3201014912000001')
             ->assertOk();
 
         $audit = AuditLog::query()->where('aksi', 'surat_diekspor')
@@ -527,14 +527,14 @@ class SuratArsipTest extends TestCase
         $surat = $this->buatSurat();
 
         $this->actingAs($this->operator)
-            ->get("/surat/{$surat->id}/cetak?dari=arsip")
+            ->get("/admin/surat/{$surat->id}/cetak?dari=arsip")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Cetak')
                 ->where('dari_arsip', true));
 
         $this->actingAs($this->operator)
-            ->get("/surat/{$surat->id}/cetak")
+            ->get("/admin/surat/{$surat->id}/cetak")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('dari_arsip', false));

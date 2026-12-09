@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\AlamatPanelLama;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +23,9 @@ class KonfirmasiKataSandiController extends Controller
         // Ingat halaman asal (backup/update) agar setelah konfirmasi
         // admin kembali ke formulirnya, bukan beranda.
         $asal = parse_url((string) $request->headers->get('referer'), PHP_URL_PATH);
-        if (in_array($asal, ['/pengaturan/backup', '/pengaturan/update'], true)) {
+        // Alamat lama dinormalisasi; panel kini di bawah /admin.
+        $asal = AlamatPanelLama::padanan((string) $asal) ?? $asal;
+        if (in_array($asal, ['/admin/pengaturan/backup', '/admin/pengaturan/update'], true)) {
             $request->session()->put('konfirmasi_tujuan', $asal);
         }
 
@@ -49,13 +52,17 @@ class KonfirmasiKataSandiController extends Controller
         // POST itu sebagai GET menghasilkan 405. Arahkan ke halaman
         // GET-nya agar admin mengulang aksi dari formulir.
         $tujuan = (string) ($request->session()->pull('konfirmasi_tujuan')
-            ?? $request->session()->pull('url.intended', '/'));
-        $path = parse_url($tujuan, PHP_URL_PATH) ?: '/';
+            ?? $request->session()->pull('url.intended', '/admin'));
+        $path = parse_url($tujuan, PHP_URL_PATH) ?: '/admin';
         $peta = [
-            '/pengaturan/backup/restore' => '/pengaturan/backup',
-            '/pengaturan/update' => '/pengaturan/update',
+            '/admin/pengaturan/backup/restore' => '/admin/pengaturan/backup',
+            '/admin/pengaturan/update' => '/admin/pengaturan/update',
+            // Sesi dari sebelum panel pindah ke /admin.
+            '/pengaturan/backup/restore' => '/admin/pengaturan/backup',
+            '/pengaturan/update' => '/admin/pengaturan/update',
         ];
 
-        return redirect($peta[$path] ?? $tujuan);
+        // Alamat panel lama lain dinormalisasi ke padanan /admin-nya.
+        return redirect($peta[$path] ?? AlamatPanelLama::padanan($path) ?? $tujuan);
     }
 }

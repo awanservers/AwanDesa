@@ -691,7 +691,9 @@ class InstallerTest extends TestCase
     {
         file_put_contents($this->lockPath, "terpasang\n");
 
-        $this->get('/')->assertRedirect('/login');
+        // Akar adalah halaman publik; panel di /admin tetap terproteksi.
+        $this->get('/')->assertOk();
+        $this->get('/admin')->assertRedirect('/login');
     }
 
     public function test_app_url_tidak_valid_ditolak(): void

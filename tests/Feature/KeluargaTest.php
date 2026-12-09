@@ -17,10 +17,10 @@ class KeluargaTest extends TestCase
     {
         $this->withoutVite();
         $keluarga = Keluarga::factory()->create();
-        $this->get('/keluarga')->assertRedirect('/login');
+        $this->get('/admin/keluarga')->assertRedirect('/login');
 
         $lihatSaja = User::factory()->operatorDenganIzin(['keluarga.lihat'])->create();
-        $respons = $this->actingAs($lihatSaja)->get('/keluarga');
+        $respons = $this->actingAs($lihatSaja)->get('/admin/keluarga');
         $respons->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Keluarga/Index')
@@ -29,22 +29,22 @@ class KeluargaTest extends TestCase
                 ->where('izin.tambah', false));
         $respons->assertDontSee($keluarga->nomor_kk);
 
-        $this->actingAs($lihatSaja)->post('/keluarga', [])->assertForbidden();
-        $this->actingAs($lihatSaja)->patch("/keluarga/{$keluarga->id}", [])->assertForbidden();
-        $this->actingAs($lihatSaja)->delete("/keluarga/{$keluarga->id}", [])->assertForbidden();
+        $this->actingAs($lihatSaja)->post('/admin/keluarga', [])->assertForbidden();
+        $this->actingAs($lihatSaja)->patch("/admin/keluarga/{$keluarga->id}", [])->assertForbidden();
+        $this->actingAs($lihatSaja)->delete("/admin/keluarga/{$keluarga->id}", [])->assertForbidden();
     }
 
     public function test_tambah_tanpa_kk_dan_alamat_sama_boleh_banyak_kk(): void
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/keluarga', [
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Kenanga No. 1',
-        ])->assertRedirect('/keluarga')->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post('/keluarga', [
+        ])->assertRedirect('/admin/keluarga')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'nomor_kk' => '3201010101800010', 'alamat' => 'Jalan Kenanga No. 1',
         ])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post('/keluarga', [
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'nomor_kk' => '3201010101800011', 'alamat' => 'Jalan Kenanga No. 1',
         ])->assertSessionHasNoErrors();
 
@@ -57,10 +57,10 @@ class KeluargaTest extends TestCase
         $admin = User::factory()->admin()->create();
         $keluarga = Keluarga::factory()->create();
 
-        $this->actingAs($admin)->post('/keluarga', [
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'nomor_kk' => $keluarga->nomor_kk, 'alamat' => 'Alamat lain',
         ])->assertSessionHasErrors('nomor_kk');
-        $this->actingAs($admin)->post('/keluarga', [
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'nomor_kk' => '123', 'alamat' => 'Alamat lain',
         ])->assertSessionHasErrors('nomor_kk');
     }
@@ -72,18 +72,18 @@ class KeluargaTest extends TestCase
         $orangLuar = Penduduk::factory()->create();
         $anggota = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
 
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'kepala_keluarga_id' => $orangLuar->id, 'versi' => $keluarga->versi,
         ])->assertSessionHasErrors('kepala_keluarga_id');
 
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'kepala_keluarga_id' => $anggota->id, 'versi' => $keluarga->versi,
         ])->assertSessionHasNoErrors();
         $this->assertSame($anggota->id, $keluarga->fresh()->kepala_keluarga_id);
 
         // Kepala tidak boleh dikeluarkan dari anggota lewat sinkron anggota.
         $segar = $keluarga->fresh();
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'anggota_ids' => [], 'versi' => $segar->versi,
         ])->assertSessionHasErrors('anggota_ids');
         $this->assertSame($keluarga->id, $anggota->fresh()->keluarga_id);
@@ -95,7 +95,7 @@ class KeluargaTest extends TestCase
         $calon = Penduduk::factory()->create();
         $calonDua = Penduduk::factory()->create();
 
-        $this->actingAs($admin)->post('/keluarga', [
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Melati No. 2',
             'anggota_ids' => [$calon->id],
             'kepala_keluarga_id' => $calon->id,
@@ -104,7 +104,7 @@ class KeluargaTest extends TestCase
         $this->assertSame($keluarga->id, $calon->fresh()->keluarga_id);
         $this->assertSame($calon->id, $keluarga->kepala_keluarga_id);
 
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'anggota_ids' => [$calon->id, $calonDua->id],
             'versi' => $keluarga->versi,
         ])->assertSessionHasNoErrors();
@@ -116,22 +116,22 @@ class KeluargaTest extends TestCase
         $admin = User::factory()->admin()->create();
         $keluarga = Keluarga::factory()->create(['versi' => 3]);
 
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'alamat' => 'Baru', 'versi' => 2,
         ])->assertSessionHasErrors('versi');
 
-        $this->actingAs($admin)->delete("/keluarga/{$keluarga->id}", [])
+        $this->actingAs($admin)->delete("/admin/keluarga/{$keluarga->id}", [])
             ->assertSessionHasErrors('alasan_hapus');
 
         $anggota = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
-        $this->actingAs($admin)->delete("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->delete("/admin/keluarga/{$keluarga->id}", [
             'alasan_hapus' => 'Keluarga pindah',
         ])->assertSessionHasErrors('keluarga');
 
         $anggota->update(['keluarga_id' => null]);
-        $this->actingAs($admin)->delete("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->delete("/admin/keluarga/{$keluarga->id}", [
             'alasan_hapus' => 'Keluarga pindah',
-        ])->assertRedirect('/keluarga');
+        ])->assertRedirect('/admin/keluarga');
         $this->assertSoftDeleted('keluarga', ['id' => $keluarga->id]);
         $this->assertDatabaseHas('audit_log', [
             'aksi' => 'keluarga_dihapus', 'model_id' => $keluarga->id,
@@ -145,7 +145,7 @@ class KeluargaTest extends TestCase
         $keluarga = Keluarga::factory()->create();
         $anggota = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
 
-        $respons = $this->actingAs($admin)->get("/keluarga/{$keluarga->id}");
+        $respons = $this->actingAs($admin)->get("/admin/keluarga/{$keluarga->id}");
         $respons->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Keluarga/Detail')
@@ -164,9 +164,9 @@ class KeluargaTest extends TestCase
         $admin = User::factory()->admin()->create();
         $keluarga = Keluarga::factory()->create(['alamat' => 'Alamat Biasa']);
 
-        $this->actingAs($admin)->get('/keluarga?q='.substr($keluarga->nomor_kk, 0, 12))
+        $this->actingAs($admin)->get('/admin/keluarga?q='.substr($keluarga->nomor_kk, 0, 12))
             ->assertInertia(fn (Assert $page) => $page->has('keluarga.data', 0));
-        $this->actingAs($admin)->get("/keluarga?q={$keluarga->nomor_kk}")
+        $this->actingAs($admin)->get("/admin/keluarga?q={$keluarga->nomor_kk}")
             ->assertInertia(fn (Assert $page) => $page->has('keluarga.data', 1));
     }
 
@@ -177,7 +177,7 @@ class KeluargaTest extends TestCase
 
         $tanpaIzin = User::factory()
             ->operatorDenganIzin(['keluarga.tambah'])->create();
-        $this->actingAs($tanpaIzin)->post('/keluarga', [
+        $this->actingAs($tanpaIzin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Pindah 1',
             'anggota_ids' => [$anggota->id],
         ])->assertSessionHasErrors('anggota_ids');
@@ -185,7 +185,7 @@ class KeluargaTest extends TestCase
 
         $berizin = User::factory()
             ->operatorDenganIzin(['keluarga.tambah', 'penduduk.ubah'])->create();
-        $this->actingAs($berizin)->post('/keluarga', [
+        $this->actingAs($berizin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Pindah 1',
             'anggota_ids' => [$anggota->id],
         ])->assertSessionHasNoErrors();
@@ -205,7 +205,7 @@ class KeluargaTest extends TestCase
         $kepala = Penduduk::factory()->create(['keluarga_id' => $keluargaLama->id]);
         $keluargaLama->update(['kepala_keluarga_id' => $kepala->id]);
 
-        $this->actingAs($admin)->post('/keluarga', [
+        $this->actingAs($admin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Kepala Lain 1',
             'anggota_ids' => [$kepala->id],
         ])->assertSessionHasErrors('anggota_ids');
@@ -220,7 +220,7 @@ class KeluargaTest extends TestCase
             'keluarga_id' => $keluarga->id, 'status_aktif' => 'meninggal',
         ]);
 
-        $this->actingAs($admin)->patch("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'alamat' => 'Alamat Diperbarui',
             'versi' => $keluarga->versi,
         ])->assertSessionHasNoErrors();
@@ -240,12 +240,12 @@ class KeluargaTest extends TestCase
         $bebas = Penduduk::factory()->create(['nama' => 'Calon Unik Bebas']);
 
         $tanpaIzin = User::factory()->operatorDenganIzin(['keluarga.lihat'])->create();
-        $this->actingAs($tanpaIzin)->get('/keluarga/cari-anggota?q=Unik')
+        $this->actingAs($tanpaIzin)->get('/admin/keluarga/cari-anggota?q=Unik')
             ->assertForbidden();
 
         $berizin = User::factory()->operatorDenganIzin(['keluarga.ubah'])->create();
         $respons = $this->actingAs($berizin)
-            ->get("/keluarga/cari-anggota?q=Unik&keluarga_id={$keluarga->id}");
+            ->get("/admin/keluarga/cari-anggota?q=Unik&keluarga_id={$keluarga->id}");
         $respons->assertOk();
         $ids = collect($respons->json())->pluck('id')->all();
         $this->assertContains($anggota->id, $ids);
@@ -255,7 +255,7 @@ class KeluargaTest extends TestCase
 
         // NIK sebagian tidak menemukan apa pun.
         $this->actingAs($berizin)
-            ->get('/keluarga/cari-anggota?q='.substr($bebas->nik, 0, 12))
+            ->get('/admin/keluarga/cari-anggota?q='.substr($bebas->nik, 0, 12))
             ->assertOk()->assertJsonCount(0);
     }
 
@@ -264,7 +264,7 @@ class KeluargaTest extends TestCase
         $admin = User::factory()->admin()->create();
         $keluarga = Keluarga::factory()->create(['versi' => 2]);
 
-        $this->actingAs($admin)->delete("/keluarga/{$keluarga->id}", [
+        $this->actingAs($admin)->delete("/admin/keluarga/{$keluarga->id}", [
             'alasan_hapus' => 'Keluarga pindah', 'versi' => 1,
         ])->assertSessionHasErrors('versi');
         $this->assertNotNull(Keluarga::find($keluarga->id));
@@ -281,7 +281,7 @@ class KeluargaTest extends TestCase
         $keluarga->update(['kepala_keluarga_id' => $kepala->id]);
         Keluarga::factory()->count(3)->create();
 
-        $this->actingAs($admin)->get('/keluarga?q=Kepala+Unik')
+        $this->actingAs($admin)->get('/admin/keluarga?q=Kepala+Unik')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('keluarga.data', 1)
                 ->where('keluarga.data.0.id', $keluarga->id));
@@ -302,10 +302,10 @@ class KeluargaTest extends TestCase
             'keluarga.lihat', 'keluarga.tambah', 'keluarga.ubah',
         ])->create();
         $this->actingAs($tanpaNik)
-            ->get("/keluarga/cari-anggota?q={$bebas->nik}")
+            ->get("/admin/keluarga/cari-anggota?q={$bebas->nik}")
             ->assertOk()->assertJsonCount(0);
         $respons = $this->actingAs($tanpaNik)
-            ->get('/keluarga/cari-anggota?q=Oracle');
+            ->get('/admin/keluarga/cari-anggota?q=Oracle');
         $respons->assertOk();
         foreach ($respons->json() as $baris) {
             $this->assertNull($baris['nik_masked']);
@@ -314,11 +314,11 @@ class KeluargaTest extends TestCase
 
         // Detail dan form ubah konsisten: nik_masked null tanpa
         // penduduk.lihat, tersamar dengan izin itu.
-        $this->actingAs($tanpaNik)->get("/keluarga/{$keluarga->id}")
+        $this->actingAs($tanpaNik)->get("/admin/keluarga/{$keluarga->id}")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('keluarga.anggota.0.nik_masked', null)
                 ->where('izin.penduduk_lihat', false));
-        $this->actingAs($tanpaNik)->get("/keluarga/{$keluarga->id}/ubah")
+        $this->actingAs($tanpaNik)->get("/admin/keluarga/{$keluarga->id}/ubah")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('anggota_terpilih.0.nik_masked', null));
 
@@ -326,18 +326,18 @@ class KeluargaTest extends TestCase
             'keluarga.lihat', 'keluarga.ubah', 'penduduk.lihat',
         ])->create();
         $this->actingAs($denganNik)
-            ->get("/keluarga/cari-anggota?q={$bebas->nik}")
+            ->get("/admin/keluarga/cari-anggota?q={$bebas->nik}")
             ->assertOk()
             ->assertJsonPath('0.id', $bebas->id)
             ->assertJsonPath('0.nik_masked', Penduduk::samarkan($bebas->nik));
-        $this->actingAs($denganNik)->get("/keluarga/{$keluarga->id}")
+        $this->actingAs($denganNik)->get("/admin/keluarga/{$keluarga->id}")
             ->assertInertia(fn (Assert $page) => $page
                 ->where(
                     'keluarga.anggota.0.nik_masked',
                     Penduduk::samarkan($anggota->nik),
                 )
                 ->where('izin.penduduk_lihat', true));
-        $this->actingAs($denganNik)->get("/keluarga/{$keluarga->id}/ubah")
+        $this->actingAs($denganNik)->get("/admin/keluarga/{$keluarga->id}/ubah")
             ->assertInertia(fn (Assert $page) => $page
                 ->where(
                     'anggota_terpilih.0.nik_masked',
@@ -347,10 +347,10 @@ class KeluargaTest extends TestCase
         // Autocomplete dibatasi throttle per akun.
         $pemindai = User::factory()->operatorDenganIzin(['keluarga.ubah'])->create();
         for ($i = 0; $i < 60; $i++) {
-            $this->actingAs($pemindai)->get('/keluarga/cari-anggota?q=x')
+            $this->actingAs($pemindai)->get('/admin/keluarga/cari-anggota?q=x')
                 ->assertOk();
         }
-        $this->actingAs($pemindai)->get('/keluarga/cari-anggota?q=x')
+        $this->actingAs($pemindai)->get('/admin/keluarga/cari-anggota?q=x')
             ->assertStatus(429);
     }
 }

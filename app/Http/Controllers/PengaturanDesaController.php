@@ -27,7 +27,7 @@ class PengaturanDesaController extends Controller
     /** Kolom identitas yang boleh diubah lewat form ini. */
     private const KOLOM = [
         'nama_desa', 'kecamatan', 'kabupaten', 'provinsi', 'kode_wilayah',
-        'alamat', 'telepon', 'email', 'website', 'nama_kepala_desa',
+        'alamat', 'telepon', 'email', 'jam_layanan', 'website', 'nama_kepala_desa',
         'kode_pos', 'kode_desa_singkat', 'pola_nomor_surat',
     ];
 
@@ -61,6 +61,9 @@ class PengaturanDesaController extends Controller
             'alamat' => ['nullable', 'string', 'max:255'],
             'telepon' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+() .-]+$/'],
             'email' => ['nullable', 'email', 'max:100'],
+            // Teks bebas singkat untuk halaman kontak publik,
+            // mis. "Senin-Jumat, 08.00-15.00 WIB".
+            'jam_layanan' => ['nullable', 'string', 'max:255'],
             'website' => ['nullable', 'url', 'max:255'],
             'nama_kepala_desa' => ['nullable', 'string', 'max:100'],
             'kode_pos' => ['nullable', 'string', 'regex:/^[0-9]{5}$/'],

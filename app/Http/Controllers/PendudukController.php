@@ -11,6 +11,7 @@ use App\Support\Audit;
 use App\Support\FotoPenduduk;
 use App\Support\KategoriReferensi;
 use App\Support\OpsiWilayah;
+use App\Support\PathFoto;
 use App\Support\PelanggaranUnik;
 use App\Support\TautanPerangkat;
 use Carbon\Carbon;
@@ -194,7 +195,7 @@ class PendudukController extends Controller
     /** Sajikan foto dari disk privat; izin penduduk.lihat di rute. */
     public function foto(Penduduk $penduduk): BinaryFileResponse|StreamedResponse
     {
-        if ($penduduk->foto === null
+        if (! PathFoto::sah($penduduk->foto, 'penduduk/foto/')
             || ! FotoPenduduk::pastikanPrivat($penduduk->foto)) {
             abort(404);
         }
@@ -558,7 +559,7 @@ class PendudukController extends Controller
             'nama_ayah' => $p->nama_ayah,
             'nama_ibu' => $p->nama_ibu,
             'telepon' => $p->telepon,
-            'foto_url' => $p->foto !== null
+            'foto_url' => PathFoto::sah($p->foto, 'penduduk/foto/')
                 ? route('penduduk.foto', $p->id) : null,
         ];
     }
@@ -579,7 +580,7 @@ class PendudukController extends Controller
                 'id' => $penduduk->id,
                 'versi' => $penduduk->versi,
                 'tanggal_lahir' => $penduduk->tanggal_lahir?->format('Y-m-d'),
-                'foto_url' => $penduduk->foto !== null
+                'foto_url' => PathFoto::sah($penduduk->foto, 'penduduk/foto/')
                     ? route('penduduk.foto', $penduduk->id) : null,
             ],
             'wilayah' => OpsiWilayah::daftar(),

@@ -10,6 +10,7 @@ import {
     MapPinIcon,
     MenuIcon,
     MoonIcon,
+    NewspaperIcon,
     PackageOpenIcon,
     TagsIcon,
     SunIcon,
@@ -39,7 +40,9 @@ interface ItemMenu {
     aktifPrefix?: string;
 }
 
-const menuDasar: ItemMenu[] = [{ label: 'Beranda', href: '/', ikon: HouseIcon }];
+const menuDasar: ItemMenu[] = [
+    { label: 'Beranda', href: '/admin', ikon: HouseIcon },
+];
 
 /** Menu hanya rute nyata, tampil sesuai izin pengguna. */
 function useMenu() {
@@ -47,15 +50,15 @@ function useMenu() {
     const izin = auth?.user?.izin ?? [];
     const menu: ItemMenu[] = [...menuDasar];
     if (izin.includes('penduduk.lihat')) {
-        menu.push({ label: 'Penduduk', href: '/penduduk', ikon: UserRoundIcon });
+        menu.push({ label: 'Penduduk', href: '/admin/penduduk', ikon: UserRoundIcon });
     }
     if (izin.includes('keluarga.lihat')) {
-        menu.push({ label: 'Keluarga', href: '/keluarga', ikon: UsersRoundIcon });
+        menu.push({ label: 'Keluarga', href: '/admin/keluarga', ikon: UsersRoundIcon });
     }
     if (izin.includes('perangkat.lihat')) {
         menu.push({
             label: 'Perangkat Desa',
-            href: '/perangkat',
+            href: '/admin/perangkat',
             ikon: IdCardIcon,
         });
     }
@@ -71,50 +74,58 @@ function useMenu() {
         menu.push({
             label: 'Layanan Surat',
             href: izin.includes('surat.lihat')
-                ? '/surat'
+                ? '/admin/surat'
                 : izin.includes('surat.tambah')
-                  ? '/surat/buat'
-                  : '/surat/jenis',
+                  ? '/admin/surat/buat'
+                  : '/admin/surat/jenis',
             ikon: FileTextIcon,
-            aktifPrefix: '/surat',
+            aktifPrefix: '/admin/surat',
+        });
+    }
+    if (izin.includes('konten.lihat')) {
+        menu.push({
+            label: 'Konten',
+            href: '/admin/konten/artikel',
+            ikon: NewspaperIcon,
+            aktifPrefix: '/admin/konten',
         });
     }
     if (izin.includes('statistik.lihat')) {
         menu.push({
             label: 'Statistik',
-            href: '/statistik',
+            href: '/admin/statistik',
             ikon: ChartColumnIcon,
         });
     }
     if (izin.includes('wilayah.lihat')) {
-        menu.push({ label: 'Wilayah', href: '/wilayah', ikon: MapPinIcon });
+        menu.push({ label: 'Wilayah', href: '/admin/wilayah', ikon: MapPinIcon });
     }
     if (izin.includes('pengaturan.lihat')) {
         menu.push({
             label: 'Pengaturan Desa',
-            href: '/pengaturan/desa',
+            href: '/admin/pengaturan/desa',
             ikon: LandmarkIcon,
         });
         menu.push({
             label: 'Kategori Master',
-            href: '/pengaturan/kategori',
+            href: '/admin/pengaturan/kategori',
             ikon: TagsIcon,
         });
     }
     if (auth?.user?.peran === 'admin') {
         menu.push({
             label: 'Akun Pengguna',
-            href: '/pengaturan/akun',
+            href: '/admin/pengaturan/akun',
             ikon: UsersIcon,
         });
         menu.push({
             label: 'Backup & Restore',
-            href: '/pengaturan/backup',
+            href: '/admin/pengaturan/backup',
             ikon: ArchiveRestoreIcon,
         });
         menu.push({
             label: 'Update Aplikasi',
-            href: '/pengaturan/update',
+            href: '/admin/pengaturan/update',
             ikon: PackageOpenIcon,
         });
     }
@@ -127,7 +138,7 @@ function TombolKeluar({ className }: { className?: string }) {
             type="button"
             onClick={() => {
                 bersihkanSemuaDraf();
-                router.post('/logout');
+                router.post('/admin/logout');
             }}
             className={cn(
                 'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
@@ -169,7 +180,7 @@ function TombolTema({ className }: { className?: string }) {
 function Merek() {
     return (
         <Link
-            href="/"
+            href="/admin"
             className="inline-flex min-h-11 items-center rounded-md px-1 text-xl font-extrabold tracking-tight text-sidebar-foreground"
         >
             Awan<span className="text-sidebar-primary">Desa</span>
@@ -186,8 +197,8 @@ function Navigasi({ onPindah }: { onPindah?: () => void }) {
             <ul className="flex flex-col gap-1">
                 {menu.map((item) => {
                     const aktif =
-                        item.href === '/'
-                            ? url === '/'
+                        item.href === '/admin'
+                            ? url === '/admin'
                             : url.startsWith(item.aktifPrefix ?? item.href);
                     const Ikon = item.ikon;
 

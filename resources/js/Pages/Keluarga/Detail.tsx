@@ -56,7 +56,7 @@ export default function Detail() {
     function hapus(alasan: string) {
         setMenghapus(true);
         setGalatHapus(undefined);
-        router.delete(`/keluarga/${keluarga.id}`, {
+        router.delete(`/admin/keluarga/${keluarga.id}`, {
             data: { alasan_hapus: alasan, versi: keluarga.versi },
             onSuccess: () => toast.success('Data keluarga berhasil dihapus.'),
             onError: (galat) =>
@@ -86,14 +86,14 @@ export default function Detail() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Link
-                        href="/keluarga"
+                        href="/admin/keluarga"
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         Kembali ke Daftar
                     </Link>
                     {izin.ubah && (
                         <Link
-                            href={`/keluarga/${keluarga.id}/ubah`}
+                            href={`/admin/keluarga/${keluarga.id}/ubah`}
                             className={buttonVariants()}
                         >
                             Ubah Data
@@ -148,7 +148,7 @@ export default function Detail() {
                             aksi={
                                 izin.ubah ? (
                                     <Link
-                                        href={`/keluarga/${keluarga.id}/ubah`}
+                                        href={`/admin/keluarga/${keluarga.id}/ubah`}
                                         className={buttonVariants()}
                                     >
                                         Pilih Anggota
@@ -172,7 +172,7 @@ export default function Detail() {
                                         <TableCell className="font-medium">
                                             {izin.penduduk_lihat ? (
                                                 <Link
-                                                    href={`/penduduk/${anggota.id}`}
+                                                    href={`/admin/penduduk/${anggota.id}`}
                                                     className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                                                 >
                                                     {anggota.nama}

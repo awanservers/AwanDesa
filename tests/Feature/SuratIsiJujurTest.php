@@ -179,7 +179,7 @@ class SuratIsiJujurTest extends TestCase
 
     public function test_pesan_sukses_tidak_dobel_surat(): void
     {
-        $this->actingAs($this->operator)->post('/surat', [
+        $this->actingAs($this->operator)->post('/admin/surat', [
             'jenis_surat_id' => $this->jenis('domisili')->id,
             'sumber' => 'tercatat',
             'penduduk_id' => $this->penduduk()->id,

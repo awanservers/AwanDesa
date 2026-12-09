@@ -22,28 +22,28 @@ class KategoriMasterTest extends TestCase
     {
         $this->withoutVite();
         $tanpaIzin = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
-        $this->actingAs($tanpaIzin)->get('/pengaturan/kategori')->assertForbidden();
-        $this->actingAs($tanpaIzin)->post('/pengaturan/kategori', [
+        $this->actingAs($tanpaIzin)->get('/admin/pengaturan/kategori')->assertForbidden();
+        $this->actingAs($tanpaIzin)->post('/admin/pengaturan/kategori', [
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
         ])->assertForbidden();
 
         $lihatSaja = User::factory()->operatorDenganIzin(['pengaturan.lihat'])->create();
-        $this->actingAs($lihatSaja)->get('/pengaturan/kategori')
+        $this->actingAs($lihatSaja)->get('/admin/pengaturan/kategori')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengaturan/Kategori')
                 ->where('izin.ubah', false)
                 ->has('jenis', count(KategoriReferensi::LABEL)));
-        $this->actingAs($lihatSaja)->post('/pengaturan/kategori', [
+        $this->actingAs($lihatSaja)->post('/admin/pengaturan/kategori', [
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
         ])->assertForbidden();
 
         $pengelola = User::factory()->operatorDenganIzin([
             'pengaturan.lihat', 'pengaturan.ubah',
         ])->create();
-        $this->actingAs($pengelola)->post('/pengaturan/kategori', [
+        $this->actingAs($pengelola)->post('/admin/pengaturan/kategori', [
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
-        ])->assertRedirect('/pengaturan/kategori')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/pengaturan/kategori')->assertSessionHasNoErrors();
         $kategori = Kategori::where('nama', 'Kepercayaan Lokal')->firstOrFail();
         $this->assertTrue($kategori->aktif);
         $this->assertDatabaseHas('audit_log', [
@@ -52,7 +52,7 @@ class KategoriMasterTest extends TestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->put("/pengaturan/kategori/{$kategori->id}", [
+        $this->actingAs($admin)->put("/admin/pengaturan/kategori/{$kategori->id}", [
             'nama' => 'Kepercayaan Leluhur', 'urutan' => 3,
         ])->assertSessionHasNoErrors();
         $kategori->refresh();
@@ -69,10 +69,10 @@ class KategoriMasterTest extends TestCase
         $admin = User::factory()->admin()->create();
         KategoriReferensi::sinkronkan();
 
-        $this->actingAs($admin)->post('/pengaturan/kategori', [
+        $this->actingAs($admin)->post('/admin/pengaturan/kategori', [
             'jenis' => 'agama', 'nama' => 'islam',
         ])->assertSessionHasErrors('nama');
-        $this->actingAs($admin)->post('/pengaturan/kategori', [
+        $this->actingAs($admin)->post('/admin/pengaturan/kategori', [
             'jenis' => 'jenis_ngawur', 'nama' => 'Apa Saja',
         ])->assertSessionHasErrors('jenis');
     }
@@ -86,12 +86,12 @@ class KategoriMasterTest extends TestCase
         ]);
         Penduduk::factory()->create(['agama_id' => $kategori->id]);
 
-        $this->actingAs($admin)->delete("/pengaturan/kategori/{$kategori->id}")
+        $this->actingAs($admin)->delete("/admin/pengaturan/kategori/{$kategori->id}")
             ->assertSessionHasErrors('kategori');
         $this->assertNotNull(Kategori::find($kategori->id));
 
         $this->actingAs($admin)
-            ->post("/pengaturan/kategori/{$kategori->id}/nonaktifkan")
+            ->post("/admin/pengaturan/kategori/{$kategori->id}/nonaktifkan")
             ->assertSessionHasNoErrors();
         $this->assertFalse($kategori->fresh()->aktif);
         $this->assertDatabaseHas('audit_log', [
@@ -128,7 +128,7 @@ class KategoriMasterTest extends TestCase
         $this->assertStringContainsString('Islam', $teks);
 
         $this->actingAs($admin)
-            ->post("/pengaturan/kategori/{$kategori->id}/aktifkan")
+            ->post("/admin/pengaturan/kategori/{$kategori->id}/aktifkan")
             ->assertSessionHasNoErrors();
         $this->assertTrue($kategori->fresh()->aktif);
     }
@@ -141,8 +141,8 @@ class KategoriMasterTest extends TestCase
             'nama' => 'Pengrajin Bambu', 'urutan' => 90, 'aktif' => true,
         ]);
 
-        $this->actingAs($admin)->delete("/pengaturan/kategori/{$kategori->id}")
-            ->assertRedirect('/pengaturan/kategori')
+        $this->actingAs($admin)->delete("/admin/pengaturan/kategori/{$kategori->id}")
+            ->assertRedirect('/admin/pengaturan/kategori')
             ->assertSessionHasNoErrors();
         $this->assertNull(Kategori::find($kategori->id));
         $this->assertDatabaseHas('audit_log', [
@@ -161,7 +161,7 @@ class KategoriMasterTest extends TestCase
         $baku = Kategori::where('jenis', 'agama')
             ->where('kode', 'kepercayaan-lainnya')->firstOrFail();
 
-        $this->actingAs($admin)->delete("/pengaturan/kategori/{$baku->id}")
+        $this->actingAs($admin)->delete("/admin/pengaturan/kategori/{$baku->id}")
             ->assertSessionHasNoErrors();
         $this->assertDatabaseHas('kategori_baku_terhapus', [
             'jenis' => 'agama', 'kode' => 'kepercayaan-lainnya',
@@ -180,7 +180,7 @@ class KategoriMasterTest extends TestCase
 
         // Admin membuat ulang secara eksplisit: tombstone gugur dan
         // sinkronisasi berikutnya mempertahankannya sebagai satu baris.
-        $this->actingAs($admin)->post('/pengaturan/kategori', [
+        $this->actingAs($admin)->post('/admin/pengaturan/kategori', [
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lainnya',
         ])->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('kategori_baku_terhapus', [

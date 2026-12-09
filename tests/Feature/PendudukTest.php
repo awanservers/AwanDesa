@@ -47,13 +47,13 @@ class PendudukTest extends TestCase
     {
         $this->withoutVite();
         $penduduk = Penduduk::factory()->create(['nama' => 'Sari Wulandari']);
-        $this->get('/penduduk')->assertRedirect('/login');
+        $this->get('/admin/penduduk')->assertRedirect('/login');
 
         $tanpaLihat = User::factory()->operatorDenganIzin(['penduduk.tambah'])->create();
-        $this->actingAs($tanpaLihat)->get('/penduduk')->assertForbidden();
+        $this->actingAs($tanpaLihat)->get('/admin/penduduk')->assertForbidden();
 
         $lihatSaja = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
-        $respons = $this->actingAs($lihatSaja)->get('/penduduk');
+        $respons = $this->actingAs($lihatSaja)->get('/admin/penduduk');
         $respons->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Penduduk/Index')
@@ -64,12 +64,12 @@ class PendudukTest extends TestCase
                 ->where('izin.ekspor', false));
         $respons->assertDontSee($penduduk->nik);
 
-        $this->actingAs($lihatSaja)->get('/penduduk/tambah')->assertForbidden();
-        $this->actingAs($lihatSaja)->get("/penduduk/{$penduduk->id}/ubah")->assertForbidden();
-        $this->actingAs($lihatSaja)->post('/penduduk', [])->assertForbidden();
-        $this->actingAs($lihatSaja)->patch("/penduduk/{$penduduk->id}", [])->assertForbidden();
-        $this->actingAs($lihatSaja)->delete("/penduduk/{$penduduk->id}", [])->assertForbidden();
-        $this->actingAs($lihatSaja)->get('/penduduk/ekspor')->assertForbidden();
+        $this->actingAs($lihatSaja)->get('/admin/penduduk/tambah')->assertForbidden();
+        $this->actingAs($lihatSaja)->get("/admin/penduduk/{$penduduk->id}/ubah")->assertForbidden();
+        $this->actingAs($lihatSaja)->post('/admin/penduduk', [])->assertForbidden();
+        $this->actingAs($lihatSaja)->patch("/admin/penduduk/{$penduduk->id}", [])->assertForbidden();
+        $this->actingAs($lihatSaja)->delete("/admin/penduduk/{$penduduk->id}", [])->assertForbidden();
+        $this->actingAs($lihatSaja)->get('/admin/penduduk/ekspor')->assertForbidden();
     }
 
     public function test_daftar_paginasi_server_cari_dan_filter(): void
@@ -79,17 +79,17 @@ class PendudukTest extends TestCase
         $satu = Penduduk::factory()->create(['nama' => 'Ani Lestari Unik']);
         Penduduk::factory()->count(30)->create();
 
-        $this->actingAs($admin)->get('/penduduk?q=Lestari+Unik')
+        $this->actingAs($admin)->get('/admin/penduduk?q=Lestari+Unik')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('penduduk.data', 1)
                 ->where('penduduk.data.0.id', $satu->id));
-        $this->actingAs($admin)->get("/penduduk?q={$satu->nik}")
+        $this->actingAs($admin)->get("/admin/penduduk?q={$satu->nik}")
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 1));
-        $this->actingAs($admin)->get("/penduduk?dusun_id={$satu->dusun_id}&status_aktif=aktif")
+        $this->actingAs($admin)->get("/admin/penduduk?dusun_id={$satu->dusun_id}&status_aktif=aktif")
             ->assertInertia(fn (Assert $page) => $page
                 ->where('penduduk.per_page', 25)
                 ->where('filter.dusun_id', (string) $satu->dusun_id));
-        $this->actingAs($admin)->get('/penduduk?page=2')
+        $this->actingAs($admin)->get('/admin/penduduk?page=2')
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 6));
     }
 
@@ -98,8 +98,8 @@ class PendudukTest extends TestCase
         $admin = User::factory()->admin()->create();
         $contoh = Penduduk::factory()->create();
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh))
-            ->assertRedirect('/penduduk')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh))
+            ->assertRedirect('/admin/penduduk')->assertSessionHasNoErrors();
 
         $baru = Penduduk::where('nik', '3201010101800001')->firstOrFail();
         $this->assertNull($baru->keluarga_id);
@@ -115,15 +115,15 @@ class PendudukTest extends TestCase
         $admin = User::factory()->admin()->create();
         $contoh = Penduduk::factory()->create();
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, ['nik' => '123']))
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, ['nik' => '123']))
             ->assertSessionHasErrors('nik');
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, ['nik' => $contoh->nik]))
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, ['nik' => $contoh->nik]))
             ->assertSessionHasErrors('nik');
 
         // Setelah catatan lama dihapus lunak, NIK yang sama boleh dipakai lagi.
-        $this->actingAs($admin)->delete("/penduduk/{$contoh->id}", ['alasan_hapus' => 'Data ganda'])
-            ->assertRedirect('/penduduk');
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, ['nik' => $contoh->nik]))
+        $this->actingAs($admin)->delete("/admin/penduduk/{$contoh->id}", ['alasan_hapus' => 'Data ganda'])
+            ->assertRedirect('/admin/penduduk');
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, ['nik' => $contoh->nik]))
             ->assertSessionHasNoErrors();
     }
 
@@ -133,12 +133,12 @@ class PendudukTest extends TestCase
         $contoh = Penduduk::factory()->create();
         $dusunLain = Dusun::factory()->create();
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, [
             'nik' => '3201010101800002', 'dusun_id' => $dusunLain->id,
         ]))->assertSessionHasErrors('rw_id');
 
         // Kategori agama tidak boleh dipakai sebagai pendidikan.
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, [
             'nik' => '3201010101800003', 'pendidikan_id' => $contoh->agama_id,
         ]))->assertSessionHasErrors('pendidikan_id');
     }
@@ -147,7 +147,7 @@ class PendudukTest extends TestCase
     {
         $penduduk = Penduduk::factory()->create(['versi' => 2]);
         $this->actingAs(User::factory()->admin()->create())
-            ->patch("/penduduk/{$penduduk->id}", ['nama' => 'Baru', 'versi' => 1])
+            ->patch("/admin/penduduk/{$penduduk->id}", ['nama' => 'Baru', 'versi' => 1])
             ->assertSessionHasErrors('versi');
         $this->assertSame(2, $penduduk->fresh()->versi);
     }
@@ -157,9 +157,9 @@ class PendudukTest extends TestCase
         $admin = User::factory()->admin()->create();
         $penduduk = Penduduk::factory()->create(['alamat' => 'Alamat Lama']);
 
-        $this->actingAs($admin)->patch("/penduduk/{$penduduk->id}", [
+        $this->actingAs($admin)->patch("/admin/penduduk/{$penduduk->id}", [
             'alamat' => 'Alamat Baru', 'versi' => $penduduk->versi,
-        ])->assertRedirect('/penduduk')->assertSessionHasNoErrors();
+        ])->assertRedirect('/admin/penduduk')->assertSessionHasNoErrors();
 
         $segar = $penduduk->fresh();
         $this->assertSame('Alamat Baru', $segar->alamat);
@@ -175,7 +175,7 @@ class PendudukTest extends TestCase
         $admin = User::factory()->admin()->create();
         $penduduk = Penduduk::factory()->create();
 
-        $this->actingAs($admin)->get("/penduduk/{$penduduk->id}")
+        $this->actingAs($admin)->get("/admin/penduduk/{$penduduk->id}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Penduduk/Detail')
@@ -191,13 +191,13 @@ class PendudukTest extends TestCase
         $admin = User::factory()->admin()->create();
         $penduduk = Penduduk::factory()->create();
 
-        $this->actingAs($admin)->delete("/penduduk/{$penduduk->id}", [])
+        $this->actingAs($admin)->delete("/admin/penduduk/{$penduduk->id}", [])
             ->assertSessionHasErrors('alasan_hapus');
         $this->assertNotNull(Penduduk::find($penduduk->id));
 
-        $this->actingAs($admin)->delete("/penduduk/{$penduduk->id}", [
+        $this->actingAs($admin)->delete("/admin/penduduk/{$penduduk->id}", [
             'alasan_hapus' => 'Pindah domisili permanen',
-        ])->assertRedirect('/penduduk');
+        ])->assertRedirect('/admin/penduduk');
         $this->assertSoftDeleted('penduduk', ['id' => $penduduk->id]);
         $this->assertSame('Pindah domisili permanen', $penduduk->fresh()->alasan_hapus);
         $this->assertDatabaseHas('audit_log', [
@@ -212,10 +212,10 @@ class PendudukTest extends TestCase
         $kepala = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
         $keluarga->update(['kepala_keluarga_id' => $kepala->id]);
 
-        $this->actingAs($admin)->delete("/penduduk/{$kepala->id}", [
+        $this->actingAs($admin)->delete("/admin/penduduk/{$kepala->id}", [
             'alasan_hapus' => 'Salah catat',
         ])->assertSessionHasErrors('penduduk');
-        $this->actingAs($admin)->patch("/penduduk/{$kepala->id}", [
+        $this->actingAs($admin)->patch("/admin/penduduk/{$kepala->id}", [
             'keluarga_id' => null, 'versi' => $kepala->versi,
         ])->assertSessionHasErrors('keluarga_id');
         $this->assertNotNull(Penduduk::find($kepala->id));
@@ -226,7 +226,7 @@ class PendudukTest extends TestCase
         $penduduk = Penduduk::factory()->create(['nama' => 'Ekspor Saya']);
         $pengekspor = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
 
-        $respons = $this->actingAs($pengekspor)->get('/penduduk/ekspor');
+        $respons = $this->actingAs($pengekspor)->get('/admin/penduduk/ekspor');
         $respons->assertOk();
         $isi = $respons->streamedContent();
         $this->assertStringContainsString('Ekspor Saya', $isi);
@@ -245,7 +245,7 @@ class PendudukTest extends TestCase
         Penduduk::factory()->create(['nama' => $payload]);
         $pengekspor = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
 
-        $isi = $this->actingAs($pengekspor)->get('/penduduk/ekspor')
+        $isi = $this->actingAs($pengekspor)->get('/admin/penduduk/ekspor')
             ->assertOk()->streamedContent();
 
         // Payload harus terbaca kembali persis sebagai satu sel
@@ -278,10 +278,10 @@ class PendudukTest extends TestCase
         }
 
         $rt = Rt::findOrFail($penduduk->rt_id);
-        $this->actingAs($admin)->delete("/wilayah/rt/{$rt->id}")
+        $this->actingAs($admin)->delete("/admin/wilayah/rt/{$rt->id}")
             ->assertSessionHasErrors('wilayah');
         $rw = Rw::findOrFail($penduduk->rw_id);
-        $this->actingAs($admin)->delete("/wilayah/rw/{$rw->id}")
+        $this->actingAs($admin)->delete("/admin/wilayah/rw/{$rw->id}")
             ->assertSessionHasErrors('wilayah');
     }
 
@@ -306,7 +306,7 @@ class PendudukTest extends TestCase
         file_put_contents($pathSementara, $jpegExif);
         $berkas = new UploadedFile($pathSementara, 'foto.jpg', 'image/jpeg', null, true);
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, [
             'foto' => $berkas,
         ]))->assertSessionHasNoErrors();
         $baru = Penduduk::where('nik', '3201010101800001')->firstOrFail();
@@ -317,7 +317,7 @@ class PendudukTest extends TestCase
         $this->assertStringNotContainsString('PENANDA-EXIF-RAHASIA', $isiTersimpan);
         $this->assertStringNotContainsString('Exif', $isiTersimpan);
 
-        $this->actingAs($admin)->post('/penduduk', $this->muatan($contoh, [
+        $this->actingAs($admin)->post('/admin/penduduk', $this->muatan($contoh, [
             'nik' => '3201010101800009',
             'foto' => UploadedFile::fake()->create('dokumen.pdf', 10, 'application/pdf'),
         ]))->assertSessionHasErrors('foto');
@@ -357,14 +357,14 @@ class PendudukTest extends TestCase
         Storage::disk('privat')->put('penduduk/foto/uji.jpg', 'isi-foto');
         $penduduk = Penduduk::factory()->create(['foto' => 'penduduk/foto/uji.jpg']);
 
-        $this->get("/penduduk/{$penduduk->id}/foto")->assertRedirect('/login');
+        $this->get("/admin/penduduk/{$penduduk->id}/foto")->assertRedirect('/login');
 
         $tanpaLihat = User::factory()->operatorDenganIzin(['penduduk.tambah'])->create();
-        $this->actingAs($tanpaLihat)->get("/penduduk/{$penduduk->id}/foto")
+        $this->actingAs($tanpaLihat)->get("/admin/penduduk/{$penduduk->id}/foto")
             ->assertForbidden();
 
         $berizin = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
-        $this->actingAs($berizin)->get("/penduduk/{$penduduk->id}/foto")
+        $this->actingAs($berizin)->get("/admin/penduduk/{$penduduk->id}/foto")
             ->assertOk();
     }
 
@@ -374,9 +374,9 @@ class PendudukTest extends TestCase
         $admin = User::factory()->admin()->create();
         $penduduk = Penduduk::factory()->create(['nama' => 'Nama Biasa Saja']);
 
-        $this->actingAs($admin)->get('/penduduk?q='.substr($penduduk->nik, 0, 12))
+        $this->actingAs($admin)->get('/admin/penduduk?q='.substr($penduduk->nik, 0, 12))
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 0));
-        $this->actingAs($admin)->get("/penduduk?q={$penduduk->nik}")
+        $this->actingAs($admin)->get("/admin/penduduk?q={$penduduk->nik}")
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 1));
     }
 
@@ -385,7 +385,7 @@ class PendudukTest extends TestCase
         $penduduk = Penduduk::factory()->create();
         $pengekspor = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
 
-        $this->actingAs($pengekspor)->get("/penduduk/ekspor?q={$penduduk->nik}")
+        $this->actingAs($pengekspor)->get("/admin/penduduk/ekspor?q={$penduduk->nik}")
             ->assertOk();
         $audit = AuditLog::where('aksi', 'penduduk_diekspor')->firstOrFail();
         $this->assertSame(
@@ -398,7 +398,7 @@ class PendudukTest extends TestCase
 
         // Kata cari campuran teks dan digit panjang ikut tersamar.
         $this->actingAs($pengekspor)
-            ->get('/penduduk/ekspor?q='.urlencode("cari {$penduduk->nik} ya"))
+            ->get('/admin/penduduk/ekspor?q='.urlencode("cari {$penduduk->nik} ya"))
             ->assertOk();
         $auditCampuran = AuditLog::where('aksi', 'penduduk_diekspor')
             ->latest('id')->firstOrFail();
@@ -415,9 +415,9 @@ class PendudukTest extends TestCase
     {
         $pengekspor = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
         for ($i = 0; $i < 10; $i++) {
-            $this->actingAs($pengekspor)->get('/penduduk/ekspor')->assertOk();
+            $this->actingAs($pengekspor)->get('/admin/penduduk/ekspor')->assertOk();
         }
-        $this->actingAs($pengekspor)->get('/penduduk/ekspor')
+        $this->actingAs($pengekspor)->get('/admin/penduduk/ekspor')
             ->assertStatus(429);
     }
 
@@ -425,19 +425,19 @@ class PendudukTest extends TestCase
     {
         $keluarga = Keluarga::factory()->create(['alamat' => 'Jalan Autocomplete 1']);
         $tanpaIzin = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
-        $this->actingAs($tanpaIzin)->get('/penduduk/cari-keluarga?q=Autocomplete')
+        $this->actingAs($tanpaIzin)->get('/admin/penduduk/cari-keluarga?q=Autocomplete')
             ->assertForbidden();
 
         $berizin = User::factory()->operatorDenganIzin(['penduduk.tambah'])->create();
         $respons = $this->actingAs($berizin)
-            ->get('/penduduk/cari-keluarga?q=Autocomplete');
+            ->get('/admin/penduduk/cari-keluarga?q=Autocomplete');
         $respons->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.nomor_kk_masked', Penduduk::samarkan($keluarga->nomor_kk));
         $respons->assertDontSee($keluarga->nomor_kk);
 
         // Nomor KK sebagian tidak menemukan apa pun.
         $this->actingAs($berizin)
-            ->get('/penduduk/cari-keluarga?q='.substr($keluarga->nomor_kk, 0, 12))
+            ->get('/admin/penduduk/cari-keluarga?q='.substr($keluarga->nomor_kk, 0, 12))
             ->assertOk()->assertJsonCount(0);
     }
 
@@ -450,12 +450,12 @@ class PendudukTest extends TestCase
             'foto' => 'penduduk/foto/lama.jpg', 'versi' => 2,
         ]);
 
-        $this->actingAs($admin)->delete("/penduduk/{$penduduk->id}", [
+        $this->actingAs($admin)->delete("/admin/penduduk/{$penduduk->id}", [
             'alasan_hapus' => 'Salah catat', 'versi' => 1,
         ])->assertSessionHasErrors('versi');
         $this->assertNotNull(Penduduk::find($penduduk->id));
 
-        $this->actingAs($admin)->patch("/penduduk/{$penduduk->id}", [
+        $this->actingAs($admin)->patch("/admin/penduduk/{$penduduk->id}", [
             'versi' => 2, 'hapus_foto' => true,
         ])->assertSessionHasNoErrors();
         $this->assertNull($penduduk->fresh()->foto);
