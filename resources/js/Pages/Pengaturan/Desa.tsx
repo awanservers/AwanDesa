@@ -20,6 +20,7 @@ interface Pengaturan {
     alamat: string | null;
     telepon: string | null;
     email: string | null;
+    jam_layanan: string | null;
     website: string | null;
     nama_kepala_desa: string | null;
     kode_pos: string | null;
@@ -44,6 +45,7 @@ type KolomTeks =
     | 'alamat'
     | 'telepon'
     | 'email'
+    | 'jam_layanan'
     | 'website'
     | 'nama_kepala_desa'
     | 'kode_pos'
@@ -85,6 +87,11 @@ const BIDANG: {
     { kolom: 'telepon', label: 'Telepon', type: 'tel', autoComplete: 'tel' },
     { kolom: 'email', label: 'Email desa', type: 'email', autoComplete: 'email' },
     {
+        kolom: 'jam_layanan',
+        label: 'Jam layanan kantor desa',
+        bantuan: 'Tampil di halaman kontak website publik, misalnya Senin-Jumat, 08.00-15.00 WIB.',
+    },
+    {
         kolom: 'website',
         label: 'Website desa',
         type: 'url',
@@ -115,6 +122,7 @@ function dataAwal(pengaturan: Pengaturan): DataForm {
         alamat: pengaturan.alamat ?? '',
         telepon: pengaturan.telepon ?? '',
         email: pengaturan.email ?? '',
+        jam_layanan: pengaturan.jam_layanan ?? '',
         website: pengaturan.website ?? '',
         nama_kepala_desa: pengaturan.nama_kepala_desa ?? '',
         kode_pos: pengaturan.kode_pos ?? '',
@@ -266,7 +274,7 @@ export default function Desa() {
 
     function kirim(event: FormEvent) {
         event.preventDefault();
-        form.post('/pengaturan/desa', {
+        form.post('/admin/pengaturan/desa', {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
