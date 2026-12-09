@@ -29,14 +29,4 @@ class KeluargaPolicy
     {
         return $user->punyaIzin('keluarga.hapus');
     }
-
-    public function ekspor(User $user): bool
-    {
-        return $user->punyaIzin('keluarga.ekspor');
-    }
-
-    public function import(User $user): bool
-    {
-        return $user->punyaIzin('keluarga.import');
-    }
 }
