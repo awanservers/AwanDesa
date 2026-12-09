@@ -3,13 +3,13 @@
     build agar ringan di shared hosting dan HP warga.
 
     Arah desain (antislop DURING, ENERGY 1 / RHYTHM 2 / MOTION 1):
-    terang bersih, satu aksen hijau desa (#1e6b3c, sama dengan
-    halaman publik sementara dan tombol masuk panel), tinta navy
+    terang bersih, satu aksen hijau desa (#1e6b3c), tinta navy
     merek AwanDesa untuk teks dan footer. Serif hanya untuk nama
-    desa dan sambutan agar terasa resmi tanpa dekorasi; badan teks
-    font sistem agar tidak ada unduhan webfont. Tanpa gradien,
-    tanpa bayangan melayang: hierarki dari ukuran, jarak, dan
-    garis pemisah. Kontras teks lolos WCAG AA (terendah 6,5:1).
+    desa dan sambutan agar terasa resmi; badan teks font sistem
+    agar tidak ada unduhan webfont. Header floating membulat
+    melayang di atas sampul (permintaan pengguna v0.3.1), kartu
+    putih beradius dengan bayangan sangat halus, hierarki dari
+    ukuran dan jarak. Kontras teks lolos WCAG AA.
 
     Controller wajib meneruskan $desa, $logo_url, $halaman_aktif
     (KontrolerPublik::dataLayout) dan view anak mengisi section
@@ -66,11 +66,15 @@
             --navy: #16283f;
             --latar: #f7f8f6;
             --garis: #d8ded8;
+            --bayang: 0 10px 30px rgba(22, 40, 63, .10);
+            --bayang-kartu: 0 2px 10px rgba(22, 40, 63, .06);
+            --tinggi-kepala: 92px;
         }
         * { box-sizing: border-box; }
         html { scroll-behavior: smooth; }
         body {
             margin: 0; background: var(--latar); color: var(--tinta);
+            display: flex; flex-direction: column; min-height: 100dvh;
             font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
             font-size: 16px; line-height: 1.6;
         }
@@ -89,71 +93,106 @@
         .lewati:focus { top: 0; color: #ffffff; }
         .wadah { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 
+        /* Header floating: pill membulat melayang sticky di atas
+           isi dan sampul beranda, bayangan halus, latar putih
+           hampir opak dengan blur ringan. */
         header.situs {
-            background: #ffffff; border-bottom: 3px solid var(--aksen);
+            position: sticky; top: 0; z-index: 50;
+            padding: 12px 20px 0; pointer-events: none;
         }
         .kepala {
+            pointer-events: auto;
+            max-width: 1120px; margin: 0 auto;
             display: flex; flex-wrap: wrap; align-items: center;
-            gap: 8px 28px; padding-top: 14px; padding-bottom: 6px;
+            gap: 4px 20px; padding: 10px 18px;
+            background: rgba(255, 255, 255, .94);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+            border: 1px solid rgba(216, 222, 216, .9);
+            border-radius: 18px; box-shadow: var(--bayang);
         }
         .identitas {
-            display: flex; align-items: center; gap: 12px;
+            display: flex; align-items: center; gap: 11px; flex: none;
             text-decoration: none; color: var(--tinta); min-height: 44px;
         }
-        .identitas img { width: 48px; height: 48px; object-fit: contain; }
+        .identitas img { width: 44px; height: 44px; object-fit: contain; }
         .identitas-tanda {
             display: flex; align-items: center; justify-content: center;
-            width: 48px; height: 48px; border-radius: 10px; flex: none;
+            width: 44px; height: 44px; border-radius: 12px; flex: none;
             background: var(--aksen-gelap); color: #ffffff;
             font-family: Georgia, "Times New Roman", serif;
-            font-size: 24px; font-weight: 700; line-height: 1;
+            font-size: 22px; font-weight: 700; line-height: 1;
         }
         .identitas-nama {
             display: block; font-family: Georgia, "Times New Roman", serif;
-            font-size: 22px; font-weight: 700; line-height: 1.15; color: var(--navy);
+            font-size: 20px; font-weight: 700; line-height: 1.15; color: var(--navy);
         }
-        .identitas-wilayah { display: block; font-size: 13px; color: var(--tinta-lembut); }
-        /* Navigasi selalu baris sendiri di bawah identitas: delapan
-           menu tidak muat sebaris dengan nama desa yang panjang,
-           dan baris penuh rata kiri terlihat disengaja di semua
-           lebar layar. */
-        nav.utama { width: 100%; }
+        .identitas-wilayah {
+            display: block; font-size: 12.5px; color: var(--tinta-lembut);
+            max-width: 290px; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        nav.utama { margin-left: auto; }
         nav.utama ul {
-            display: flex; flex-wrap: wrap; gap: 2px 4px;
+            display: flex; flex-wrap: wrap; gap: 2px;
             margin: 0; padding: 0; list-style: none;
         }
         nav.utama a {
-            display: inline-flex; align-items: center; min-height: 44px;
-            padding: 8px 12px; border-radius: 8px;
-            color: var(--tinta); font-weight: 600; text-decoration: none;
+            display: inline-flex; align-items: center; min-height: 40px;
+            padding: 7px 9px; border-radius: 999px;
+            color: var(--tinta); font-weight: 600; font-size: 14.5px;
+            text-decoration: none; white-space: nowrap;
         }
         nav.utama a:hover { background: var(--aksen-muda); color: var(--aksen-gelap); }
         nav.utama a[aria-current="page"] {
             background: var(--aksen); color: #ffffff;
         }
+        @media (max-width: 1080px) {
+            :root { --tinggi-kepala: 140px; }
+            nav.utama { width: 100%; margin-left: 0; }
+            nav.utama ul { justify-content: flex-start; }
+        }
+        @media (max-width: 560px) {
+            :root { --tinggi-kepala: 136px; }
+            header.situs { padding: 8px 12px 0; }
+            .kepala { padding: 9px 14px; border-radius: 16px; }
+            .identitas-nama { font-size: 18px; }
+            .identitas-wilayah { display: none; }
+            /* Menu HP satu baris geser samping, tidak bertumpuk
+               tiga baris memakan layar. */
+            nav.utama { overflow-x: auto; scrollbar-width: none; }
+            nav.utama::-webkit-scrollbar { display: none; }
+            nav.utama ul { flex-wrap: nowrap; }
+            nav.utama a { padding: 6px 9px; font-size: 14.5px; min-height: 38px; }
+        }
 
-        main { display: block; }
-        section.bagian { padding: 44px 0 8px; }
+        main { display: block; flex: 1 0 auto; width: 100%; }
+        section.bagian { padding: 40px 0 4px; }
         .kepala-bagian {
             display: flex; flex-wrap: wrap; align-items: baseline;
-            gap: 4px 20px; margin-bottom: 20px;
-            border-bottom: 2px solid var(--garis); padding-bottom: 10px;
+            gap: 4px 20px; margin-bottom: 18px;
         }
         .kepala-bagian h2 {
-            margin: 0; font-size: 26px; line-height: 1.25; color: var(--navy);
-            letter-spacing: -.01em;
+            margin: 0; font-size: 25px; line-height: 1.25; color: var(--navy);
+            letter-spacing: -.01em; display: flex; align-items: center; gap: 12px;
+        }
+        .kepala-bagian h2::before {
+            content: ""; width: 5px; height: 24px; border-radius: 3px;
+            background: var(--aksen); flex: none;
         }
         .kepala-bagian .tautan-semua { margin-left: auto; font-weight: 600; }
+        /* Keadaan kosong ringkas: satu baris catatan, bukan kotak
+           besar makan tempat. */
         .kosong {
-            margin: 0; padding: 20px; border: 1px dashed var(--garis);
-            border-radius: 10px; background: #ffffff; color: var(--tinta-lembut);
+            margin: 0; padding: 13px 18px; border: 1px solid var(--garis);
+            border-radius: 12px; background: #ffffff; color: var(--tinta-lembut);
+            font-size: 15px;
         }
         .waktu { color: var(--tinta-lembut); font-size: 14px; }
 
         /* Kepala halaman dalam (profil, artikel, galeri, dst):
            judul serif resmi dan pengantar singkat, tanpa hero
            besar seperti beranda. */
-        .kepala-halaman { padding-top: 40px; }
+        .kepala-halaman { padding-top: 36px; }
         .kepala-halaman h1 {
             margin: 0 0 10px; font-family: Georgia, "Times New Roman", serif;
             font-size: clamp(30px, 4.5vw, 42px); line-height: 1.15;
@@ -186,7 +225,7 @@
         nav.paginasi span { color: var(--tinta-lembut); }
 
         footer.situs {
-            margin-top: 64px; background: var(--navy); color: #c7d2dc;
+            margin-top: 56px; background: var(--navy); color: #c7d2dc; flex: none;
         }
         footer.situs a { color: #ffffff; }
         footer.situs a:focus-visible { outline-color: #ffffff; }
@@ -222,10 +261,10 @@
     <a class="lewati" href="#isi">Lewati ke isi</a>
 
     <header class="situs">
-        <div class="wadah kepala">
+        <div class="kepala">
             <a class="identitas" href="{{ route('publik.beranda') }}">
                 @if ($logo_url)
-                    <img src="{{ $logo_url }}" alt="" width="48" height="48">
+                    <img src="{{ $logo_url }}" alt="" width="44" height="44">
                 @else
                     <span class="identitas-tanda" aria-hidden="true">{{ mb_strtoupper(mb_substr($desa?->nama_desa ?? 'D', 0, 1)) }}</span>
                 @endif
