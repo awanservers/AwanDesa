@@ -208,13 +208,14 @@ class AkunController extends Controller
 
         // Admin memegang semua izin lewat peran; izin langsungnya
         // dikosongkan agar tidak ada sisa yang membingungkan. Izin
-        // akun.* khusus admin dan tidak pernah diberikan ke operator.
+        // modul khusus admin (akun/backup/update) tidak pernah
+        // diberikan ke operator karena rutenya khusus admin.
         if ($validated['peran'] === 'admin') {
             $validated['izin'] = [];
         } else {
             $validated['izin'] = array_values(array_filter(
                 $validated['izin'],
-                fn (string $izin): bool => ! str_starts_with($izin, 'akun.')
+                fn (string $izin): bool => ! KatalogIzin::khususAdmin($izin)
             ));
         }
         $validated['email'] = $validated['email'] ?? null;
