@@ -290,6 +290,51 @@ class PenomoranSuratKodeTest extends TestCase
         $this->assertSame('470/002/Ds-Persemakmura/XII/2026', $baru->nomor_lengkap);
     }
 
+    public function test_migrasi_menyediakan_index_fk_dan_idempoten_saat_diulang(): void
+    {
+        // Regresi v0.2.2: di MySQL/MariaDB unik komposit lama
+        // adalah satu-satunya index penopang FK jenis_surat_id,
+        // jadi migrasi wajib membuat index biasa pengganti sebelum
+        // melepas unik itu (galat 1553 bila tidak). SQLite tidak
+        // menegakkan aturan tersebut, jadi yang dapat diasersi di
+        // sini adalah keberadaan index pengganti dan tidak adanya
+        // unik lama sesudah migrasi berjalan.
+        $this->assertTrue(
+            Schema::hasIndex('surat', 'surat_jenis_surat_id_index'),
+            'Index biasa penopang FK jenis_surat_id harus ada.',
+        );
+        $this->assertTrue(Schema::hasIndex('surat', ['jenis_surat_id']));
+        $this->assertFalse(
+            Schema::hasIndex('surat', ['jenis_surat_id', 'tahun', 'nomor_urut']),
+        );
+
+        // Keadaan setengah jalan persis situs yang update v0.2.1-nya
+        // gagal di MySQL: kolom beku sudah terbuat, unik lama masih
+        // ada, index pengganti belum ada. Di SQLite unik lama dapat
+        // dipasang lagi dan index pengganti dilepas untuk meniru
+        // keadaan itu; migrasi yang diulang harus menyelesaikannya.
+        Schema::table('surat', function (Blueprint $table): void {
+            $table->dropIndex('surat_jenis_surat_id_index');
+            $table->unique(['jenis_surat_id', 'tahun', 'nomor_urut']);
+        });
+        $this->assertFalse(Schema::hasIndex('surat', ['jenis_surat_id']));
+
+        $migrasi = require database_path(
+            'migrations/2026_12_09_210000_penomoran_surat_per_kode_klasifikasi.php',
+        );
+        $migrasi->up();
+
+        $this->assertTrue(Schema::hasIndex('surat', 'surat_jenis_surat_id_index'));
+        $this->assertFalse(
+            Schema::hasIndex('surat', ['jenis_surat_id', 'tahun', 'nomor_urut']),
+        );
+
+        // Pengulangan berikutnya (index pengganti sudah ada) juga
+        // aman dan tidak mengubah apa pun.
+        $migrasi->up();
+        $this->assertTrue(Schema::hasIndex('surat', 'surat_jenis_surat_id_index'));
+    }
+
     private function suratLama(
         JenisSurat $jenis,
         int $nomorUrut,
