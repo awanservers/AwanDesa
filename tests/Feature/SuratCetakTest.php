@@ -8,6 +8,7 @@ use App\Models\PengaturanDesa;
 use App\Models\PerangkatDesa;
 use App\Models\Surat;
 use App\Models\User;
+use App\Support\RenderSurat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -122,7 +123,12 @@ class SuratCetakTest extends TestCase
                 ->where('jenis_nama', 'Surat Keterangan Domisili')
                 ->where('nomor_lengkap', '470/001/Ds-SukaMaju/XII/2026')
                 ->where('tanggal_label', '9 Desember 2026')
-                ->where('isi_html', $isiSaatTerbit)
+                // Tampilan dirapikan (tabel identitas); snapshot
+                // tersimpan tetap persis saat terbit.
+                ->where(
+                    'isi_html',
+                    RenderSurat::rapikanUntukTampil($isiSaatTerbit),
+                )
                 ->where('nama_warga', 'Siti Warga')
                 ->where('penandatangan.nama', 'Kepala Saat Terbit')
                 ->where('status', Surat::STATUS_TERBIT));
@@ -242,8 +248,9 @@ class SuratCetakTest extends TestCase
             'dibatalkan_pada' => now(),
         ]);
 
-        // Kertas tetap snapshot; status + alasan hanya untuk layar
-        // agar operator tidak mencetak ulang surat batal tanpa sadar.
+        // Isi tetap snapshot; status + alasan dikirim ke halaman
+        // cetak untuk tanda DIBATALKAN di kertas (watermark +
+        // stempel), bukan hanya banner layar.
         $this->actingAs($this->operator)
             ->get("/surat/{$surat->id}/cetak")
             ->assertOk()
@@ -251,6 +258,13 @@ class SuratCetakTest extends TestCase
                 ->component('Surat/Cetak')
                 ->where('status', Surat::STATUS_DIBATALKAN)
                 ->where('alasan_batal', 'Salah nama warga')
-                ->where('isi_html', $isiSaatTerbit));
+                ->where(
+                    'isi_html',
+                    RenderSurat::rapikanUntukTampil($isiSaatTerbit),
+                ));
+        $this->assertSame(
+            $isiSaatTerbit,
+            $surat->fresh()->snapshot['isi_html'],
+        );
     }
 }
