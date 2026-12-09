@@ -127,7 +127,7 @@ export default function Cetak(props: Props) {
         if (window.history.length > 1) {
             window.history.back();
         } else {
-            router.visit('/');
+            router.visit('/admin');
         }
     }
 
@@ -257,7 +257,7 @@ export default function Cetak(props: Props) {
                     </Button>
                     {props.boleh_buat && (
                         <Button type="button" variant="outline" asChild>
-                            <Link href="/surat/buat">
+                            <Link href="/admin/surat/buat">
                                 <FilePlus2Icon aria-hidden="true" />
                                 Buat surat lain
                             </Link>
