@@ -72,7 +72,7 @@ class SuratCetakTest extends TestCase
         $jenis = JenisSurat::query()->where('kunci_baku', 'domisili')
             ->firstOrFail();
 
-        $this->actingAs($oleh ?? $this->operator)->post('/surat', [
+        $this->actingAs($oleh ?? $this->operator)->post('/admin/surat', [
             'jenis_surat_id' => $jenis->id,
             'sumber' => 'tercatat',
             'penduduk_id' => $penduduk->id,
@@ -113,7 +113,7 @@ class SuratCetakTest extends TestCase
         PerangkatDesa::query()->update(['nama' => 'Kepala Pengganti']);
 
         $this->actingAs($this->operator)
-            ->get("/surat/{$surat->id}/cetak")
+            ->get("/admin/surat/{$surat->id}/cetak")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Cetak')
@@ -140,7 +140,7 @@ class SuratCetakTest extends TestCase
         $surat = $this->terbitkan($this->penduduk());
 
         $this->actingAs($this->operator)
-            ->get("/surat/{$surat->id}/cetak")
+            ->get("/admin/surat/{$surat->id}/cetak")
             ->assertOk()
             ->assertInertia(function (Assert $page) use ($surat): void {
                 $page->component('Surat/Cetak')
@@ -175,21 +175,21 @@ class SuratCetakTest extends TestCase
             'surat.tambah', 'penduduk.lihat',
         ])->create();
         $this->actingAs($penerbitSaja)
-            ->get("/surat/{$surat->id}/cetak")->assertForbidden();
+            ->get("/admin/surat/{$surat->id}/cetak")->assertForbidden();
 
         $tanpaIzin = User::factory()->operatorDenganIzin([])->create();
         $this->actingAs($tanpaIzin)
-            ->get("/surat/{$surat->id}/cetak")->assertForbidden();
+            ->get("/admin/surat/{$surat->id}/cetak")->assertForbidden();
 
         auth()->logout();
-        $this->get("/surat/{$surat->id}/cetak")
+        $this->get("/admin/surat/{$surat->id}/cetak")
             ->assertRedirect('/login');
     }
 
     public function test_surat_tidak_ditemukan_404(): void
     {
         $this->actingAs($this->operator)
-            ->get('/surat/999999/cetak')->assertNotFound();
+            ->get('/admin/surat/999999/cetak')->assertNotFound();
     }
 
     public function test_setelah_terbit_diarahkan_ke_cetak_bila_boleh_lihat(): void
@@ -198,7 +198,7 @@ class SuratCetakTest extends TestCase
         $jenis = JenisSurat::query()->where('kunci_baku', 'domisili')
             ->firstOrFail();
 
-        $this->actingAs($this->operator)->post('/surat', [
+        $this->actingAs($this->operator)->post('/admin/surat', [
             'jenis_surat_id' => $jenis->id,
             'sumber' => 'tercatat',
             'penduduk_id' => $penduduk->id,
@@ -209,7 +209,7 @@ class SuratCetakTest extends TestCase
             'penandatangan_id' => null,
         ])->assertSessionHasNoErrors()
             ->assertSessionHas('status')
-            ->assertRedirect('/surat/'.Surat::firstOrFail()->id.'/cetak');
+            ->assertRedirect('/admin/surat/'.Surat::firstOrFail()->id.'/cetak');
     }
 
     public function test_terbit_tanpa_surat_lihat_kembali_ke_formulir(): void
@@ -222,7 +222,7 @@ class SuratCetakTest extends TestCase
             ->firstOrFail();
 
         // Tidak diarahkan ke halaman yang akan menolaknya (403).
-        $this->actingAs($penerbitSaja)->post('/surat', [
+        $this->actingAs($penerbitSaja)->post('/admin/surat', [
             'jenis_surat_id' => $jenis->id,
             'sumber' => 'tercatat',
             'penduduk_id' => $penduduk->id,
@@ -233,7 +233,7 @@ class SuratCetakTest extends TestCase
             'penandatangan_id' => null,
         ])->assertSessionHasNoErrors()
             ->assertSessionHas('status')
-            ->assertRedirect('/surat/buat');
+            ->assertRedirect('/admin/surat/buat');
         $this->assertSame(1, Surat::count());
     }
 
@@ -252,7 +252,7 @@ class SuratCetakTest extends TestCase
         // cetak untuk tanda DIBATALKAN di kertas (watermark +
         // stempel), bukan hanya banner layar.
         $this->actingAs($this->operator)
-            ->get("/surat/{$surat->id}/cetak")
+            ->get("/admin/surat/{$surat->id}/cetak")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Cetak')
