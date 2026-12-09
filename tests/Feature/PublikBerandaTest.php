@@ -229,6 +229,33 @@ class PublikBerandaTest extends TestCase
             '/<img[^>]*width="\d+"[^>]*height="\d+"[^>]*loading="lazy"[^>]*>/', $isi);
     }
 
+    public function test_header_floating_footer_bawah_dan_hero_tanpa_placeholder_raksasa(): void
+    {
+        // Tanpa foto sampul dan tanpa sambutan: keadaan yang
+        // dikeluhkan pengguna v0.3.0 (kotak placeholder raksasa,
+        // header tidak floating, footer menggantung).
+        $this->desa([
+            'foto_sampul_beranda_path' => null,
+            'sambutan_kepala_desa' => null,
+        ]);
+
+        $isi = $this->get('/')->assertOk()->getContent();
+
+        // Header floating sticky membulat ber-bayangan.
+        $this->assertStringContainsString('position: sticky', $isi);
+        $this->assertStringContainsString('border-radius: 18px', $isi);
+        $this->assertStringContainsString('box-shadow: var(--bayang)', $isi);
+        // Footer selalu di bawah: body flex setinggi layar, main
+        // mengisi sisa ruang.
+        $this->assertStringContainsString('min-height: 100dvh', $isi);
+        $this->assertStringContainsString('flex: 1 0 auto', $isi);
+        // Hero tanpa foto memakai latar hijau ringkas, bukan kotak
+        // placeholder pucat berisi teks belum diunggah.
+        $this->assertStringContainsString('sampul tanpa-foto', $isi);
+        $this->assertStringNotContainsString('sampul-kosong', $isi);
+        $this->assertStringNotContainsString('Foto sampul beranda belum diunggah', $isi);
+    }
+
     public function test_penanda_penebalan_tidak_bocor_di_ringkasan_dan_pengumuman(): void
     {
         $this->desa();
