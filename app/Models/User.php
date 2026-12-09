@@ -124,6 +124,7 @@ class User extends Authenticatable
             ->merge($this->roles->flatMap(
                 fn (Role $role) => $role->permissions->pluck('name')
             ))
+            ->filter(fn (string $nama): bool => in_array($nama, KatalogIzin::semua(), true))
             ->unique()
             ->values()
             ->all();
@@ -135,7 +136,8 @@ class User extends Authenticatable
 
     public function punyaIzin(string $izin): bool
     {
-        return $this->isAdmin() || in_array($izin, $this->izinEfektif(), true);
+        return in_array($izin, KatalogIzin::semua(), true)
+            && ($this->isAdmin() || in_array($izin, $this->izinEfektif(), true));
     }
 
     /** Ganti peran akun dengan satu peran dari katalog. */
