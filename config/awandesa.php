@@ -16,6 +16,25 @@ return [
     'versi' => env('AWANDESA_VERSI', '1.0.0'),
 
     /*
+     * Backup, restore, dan update manual (admin saja). Paket backup
+     * terenkripsi kata sandi (AES-256) dan TIDAK memuat .env. Path
+     * dapat diinjeksikan agar tes memakai berkas sementara.
+     * update_public_key: kunci publik Ed25519 base64 yang ditanam
+     * saat rilis. Paket update wajib bertanda tangan valid; selama
+     * kunci belum ditanam update ditolak (checksum saja tidak cukup).
+     */
+    'backup_path' => env('AWANDESA_BACKUP_PATH', storage_path('app/private/backup')),
+    'privat_path' => env('AWANDESA_PRIVAT_PATH', storage_path('app/private')),
+    'publik_path' => env('AWANDESA_PUBLIK_PATH', storage_path('app/public')),
+    'backup_retensi' => (int) env('AWANDESA_BACKUP_RETENSI', 5),
+    'backup_baris_per_potongan' => (int) env('AWANDESA_BACKUP_BARIS_PER_POTONGAN', 1000),
+    'backup_berkas_per_potongan' => (int) env('AWANDESA_BACKUP_BERKAS_PER_POTONGAN', 20),
+    'backup_maks_entri' => (int) env('AWANDESA_BACKUP_MAKS_ENTRI', 10000),
+    'backup_maks_total_byte' => (int) env('AWANDESA_BACKUP_MAKS_TOTAL_BYTE', 1073741824),
+    'update_base_path' => env('AWANDESA_UPDATE_BASE_PATH', base_path()),
+    'update_public_key' => env('AWANDESA_UPDATE_PUBLIC_KEY'),
+
+    /*
      * Installer web. Path dapat diinjeksikan agar tes memakai berkas
      * sementara dan tidak menyentuh .env pengembangan. Koneksi sqlite
      * hanya untuk tes/lokal; pemasangan di hosting memakai mysql.
