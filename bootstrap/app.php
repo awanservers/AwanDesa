@@ -4,10 +4,12 @@ use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureAkunAktif;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\InstallerBootstrap;
+use App\Support\HalamanTidakDitemukan;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -35,6 +37,16 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // 404 dari data tidak ditemukan/abort(404) memakai halaman
+        // bermerek yang sama dengan rute fallback; permintaan JSON
+        // tetap menjawab JSON bawaan.
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            if ($request->expectsJson()) {
+                return null;
+            }
+
+            return HalamanTidakDitemukan::respons($request);
+        });
         // Kata sandi tidak pernah di-flash kembali ke formulir.
         $exceptions->dontFlash([
             'db_password',
