@@ -18,6 +18,8 @@ interface PilihBerkasProps {
     disabled?: boolean;
     /** Teks saat belum ada berkas, mis. "Belum ada paket dipilih". */
     teksKosong?: string;
+    ariaInvalid?: boolean;
+    ariaDescribedBy?: string;
 }
 
 /**
@@ -32,11 +34,13 @@ export function PilihBerkas({
     onPilih,
     disabled = false,
     teksKosong = 'Belum ada berkas dipilih',
+    ariaInvalid,
+    ariaDescribedBy,
 }: PilihBerkasProps) {
     const inputRef = useRef<HTMLInputElement>(null);
 
     return (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-h-11 flex-wrap items-center gap-3">
             <input
                 ref={inputRef}
                 id={id}
@@ -51,6 +55,8 @@ export function PilihBerkas({
                 type="button"
                 variant="outline"
                 disabled={disabled}
+                aria-invalid={ariaInvalid}
+                aria-describedby={ariaDescribedBy}
                 onClick={() => inputRef.current?.click()}
             >
                 <FileUpIcon aria-hidden />
