@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NamaWilayah;
 use Database\Factories\RwFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Rw extends Model
 {
     /** @use HasFactory<RwFactory> */
-    use HasFactory;
+    use HasFactory, NamaWilayah;
 
     protected $table = 'rw';
 
