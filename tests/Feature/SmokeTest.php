@@ -15,8 +15,9 @@ class SmokeTest extends TestCase
     {
         $this->withoutVite();
 
+        // Admin memegang statistik.lihat, jadi berandanya dashboard.
         $this->actingAs(User::factory()->admin()->create())->get('/')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Beranda'));
+            ->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
     }
 }
