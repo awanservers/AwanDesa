@@ -52,6 +52,27 @@ return new class extends Migration
             }
         });
 
+        // Index biasa pengganti untuk FK jenis_surat_id WAJIB ada
+        // sebelum unik lama dilepas (perbaikan v0.2.2). Di
+        // MySQL/MariaDB unik komposit (jenis_surat_id, tahun,
+        // nomor_urut) adalah satu-satunya index yang menopang FK
+        // jenis_surat_id, jadi melepasnya langsung ditolak galat
+        // 1553 "Cannot drop index ... needed in a foreign key
+        // constraint" — persis yang menggagalkan update v0.2.1 di
+        // hosting. SQLite tidak punya aturan ini sehingga tes
+        // tidak menangkapnya. Urutan yang benar di MySQL: tambah
+        // index biasa (jenis_surat_id) dulu, baru drop unik lama.
+        // Pemeriksaan hasIndex membuat langkah ini idempoten untuk
+        // situs yang migrasinya sempat gagal di tengah (kolom beku
+        // sudah terbuat, unik lama masih ada) maupun yang index
+        // penggantinya sudah terbuat pada percobaan sebelumnya.
+        if (! Schema::hasIndex('surat', 'surat_jenis_surat_id_index')
+            && ! Schema::hasIndex('surat', ['jenis_surat_id'])) {
+            Schema::table('surat', function (Blueprint $table): void {
+                $table->index('jenis_surat_id', 'surat_jenis_surat_id_index');
+            });
+        }
+
         // Unik lama (jenis, tahun, nomor_urut) dilepas: jenis yang
         // berganti kode klasifikasi sah mendapat nomor urut yang
         // sama di bawah kode barunya, dan unik pengganti per kode
@@ -158,6 +179,14 @@ return new class extends Migration
             if (! Schema::hasIndex('surat', ['jenis_surat_id', 'tahun', 'nomor_urut'])) {
                 Schema::table('surat', function (Blueprint $table): void {
                     $table->unique(['jenis_surat_id', 'tahun', 'nomor_urut']);
+                });
+            }
+            // Unik lama sudah menopang FK jenis_surat_id lagi, jadi
+            // index biasa pengganti dari up() boleh dilepas; urutan
+            // ini penting di MySQL/MariaDB (kebalikan galat 1553).
+            if (Schema::hasIndex('surat', 'surat_jenis_surat_id_index')) {
+                Schema::table('surat', function (Blueprint $table): void {
+                    $table->dropIndex('surat_jenis_surat_id_index');
                 });
             }
         }
