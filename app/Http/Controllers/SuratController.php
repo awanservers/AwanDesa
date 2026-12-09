@@ -111,18 +111,23 @@ class SuratController extends Controller
         return Inertia::render('Surat/Detail', [
             'surat' => [
                 'id' => $surat->id,
-                'nomor_lengkap' => $snapshot['nomor_lengkap']
-                    ?? $surat->nomor_lengkap,
+                // Nomor beku saat terbit, bukan render ulang dari
+                // kode jenis/pola nomor saat ini.
+                'nomor_lengkap' => $surat->nomorLengkapBeku(),
                 'jenis_nama' => $snapshot['jenis']['nama'] ?? null,
                 'kode_klasifikasi' => $snapshot['jenis']['kode_klasifikasi']
-                    ?? null,
+                    ?? $surat->kode_klasifikasi,
                 'nama_warga' => $snapshot['warga']['nama'] ?? null,
                 'sumber_manual' => (bool) ($snapshot['warga']['sumber_manual']
                     ?? $surat->sumber_manual),
                 'keperluan' => $snapshot['keperluan'] ?? $surat->keperluan,
                 'isian_tambahan' => $this->isianTambahanDetail($surat),
                 'kop' => $this->kopSnapshot($snapshot),
-                'isi_html' => $snapshot['isi_html'] ?? '',
+                // Snapshot tidak diubah; hanya tampilan dirapikan
+                // (tabel identitas, RT/RW garis miring).
+                'isi_html' => RenderSurat::rapikanUntukTampil(
+                    $snapshot['isi_html'] ?? '',
+                ),
                 'tanggal_label' => isset($snapshot['tanggal_surat'])
                     ? RenderSurat::formatTanggalIndonesia(
                         $snapshot['tanggal_surat'],
@@ -178,7 +183,7 @@ class SuratController extends Controller
 
         return $tujuan->with(
             'status',
-            "Surat nomor {$surat->nomor_lengkap} berhasil dibatalkan. "
+            "Surat nomor {$surat->nomorLengkapBeku()} berhasil dibatalkan. "
             .'Nomor tersebut tidak dipakai ulang.',
         );
     }
@@ -229,7 +234,7 @@ class SuratController extends Controller
                                 (string) ($nilai ?? ''),
                             ),
                             [
-                                $s->nomor_lengkap,
+                                $s->nomorLengkapBeku(),
                                 $s->jenis_nama,
                                 $s->nama_warga,
                                 $s->sumber_manual ? 'Manual' : 'Tercatat',
@@ -354,7 +359,9 @@ class SuratController extends Controller
                 $snapshot['tanggal_surat'],
             ),
             'keperluan' => $snapshot['keperluan'],
-            'isi_html' => $snapshot['isi_html'],
+            'isi_html' => RenderSurat::rapikanUntukTampil(
+                $snapshot['isi_html'],
+            ),
             'nama_warga' => $snapshot['warga']['nama'],
             'sumber_manual' => (bool) $snapshot['warga']['sumber_manual'],
             'penandatangan' => $snapshot['penandatangan'],
@@ -365,8 +372,11 @@ class SuratController extends Controller
     {
         $surat = $service->terbitkan($this->validasi($request), $request->user());
 
-        $status = "Surat {$surat->snapshot['jenis']['nama']} nomor "
-            ."{$surat->nomor_lengkap} berhasil diterbitkan.";
+        // Nama jenis baku sudah diawali "Surat ..." (mis. Surat
+        // Keterangan Domisili); jangan ditambah awalan lagi agar
+        // tidak menjadi "Surat Surat Keterangan ...".
+        $status = "{$surat->snapshot['jenis']['nama']} nomor "
+            ."{$surat->nomorLengkapBeku()} berhasil diterbitkan.";
 
         // Langsung ke halaman cetak bila penerbit boleh melihatnya;
         // tanpa surat.lihat kembali ke formulir, bukan ke 403.
@@ -387,8 +397,10 @@ class SuratController extends Controller
      * hanya ada di isi_html sesuai template. Kode dan URL
      * verifikasi tidak memuat NIK; QR dibuat lokal di browser dari
      * URL /verifikasi/{kode} (halaman publiknya Task 9).
-     * Surat dibatalkan tetap dicetak apa adanya, status dan
-     * alasannya hanya ditampilkan di layar, bukan di kertas.
+     * Surat dibatalkan dicetak dengan tanda DIBATALKAN jelas di
+     * lembar cetak (watermark + stempel beserta alasan, dirender
+     * halaman Cetak dari status/alasan ini), bukan hanya banner
+     * layar, agar cetakan ulangnya tidak beredar sebagai surat sah.
      * Cetak ulang dari arsip (?dari=arsip) ditandai sebagai
      * cetakan arsip di layar saja, kertas tidak diubah.
      */
@@ -401,14 +413,18 @@ class SuratController extends Controller
         return Inertia::render('Surat/Cetak', [
             'kop' => $this->kopSnapshot($snapshot),
             'jenis_nama' => $snapshot['jenis']['nama'] ?? null,
-            'nomor_lengkap' => $snapshot['nomor_lengkap']
-                ?? $surat->nomor_lengkap,
+            'nomor_lengkap' => $surat->nomorLengkapBeku(),
             'tanggal_label' => isset($snapshot['tanggal_surat'])
                 ? RenderSurat::formatTanggalIndonesia(
                     $snapshot['tanggal_surat'],
                 )
                 : null,
-            'isi_html' => $snapshot['isi_html'] ?? '',
+            // Snapshot tidak diubah; hanya tampilan cetak dirapikan
+            // (tabel identitas, RT/RW garis miring) agar cetakan
+            // snapshot lama tetap rapi.
+            'isi_html' => RenderSurat::rapikanUntukTampil(
+                $snapshot['isi_html'] ?? '',
+            ),
             'nama_warga' => $snapshot['warga']['nama'] ?? null,
             'sumber_manual' => (bool) ($snapshot['warga']['sumber_manual']
                 ?? $surat->sumber_manual),
@@ -483,6 +499,7 @@ class SuratController extends Controller
         $query = Surat::query()
             ->select([
                 'id', 'jenis_surat_id', 'sumber_manual', 'nomor_lengkap',
+                'nomor_lengkap_beku',
                 'keperluan', 'status', 'alasan_batal', 'penerbit_id',
                 'diterbitkan_pada',
                 'snapshot->jenis->nama as jenis_nama',
@@ -504,7 +521,12 @@ class SuratController extends Controller
             $kolomNama = $query->getQuery()->getGrammar()
                 ->wrap('snapshot->warga->nama');
             $query->where(function (Builder $sub) use ($pola, $kolomNama): void {
-                $sub->where('nomor_lengkap', 'like', $pola)
+                // Cari nomor beku yang tampil di arsip; kolom lama
+                // hanya cadangan baris yang belum dibekukan.
+                $sub->whereRaw(
+                    'COALESCE(nomor_lengkap_beku, nomor_lengkap) LIKE ?',
+                    [$pola],
+                )
                     ->orWhereRaw(
                         "LOWER({$kolomNama}) LIKE ?",
                         [mb_strtolower($pola)],
@@ -540,7 +562,7 @@ class SuratController extends Controller
     {
         return [
             'id' => $surat->id,
-            'nomor_lengkap' => $surat->nomor_lengkap,
+            'nomor_lengkap' => $surat->nomorLengkapBeku(),
             'jenis_nama' => $surat->jenis_nama,
             'nama_warga' => $surat->nama_warga,
             'sumber_manual' => (bool) $surat->sumber_manual,
