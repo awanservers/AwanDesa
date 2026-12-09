@@ -25,7 +25,7 @@ use RuntimeException;
  * Penerbitan berjalan dalam satu transaksi: semua validasi (jenis
  * aktif, penduduk aktif, keperluan, field tambahan wajib,
  * penandatangan) selesai sebelum nomor urut diambil, lalu baris
- * penghitung per (jenis, tahun) dibuat bila belum ada
+ * penghitung per (kode klasifikasi, tahun) dibuat bila belum ada
  * (insertOrIgnore) dan dikunci (lockForUpdate) dalam transaksi yang
  * sama — kunci pada baris yang belum ada tidak mengunci apa pun di
  * MySQL, jadi urutan ini yang menjamin dua operator bersamaan tidak
@@ -106,9 +106,13 @@ class SuratService
             $tahun = (int) $sekarang->format('Y');
 
             // Semua validasi sudah lolos; baru sekarang nomor diambil.
-            $nomorUrut = $this->ambilNomorUrut($jenis, $tahun);
+            // Urut per kode klasifikasi per tahun: jenis berbeda
+            // yang berbagi kode yang sama tidak boleh menerbitkan
+            // nomor lengkap yang identik.
+            $kodeKlasifikasi = trim((string) $jenis->kode_klasifikasi);
+            $nomorUrut = $this->ambilNomorUrut($kodeKlasifikasi, $tahun);
             $nomorLengkap = PolaNomorSurat::format($pola, [
-                'kode' => $jenis->kode_klasifikasi,
+                'kode' => $kodeKlasifikasi,
                 'nomor_urut' => $nomorUrut,
                 'kode_desa' => $this->kodeDesa($pengaturan),
                 'tanggal' => $sekarang,
@@ -131,6 +135,10 @@ class SuratService
                 'nomor_urut' => $nomorUrut,
                 'tahun' => $tahun,
                 'nomor_lengkap' => $nomorLengkap,
+                // Dibekukan saat terbit: tampilan membaca kolom ini,
+                // bukan render ulang dari kode jenis/pola saat ini.
+                'nomor_lengkap_beku' => $nomorLengkap,
+                'kode_klasifikasi' => $kodeKlasifikasi,
                 'keperluan' => $keperluan,
                 'isian_tambahan' => $isianTambahan,
                 'snapshot' => $snapshot,
@@ -227,7 +235,7 @@ class SuratService
             $surat->forceFill($terkunci->getAttributes());
 
             Audit::catat($aktor, 'surat_dibatalkan', $terkunci, [
-                'nomor_lengkap' => [$terkunci->nomor_lengkap, $terkunci->nomor_lengkap],
+                'nomor_lengkap' => [$terkunci->nomorLengkapBeku(), $terkunci->nomorLengkapBeku()],
                 'status' => [Surat::STATUS_TERBIT, Surat::STATUS_DIBATALKAN],
                 'alasan_batal' => [null, $this->samarkanAngkaPanjang($alasan)],
             ]);
@@ -611,7 +619,16 @@ class SuratService
         }
         $kesalahan = PolaNomorSurat::validasi($pola);
         if ($kesalahan !== null) {
-            $this->gagal('pola_nomor_surat', $kesalahan);
+            // Pola lama tersimpan yang tidak lagi memenuhi syarat
+            // (mis. tanpa {kode}/{tahun}) tidak memblokir diam-diam:
+            // pesannya menyebut penanda yang kurang dan tempat
+            // memperbaikinya. Migrasi v0.2.1 melengkapi pola lama
+            // yang masih dapat dilengkapi otomatis.
+            $this->gagal(
+                'pola_nomor_surat',
+                $kesalahan.' Perbaiki pola nomor surat di menu '
+                .'Pengaturan Desa, lalu coba lagi.',
+            );
         }
 
         return $pola;
@@ -638,14 +655,16 @@ class SuratService
     // -----------------------------------------------------------------
 
     /**
-     * Ambil nomor urut berikutnya per (jenis, tahun). Baris
-     * penghitung dibuat dulu (insertOrIgnore) lalu dikunci dalam
-     * transaksi yang sama; pemanggil wajib sudah di dalam transaksi.
+     * Ambil nomor urut berikutnya per (kode klasifikasi, tahun).
+     * Baris penghitung dibuat dulu (insertOrIgnore) lalu dikunci
+     * dalam transaksi yang sama; unik (kode, tahun) menjamin satu
+     * baris yang sama dikunci dua operator bersamaan walau jenis
+     * suratnya berbeda. Pemanggil wajib sudah di dalam transaksi.
      */
-    private function ambilNomorUrut(JenisSurat $jenis, int $tahun): int
+    private function ambilNomorUrut(string $kodeKlasifikasi, int $tahun): int
     {
         DB::table('penghitung_nomor_surat')->insertOrIgnore([
-            'jenis_surat_id' => $jenis->id,
+            'kode_klasifikasi' => $kodeKlasifikasi,
             'tahun' => $tahun,
             'nilai_terakhir' => 0,
             'created_at' => now(),
@@ -653,7 +672,7 @@ class SuratService
         ]);
 
         $penghitung = DB::table('penghitung_nomor_surat')
-            ->where('jenis_surat_id', $jenis->id)
+            ->where('kode_klasifikasi', $kodeKlasifikasi)
             ->where('tahun', $tahun)
             ->lockForUpdate()
             ->first();
@@ -738,8 +757,32 @@ class SuratService
             'nama_kepala_desa' => $namaKepalaDesa,
         ];
         foreach ($isianTambahan as $kunci => $isi) {
-            $nilai['isian_'.$kunci] = $isi;
+            $nilai['isian_'.$kunci] = $kunci === 'penghasilan_per_bulan'
+                ? $this->formatRupiah($isi)
+                : $isi;
         }
+
+        $manual = ($warga['sumber_manual'] ?? false) === true;
+        if ($manual) {
+            // Field identitas manual yang kosong tampil bertanda
+            // strip, bukan hilang diam-diam membingungkan. Hanya
+            // nilai render; snapshot warga tetap null apa adanya.
+            // Dusun/RT/RW tetap segmen alamat yang dibuang bila
+            // kosong agar baris alamat tidak penuh strip.
+            foreach ([
+                'nik', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin',
+                'agama', 'pekerjaan', 'status_perkawinan', 'alamat',
+            ] as $kunci) {
+                if (trim((string) ($nilai[$kunci] ?? '')) === '') {
+                    $nilai[$kunci] = '-';
+                }
+            }
+        }
+        $template = $this->sesuaikanTemplate(
+            $jenis->template_redaksi,
+            $manual,
+            $isianTambahan,
+        );
 
         return [
             'kop' => [
@@ -770,7 +813,7 @@ class SuratService
             'tanggal_surat' => $sekarang->format('Y-m-d'),
             'keperluan' => $keperluan,
             'template_redaksi' => $jenis->template_redaksi,
-            'isi_html' => RenderSurat::render($jenis->template_redaksi, $nilai),
+            'isi_html' => RenderSurat::render($template, $nilai),
             'warga' => [
                 ...$warga,
                 'umur' => RenderSurat::hitungUmur(
@@ -781,6 +824,120 @@ class SuratService
             'isian_tambahan' => $isianTambahan,
             'penandatangan' => $penandatangan,
         ];
+    }
+
+    /**
+     * Sesuaikan template sesaat sebelum render (template tersimpan
+     * dan snapshot template_redaksi tidak diubah):
+     *
+     * - Sumber manual (belum tercatat): redaksi tidak boleh
+     *   mengklaim "benar penduduk desa". Frasa baku katalog diganti
+     *   keterangan berdasarkan keterangan yang diberikan + belum
+     *   tercatat; template buatan desa yang tidak memuat frasa itu
+     *   mendapat paragraf catatan yang sama agar tetap jujur.
+     * - Penghasilan per bulan (SKTM) yang diisi harus tercetak:
+     *   field-nya tidak wajib, jadi tidak dirujuk template baku
+     *   (field dirujuk redaksi wajib diisi). Bila diisi dan
+     *   template belum merujuknya, barisnya disisipkan sebelum
+     *   paragraf keperluan/penutup. Kosong: tidak ada baris.
+     *
+     * @param  array<string, string>  $isianTambahan
+     */
+    private function sesuaikanTemplate(
+        string $template,
+        bool $manual,
+        array $isianTambahan,
+    ): string {
+        if ($manual) {
+            $template = preg_replace(
+                '/Yang bersangkutan adalah benar penduduk Desa '
+                .'\{\{[ \t]*nama_desa[ \t]*\}\} yang /',
+                'Berdasarkan keterangan yang diberikan, yang '
+                .'bersangkutan belum tercatat dalam data penduduk '
+                .'Desa {{nama_desa}} dan ',
+                $template,
+            ) ?? $template;
+            $template = preg_replace(
+                '/Yang bersangkutan adalah benar penduduk Desa '
+                .'\{\{[ \t]*nama_desa[ \t]*\}\}\./',
+                'Berdasarkan keterangan yang diberikan, yang '
+                .'bersangkutan belum tercatat dalam data penduduk '
+                .'Desa {{nama_desa}}.',
+                $template,
+            ) ?? $template;
+            // Frasa sisa pada template buatan desa.
+            $template = str_replace(
+                'adalah benar penduduk',
+                'belum tercatat sebagai penduduk berdasarkan '
+                .'keterangan yang diberikan',
+                $template,
+            );
+            if (! str_contains($template, 'belum tercatat')) {
+                // Catatan sebelum paragraf keperluan/penutup, bukan
+                // sesudah "Demikian..." di akhir surat.
+                $template = self::sisipkanSebelumPenutup(
+                    $template,
+                    'Catatan: surat ini dibuat berdasarkan keterangan '
+                    .'yang diberikan; yang bersangkutan belum tercatat '
+                    .'dalam data penduduk Desa {{nama_desa}}.',
+                );
+            }
+        }
+
+        $penghasilan = trim($isianTambahan['penghasilan_per_bulan'] ?? '');
+        if ($penghasilan !== ''
+            && ! str_contains($template, 'isian_penghasilan_per_bulan')) {
+            $template = self::sisipkanSebelumPenutup(
+                $template,
+                'Penghasilan per bulan: Rp{{isian_penghasilan_per_bulan}}',
+            );
+        }
+
+        return $template;
+    }
+
+    /**
+     * Sisipkan paragraf tepat sebelum paragraf keperluan
+     * ("...dibuat untuk keperluan...") atau penutup ("Demikian..."),
+     * mana yang lebih dulu; tanpa keduanya, di akhir template.
+     */
+    private static function sisipkanSebelumPenutup(
+        string $template,
+        string $paragraf,
+    ): string {
+        foreach (['dibuat untuk keperluan', 'Demikian'] as $penanda) {
+            if (preg_match(
+                '/\n\n(?=[^\n]*'.preg_quote($penanda, '/').')/',
+                $template,
+                $cocok,
+                PREG_OFFSET_CAPTURE,
+            )) {
+                $posisi = $cocok[0][1];
+
+                return substr($template, 0, $posisi)
+                    ."\n\n".$paragraf.substr($template, $posisi);
+            }
+        }
+
+        return $template."\n\n".$paragraf;
+    }
+
+    /** Angka penghasilan menjadi pemisah ribuan Indonesia. */
+    private function formatRupiah(string $nilai): string
+    {
+        $bersih = str_replace(['.', ' '], '', trim($nilai));
+        $bersih = str_replace(',', '.', $bersih);
+        if (! is_numeric($bersih)) {
+            return $nilai;
+        }
+        $angka = (float) $bersih;
+
+        return number_format(
+            $angka,
+            floor($angka) === $angka ? 0 : 2,
+            ',',
+            '.',
+        );
     }
 
     /** @return array<string, mixed> */
