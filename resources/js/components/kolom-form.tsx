@@ -9,13 +9,14 @@ interface KolomProps {
     label: string;
     galat?: string;
     bantuan?: string;
+    className?: string;
     children: ReactNode;
 }
 
 /** Satu kolom formulir: label terlihat, bantuan, dan galat di bawahnya. */
-function Kolom({ id, label, galat, bantuan, children }: KolomProps) {
+function Kolom({ id, label, galat, bantuan, className, children }: KolomProps) {
     return (
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className={`flex min-w-0 flex-col gap-2 ${className ?? ''}`}>
             <Label htmlFor={id}>{label}</Label>
             {children}
             {bantuan && !galat && (
