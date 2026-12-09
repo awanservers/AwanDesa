@@ -267,4 +267,36 @@ class SuratCetakTest extends TestCase
             $surat->fresh()->snapshot['isi_html'],
         );
     }
+
+    /**
+     * Regresi v0.2.3: surat baku tercetak 2 halaman karena jarak
+     * layar (leading 1,625, margin antarblok besar, ruang tanda
+     * tangan h-20, footer mt-10) membuat isi 270 mm, melewati
+     * area cetak A4 267 mm sesudah margin @page, sehingga footer
+     * QR terdorong ke halaman 2. Jarak cetak wajib dirapatkan
+     * lewat varian print: tanpa mengecilkan huruf isi, dan
+     * pembungkus min-h-screen dimatikan saat cetak agar 100vh
+     * tidak menambah halaman kosong. Terbukti render Chromium
+     * print-to-pdf: sebelum 2 halaman, sesudah 1 halaman A4/F4.
+     */
+    public function test_jarak_cetak_dirapatkan_agar_surat_baku_satu_halaman(): void
+    {
+        $cetak = file_get_contents(
+            resource_path('js/Pages/Surat/Cetak.tsx'),
+        );
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        // Margin @page tetap; yang dirapatkan jarak di dalamnya.
+        $this->assertStringContainsString(
+            '@page { size: A4 portrait; margin: 15mm 18mm; }',
+            $cetak,
+        );
+        $this->assertStringContainsString('print:min-h-0', $cetak);
+        $this->assertStringContainsString('print:leading-normal', $cetak);
+        $this->assertStringContainsString('print:h-16', $cetak);
+        $this->assertStringContainsString('print:size-[20mm]', $cetak);
+        // Huruf isi tidak dikecilkan demi muat satu halaman.
+        $this->assertStringContainsString('text-[11.5pt]', $cetak);
+        $this->assertStringContainsString('@media print', $css);
+    }
 }
