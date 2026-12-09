@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PemulihanAdminController;
+use App\Http\Controllers\ImportPendudukController;
 use App\Http\Controllers\InstallerController;
+use App\Http\Controllers\KeluargaController;
+use App\Http\Controllers\PendudukController;
 use App\Http\Controllers\Pengaturan\AkunController;
 use App\Http\Controllers\Pengaturan\TemaController;
 use App\Http\Controllers\PengaturanDesaController;
+use App\Http\Controllers\PeristiwaController;
 use App\Http\Controllers\WilayahController;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -73,10 +76,77 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/wilayah/rt/{rt}', [WilayahController::class, 'destroyRt'])
         ->middleware('can:wilayah.hapus')->name('wilayah.rt.destroy');
 
-    // Stub terproteksi izin; ekspor penduduk nyata dibangun pada Task 7.
-    Route::get('/penduduk/ekspor', fn (): Response => response(
-        'Ekspor penduduk belum tersedia.'
-    ))->middleware('can:penduduk.ekspor')->name('penduduk.ekspor');
+    // Penduduk dan keluarga; izin dicek per aksi. Rute ekspor dan
+    // tambah didaftarkan sebelum rute {penduduk} agar tidak tertangkap
+    // sebagai id.
+    Route::get('/penduduk', [PendudukController::class, 'index'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.index');
+    Route::get('/penduduk/ekspor', [PendudukController::class, 'ekspor'])
+        ->middleware(['can:penduduk.ekspor', 'throttle:10,1'])
+        ->name('penduduk.ekspor');
+    Route::get('/penduduk/cari-keluarga', [PendudukController::class, 'cariKeluarga'])
+        ->name('penduduk.cari-keluarga');
+    // Import Excel penduduk: izin khusus, pratinjau sebelum eksekusi.
+    // Didaftarkan sebelum rute {penduduk} agar tidak tertangkap id.
+    Route::get('/penduduk/import', [ImportPendudukController::class, 'index'])
+        ->middleware('can:penduduk.import')->name('penduduk.import');
+    Route::get('/penduduk/import/template', [ImportPendudukController::class, 'template'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.template');
+    Route::post('/penduduk/import', [ImportPendudukController::class, 'store'])
+        ->middleware(['can:penduduk.import', 'throttle:10,1'])
+        ->name('penduduk.import.store');
+    Route::get('/penduduk/import/{importJob}', [ImportPendudukController::class, 'show'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.show');
+    Route::post('/penduduk/import/{importJob}/jalankan', [ImportPendudukController::class, 'jalankan'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.jalankan');
+    // Potongan dipanggil berantai oleh UI, tanpa queue worker.
+    Route::post('/penduduk/import/{importJob}/potongan/{indeks}', [ImportPendudukController::class, 'potongan'])
+        ->middleware(['can:penduduk.import', 'throttle:120,1'])
+        ->whereNumber('indeks')->name('penduduk.import.potongan');
+    Route::delete('/penduduk/import/{importJob}', [ImportPendudukController::class, 'destroy'])
+        ->middleware('can:penduduk.import')->name('penduduk.import.destroy');
+    Route::get('/penduduk/tambah', [PendudukController::class, 'create'])
+        ->middleware('can:penduduk.tambah')->name('penduduk.create');
+    Route::post('/penduduk', [PendudukController::class, 'store'])
+        ->middleware('can:penduduk.tambah')->name('penduduk.store');
+    Route::get('/penduduk/{penduduk}', [PendudukController::class, 'show'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.show');
+    Route::get('/penduduk/{penduduk}/ubah', [PendudukController::class, 'edit'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.edit');
+    // Foto di disk privat, hanya disajikan untuk izin penduduk.lihat.
+    Route::get('/penduduk/{penduduk}/foto', [PendudukController::class, 'foto'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.foto');
+    // POST ikut diterima untuk unggah foto multipart (PHP tidak
+    // membaca berkas pada PATCH murni), sama seperti pengaturan desa.
+    Route::match(['post', 'put', 'patch'], '/penduduk/{penduduk}', [PendudukController::class, 'update'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.update');
+    Route::delete('/penduduk/{penduduk}', [PendudukController::class, 'destroy'])
+        ->middleware('can:penduduk.hapus')->name('penduduk.destroy');
+    // Peristiwa penduduk: riwayat berizin lihat, catat dan koreksi
+    // berizin ubah; status aktif hanya berubah lewat jalur ini.
+    Route::get('/penduduk/{penduduk}/peristiwa', [PeristiwaController::class, 'index'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.peristiwa');
+    Route::post('/penduduk/{penduduk}/peristiwa', [PeristiwaController::class, 'store'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.peristiwa.store');
+    Route::post('/penduduk/{penduduk}/peristiwa/{peristiwa}/koreksi', [PeristiwaController::class, 'koreksi'])
+        ->middleware('can:penduduk.ubah')->name('penduduk.peristiwa.koreksi');
+
+    Route::get('/keluarga', [KeluargaController::class, 'index'])
+        ->middleware('can:keluarga.lihat')->name('keluarga.index');
+    Route::get('/keluarga/cari-anggota', [KeluargaController::class, 'cariAnggota'])
+        ->name('keluarga.cari-anggota');
+    Route::get('/keluarga/tambah', [KeluargaController::class, 'create'])
+        ->middleware('can:keluarga.tambah')->name('keluarga.create');
+    Route::post('/keluarga', [KeluargaController::class, 'store'])
+        ->middleware('can:keluarga.tambah')->name('keluarga.store');
+    Route::get('/keluarga/{keluarga}', [KeluargaController::class, 'show'])
+        ->middleware('can:keluarga.lihat')->name('keluarga.show');
+    Route::get('/keluarga/{keluarga}/ubah', [KeluargaController::class, 'edit'])
+        ->middleware('can:keluarga.ubah')->name('keluarga.edit');
+    Route::match(['post', 'put', 'patch'], '/keluarga/{keluarga}', [KeluargaController::class, 'update'])
+        ->middleware('can:keluarga.ubah')->name('keluarga.update');
+    Route::delete('/keluarga/{keluarga}', [KeluargaController::class, 'destroy'])
+        ->middleware('can:keluarga.hapus')->name('keluarga.destroy');
 });
 
 // Installer sekali jalan; terkunci permanen (403) setelah terpasang.
