@@ -268,9 +268,9 @@ class PermissionTest extends TestCase
         ] as $mati) {
             $this->assertNotContains($mati, KatalogIzin::semua());
         }
-        // Surat ditandai belum aktif; akun/backup/update khusus admin.
+        // Surat sudah aktif sejak fase 2; akun/backup/update khusus admin.
         $grup = collect(KatalogIzin::terkelompok())->keyBy('modul');
-        $this->assertTrue($grup['surat']['belum_aktif']);
+        $this->assertFalse($grup['surat']['belum_aktif']);
         foreach (['akun', 'backup', 'update'] as $modul) {
             $this->assertTrue($grup[$modul]['khusus_admin']);
         }
