@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { HouseIcon, LogInIcon } from 'lucide-react';
+import { HouseIcon } from 'lucide-react';
 
 import { buttonVariants } from '@/components/ui/button';
 import AuthLayout from '@/layouts/AuthLayout';
@@ -8,7 +8,8 @@ import type { PropsBersama } from '@/types';
 /**
  * Halaman 404 bermerek AwanDesa. Memakai AuthLayout agar merek, tema
  * terang/gelap, dan toggle tema sama dengan halaman tamu lain; jalan
- * pulang ke beranda bila sudah login, ke halaman masuk bila belum.
+ * pulang ke beranda panel bila sudah login, ke beranda publik bila
+ * belum (akar kini halaman publik, panel di /admin).
  */
 export default function TidakDitemukan({
     sudah_login,
@@ -32,14 +33,14 @@ export default function TidakDitemukan({
             </p>
             <div className="mt-6">
                 {sudahLogin ? (
+                    <Link href="/admin" className={buttonVariants()}>
+                        <HouseIcon aria-hidden="true" />
+                        Kembali ke Beranda Panel
+                    </Link>
+                ) : (
                     <Link href="/" className={buttonVariants()}>
                         <HouseIcon aria-hidden="true" />
                         Kembali ke Beranda
-                    </Link>
-                ) : (
-                    <Link href="/login" className={buttonVariants()}>
-                        <LogInIcon aria-hidden="true" />
-                        Ke Halaman Masuk
                     </Link>
                 )}
             </div>
