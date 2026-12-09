@@ -21,6 +21,8 @@ use App\Http\Controllers\SuratController;
 use App\Http\Controllers\UpdateController;
 use App\Http\Controllers\VerifikasiSuratController;
 use App\Http\Controllers\WilayahController;
+use App\Support\HalamanTidakDitemukan;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -311,3 +313,14 @@ Route::post('/install/tes-database', [InstallerController::class, 'tesDatabase']
 Route::post('/install', [InstallerController::class, 'store'])
     ->middleware('throttle:installer')
     ->name('installer.store');
+
+// Alamat yang tidak dikenal: halaman 404 bermerek AwanDesa (bukan
+// bawaan Laravel berbahasa Inggris). Rute fallback melewati grup web,
+// jadi sesi dan status login terbaca untuk jalan pulang yang tepat.
+// Sebelum terpasang, InstallerBootstrap tetap mengarahkan ke /install.
+Route::fallback(function (Request $request) {
+    // Permintaan JSON tetap 404 JSON bawaan, bukan halaman.
+    abort_if($request->expectsJson(), 404);
+
+    return HalamanTidakDitemukan::respons($request);
+});
