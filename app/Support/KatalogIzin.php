@@ -64,14 +64,10 @@ class KatalogIzin
                 'lihat' => 'Lihat',
             ],
         ],
-        // Modul surat dibangun pada fase 2; izinnya disiapkan sejak fase 1
-        // agar paket operator-surat sudah bisa diberikan sekarang.
+        // Modul surat layanan operator (fase 2); izinnya disiapkan
+        // sejak fase 1 agar paket operator-surat sudah bisa diberikan.
         'surat' => [
             'label' => 'Surat',
-            // Belum ada rute/halaman surat di fase 1: izin boleh
-            // disiapkan untuk operator-surat, tetapi ditandai belum
-            // aktif di halaman Akun agar tidak dikira sudah bekerja.
-            'belum_aktif' => true,
             'aksi' => [
                 'lihat' => 'Lihat',
                 'tambah' => 'Tambah',
