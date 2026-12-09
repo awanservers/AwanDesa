@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Verifikasi Surat</title>
+    {{-- Blade mandiri tanpa aset build, sama seperti halaman installer,
+         tetapi terang: halaman ini dibuka warga dari QR surat cetak. --}}
+    <style>
+        :root { color-scheme: light; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 32px 16px 48px;
+            background: #eef1ee; color: #1c2420;
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.55;
+        }
+        .wadah { max-width: 560px; margin: 0 auto; }
+        header { margin-bottom: 18px; }
+        h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.01em; }
+        .pengantar { margin: 0; color: #43524a; }
+        .kartu {
+            background: #ffffff; border: 1px solid #cfd8d1;
+            border-top: 4px solid #1e6b3c; border-radius: 10px;
+            padding: 22px;
+        }
+        .status {
+            border: 1px solid; border-radius: 8px;
+            padding: 12px 14px; margin-bottom: 18px;
+        }
+        .status p { margin: 4px 0 0; }
+        .status strong { font-size: 17px; }
+        .status-terbit { background: #e7f4ea; border-color: #2e7d46; color: #14532d; }
+        .status-dibatalkan { background: #fbeae8; border-color: #b3261e; color: #7a1a14; }
+        .status-tidak-ditemukan { background: #fdf3e3; border-color: #b07d10; color: #5f4300; }
+        dl { margin: 0; }
+        .baris { padding: 10px 0; border-top: 1px solid #e3e9e4; }
+        .baris:first-child { border-top: 0; padding-top: 0; }
+        .baris:last-child { padding-bottom: 0; }
+        dt { color: #43524a; font-size: 13.5px; }
+        dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+        footer { margin-top: 18px; color: #43524a; font-size: 14px; }
+        footer p { margin: 0; }
+        @media (min-width: 480px) {
+            .baris { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+            dd { margin-top: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="wadah">
+    <header>
+        <h1>Verifikasi keaslian surat</h1>
+        <p class="pengantar">Halaman ini menunjukkan apakah surat desa yang Anda pegang tercatat diterbitkan.</p>
+    </header>
+
+    <main class="kartu">
+        @if ($surat === null)
+            <div class="status status-tidak-ditemukan" role="alert">
+                <strong>Surat tidak ditemukan.</strong>
+                <p>Kode verifikasi pada surat tidak dikenal. Pindai ulang QR di kaki surat, atau periksa kembali kode yang tercetak. Jika tetap tidak ditemukan, hubungi kantor desa penerbit.</p>
+            </div>
+        @else
+            @if ($surat['terbit'])
+                <div class="status status-terbit">
+                    <strong>Status: Terbit</strong>
+                    <p>Surat ini tercatat diterbitkan oleh desa berikut.</p>
+                </div>
+            @else
+                <div class="status status-dibatalkan" role="alert">
+                    <strong>Status: Dibatalkan</strong>
+                    <p>Surat ini sudah dibatalkan dan tidak berlaku lagi.</p>
+                </div>
+            @endif
+
+            <dl>
+                <div class="baris">
+                    <dt>Nama desa</dt>
+                    <dd>{{ $surat['nama_desa'] !== '' ? $surat['nama_desa'] : '-' }}</dd>
+                </div>
+                <div class="baris">
+                    <dt>Jenis surat</dt>
+                    <dd>{{ $surat['jenis'] !== '' ? $surat['jenis'] : '-' }}</dd>
+                </div>
+                <div class="baris">
+                    <dt>Nomor surat</dt>
+                    <dd>{{ $surat['nomor'] !== '' ? $surat['nomor'] : '-' }}</dd>
+                </div>
+                <div class="baris">
+                    <dt>Tanggal terbit</dt>
+                    <dd>{{ $surat['tanggal'] !== '' ? $surat['tanggal'] : '-' }}</dd>
+                </div>
+                <div class="baris">
+                    <dt>Nama warga</dt>
+                    <dd>{{ $surat['nama_warga'] !== '' ? $surat['nama_warga'] : '-' }}</dd>
+                </div>
+            </dl>
+        @endif
+    </main>
+
+    <footer>
+        <p>Data yang ditampilkan hanya ringkasan surat. Jika data di halaman ini tidak sama dengan surat yang Anda pegang, hubungi kantor desa penerbit.</p>
+    </footer>
+</div>
+</body>
+</html>
