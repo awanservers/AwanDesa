@@ -147,6 +147,7 @@ class ReleasePackageTest extends TestCase
             '.htaccess', 'vendor/autoload.php', 'artisan', 'VERSION',
             'CHECKSUMS.sha256', 'docs/panduan-instalasi.md',
             'docs/panduan-operator.md', 'storage/.htaccess', 'vendor/.htaccess',
+            'lang/id/validation.php', 'lang/.htaccess',
             'public/storage',
         ] as $wajib) {
             $this->assertContains($wajib, self::$isi, "Paket rilis kehilangan {$wajib}");
@@ -474,6 +475,7 @@ class ReleasePackageTest extends TestCase
             $this->assertStringContainsString($publik, $config);
             $this->assertSame('update', $manifest['jenis']);
             $this->assertArrayNotHasKey('.env', $manifest['berkas']);
+            $this->assertArrayHasKey('lang/id/validation.php', $manifest['berkas']);
 
             config(['awandesa.update_public_key' => $publik]);
             $hasil = app(UpdateService::class)->validasiPaket($zip);
