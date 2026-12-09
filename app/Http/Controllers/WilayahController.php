@@ -419,9 +419,9 @@ class WilayahController extends Controller
     }
 
     /**
-     * Tabel penduduk dibangun pada task berikutnya; begitu tabel dan
-     * kolom wilayahnya ada, wilayah yang masih dipakai penduduk tidak
-     * boleh dihapus. Sebelum itu pemeriksaan ini tidak melakukan apa pun.
+     * Wilayah yang masih dipakai penduduk tidak boleh dihapus, termasuk
+     * penduduk yang sudah dihapus lunak (foreign key restrict menjadi
+     * pengaman kedua di database).
      */
     private function pastikanTidakDipakaiPenduduk(
         string $kolom,
