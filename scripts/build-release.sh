@@ -153,16 +153,23 @@ for dir in app bootstrap config database lang resources routes vendor; do
 </IfModule>
 HTACCESS
 done
-# storage menolak semua, kecuali URL logo publik: bila document
-# root di akar (bukan public), pemeriksaan akses Apache berjalan
-# sebelum rewrite ke public/, jadi /storage/logo/<acak>.png harus
-# lolos di sini agar rewrite dapat melayaninya dari
-# storage/app/public. Polanya sempit (satu segmen acak, ekstensi
-# gambar logo saja); log, data privat, dan berkas lain tetap 403.
+# storage menolak semua, kecuali URL gambar publik (logo dan foto
+# konten website): bila document root di akar (bukan public),
+# pemeriksaan akses Apache berjalan sebelum rewrite ke public/,
+# jadi /storage/logo/<acak>.png dan
+# /storage/konten/artikel/<uuid>.jpg harus lolos di sini agar
+# rewrite dapat melayaninya dari storage/app/public. Polanya
+# sempit (logo satu segmen acak; foto konten hanya folder
+# artikel/galeri/beranda dengan nama UUID dan ekstensi gambar);
+# log, data privat, dan berkas lain tetap 403. Isi berkas ini
+# kanonis: migrasi
+# 2026_12_10_030000_perluas_htaccess_storage_foto_konten menulis
+# ulang isi yang sama persis ke instalasi lama, jadi ubah
+# keduanya bersamaan.
 cat > "$PAKET/storage/.htaccess" <<'HTACCESS'
 SetHandler none
 <IfModule mod_authz_core.c>
-    <If "%{REQUEST_URI} =~ m#(?i)(^|/)storage/logo/[A-Za-z0-9]+\.(png|jpg|webp)$#">
+    <If "%{REQUEST_URI} =~ m#(?i)(^|/)storage/(logo/[A-Za-z0-9]+|konten/(artikel|galeri|beranda)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|webp)$#">
         Require all granted
     </If>
     <Else>
@@ -175,7 +182,8 @@ SetHandler none
 </IfModule>
 HTACCESS
 cat > "$PAKET/storage/app/public/.htaccess" <<'HTACCESS'
-# Berkas unggahan (logo) boleh dibaca web, tidak pernah dijalankan:
+# Berkas unggahan publik (logo, foto konten) boleh dibaca web,
+# tidak pernah dijalankan:
 # handler dimatikan dan nama berkas berbau skrip ditolak, termasuk
 # huruf besar dan ekstensi ganda (logo.php.jpg, logo.PHP, .htaccess).
 Options -Indexes -ExecCGI
