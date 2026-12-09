@@ -18,14 +18,14 @@ class PermissionTest extends TestCase
     {
         $operator = User::factory()->operatorTanpaIzin('penduduk.ekspor')->create();
 
-        $this->actingAs($operator)->get('/penduduk/ekspor')->assertForbidden();
+        $this->actingAs($operator)->get('/admin/penduduk/ekspor')->assertForbidden();
     }
 
     public function test_operator_dengan_izin_ekspor_diizinkan(): void
     {
         $operator = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
 
-        $this->actingAs($operator)->get('/penduduk/ekspor')->assertOk();
+        $this->actingAs($operator)->get('/admin/penduduk/ekspor')->assertOk();
     }
 
     public function test_admin_punya_semua_izin(): void
@@ -36,12 +36,12 @@ class PermissionTest extends TestCase
         foreach (KatalogIzin::semua() as $izin) {
             $this->assertTrue($admin->can($izin), "Admin harus bisa {$izin}");
         }
-        $this->actingAs($admin)->get('/penduduk/ekspor')->assertOk();
+        $this->actingAs($admin)->get('/admin/penduduk/ekspor')->assertOk();
     }
 
     public function test_tamu_ditolak_ekspor(): void
     {
-        $this->get('/penduduk/ekspor')->assertRedirect('/login');
+        $this->get('/admin/penduduk/ekspor')->assertRedirect('/login');
     }
 
     public function test_paket_peran_siap_pakai_memberi_izin_modulnya(): void
@@ -75,10 +75,10 @@ class PermissionTest extends TestCase
     {
         $this->withoutVite();
         $operator = User::factory()->operatorDenganIzin(['akun.lihat'])->create();
-        $this->actingAs($operator)->get('/pengaturan/akun')->assertForbidden();
+        $this->actingAs($operator)->get('/admin/pengaturan/akun')->assertForbidden();
 
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->get('/pengaturan/akun')
+        $this->actingAs($admin)->get('/admin/pengaturan/akun')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengaturan/Akun')
@@ -91,7 +91,7 @@ class PermissionTest extends TestCase
     {
         $admin = User::factory()->admin()->create(['username' => 'admin.desa']);
 
-        $this->actingAs($admin)->post('/pengaturan/akun', [
+        $this->actingAs($admin)->post('/admin/pengaturan/akun', [
             'name' => 'Operator Satu',
             'username' => 'operator1',
             'email' => null,
@@ -99,7 +99,7 @@ class PermissionTest extends TestCase
             'peran' => 'operator',
             'izin' => ['penduduk.lihat', 'penduduk.tambah'],
             'aktif' => true,
-        ])->assertRedirect('/pengaturan/akun');
+        ])->assertRedirect('/admin/pengaturan/akun');
 
         $operator = User::where('username', 'operator1')->firstOrFail();
         $this->assertTrue($operator->can('penduduk.tambah'));
@@ -119,7 +119,7 @@ class PermissionTest extends TestCase
             'username' => 'operator1',
         ]);
 
-        $this->actingAs($admin)->put("/pengaturan/akun/{$operator->id}", [
+        $this->actingAs($admin)->put("/admin/pengaturan/akun/{$operator->id}", [
             'name' => $operator->name,
             'username' => 'operator1',
             'email' => null,
@@ -127,7 +127,7 @@ class PermissionTest extends TestCase
             'peran' => 'operator-surat',
             'izin' => [],
             'aktif' => false,
-        ])->assertRedirect('/pengaturan/akun');
+        ])->assertRedirect('/admin/pengaturan/akun');
 
         $operator->refresh();
         $this->assertFalse($operator->aktif);
@@ -143,7 +143,7 @@ class PermissionTest extends TestCase
     {
         $admin = User::factory()->admin()->create(['username' => 'admin.desa']);
 
-        $this->actingAs($admin)->put("/pengaturan/akun/{$admin->id}", [
+        $this->actingAs($admin)->put("/admin/pengaturan/akun/{$admin->id}", [
             'name' => $admin->name,
             'username' => 'admin.desa',
             'email' => null,
@@ -162,7 +162,7 @@ class PermissionTest extends TestCase
     {
         $admin = User::factory()->admin()->create(['username' => 'admin.desa']);
 
-        $this->actingAs($admin)->post('/pengaturan/akun', [
+        $this->actingAs($admin)->post('/admin/pengaturan/akun', [
             'name' => 'Duplikat',
             'username' => 'admin.desa',
             'password' => 'sandi-operator',
@@ -177,7 +177,7 @@ class PermissionTest extends TestCase
         $operator = User::factory()->operatorDenganIzin(['akun.tambah', 'akun.ubah'])->create();
         $target = User::factory()->operator()->create(['username' => 'target1']);
 
-        $this->actingAs($operator)->post('/pengaturan/akun', [
+        $this->actingAs($operator)->post('/admin/pengaturan/akun', [
             'name' => 'Sisipan',
             'username' => 'sisipan',
             'password' => 'sandi-sisipan',
@@ -186,7 +186,7 @@ class PermissionTest extends TestCase
             'aktif' => true,
         ])->assertForbidden();
 
-        $this->actingAs($operator)->put("/pengaturan/akun/{$target->id}", [
+        $this->actingAs($operator)->put("/admin/pengaturan/akun/{$target->id}", [
             'name' => 'Diubah Paksa',
             'username' => 'target1',
             'password' => null,
@@ -203,28 +203,28 @@ class PermissionTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->post('/pengaturan/akun', [
+        $this->actingAs($admin)->post('/admin/pengaturan/akun', [
             'name' => 'Admin Kedua',
             'username' => 'admin.kedua',
             'password' => 'sandi-admin-kedua',
             'peran' => 'admin',
             'izin' => ['penduduk.lihat', 'akun.lihat'],
             'aktif' => true,
-        ])->assertRedirect('/pengaturan/akun');
+        ])->assertRedirect('/admin/pengaturan/akun');
         $this->assertSame(
             [],
             User::where('username', 'admin.kedua')->firstOrFail()
                 ->permissions->pluck('name')->all()
         );
 
-        $this->actingAs($admin)->post('/pengaturan/akun', [
+        $this->actingAs($admin)->post('/admin/pengaturan/akun', [
             'name' => 'Operator Akun',
             'username' => 'operator.akun',
             'password' => 'sandi-operator',
             'peran' => 'operator',
             'izin' => ['penduduk.lihat', 'akun.lihat', 'akun.ubah'],
             'aktif' => true,
-        ])->assertRedirect('/pengaturan/akun');
+        ])->assertRedirect('/admin/pengaturan/akun');
         $operator = User::where('username', 'operator.akun')->firstOrFail();
         $this->assertSame(['penduduk.lihat'], $operator->permissions->pluck('name')->all());
         $this->assertFalse($operator->can('akun.lihat'));
@@ -246,7 +246,7 @@ class PermissionTest extends TestCase
             'last_activity' => time(),
         ]);
 
-        $this->actingAs($admin)->put("/pengaturan/akun/{$operator->id}", [
+        $this->actingAs($admin)->put("/admin/pengaturan/akun/{$operator->id}", [
             'name' => $operator->name,
             'username' => 'operator1',
             'email' => null,
@@ -254,7 +254,7 @@ class PermissionTest extends TestCase
             'peran' => 'operator',
             'izin' => [],
             'aktif' => false,
-        ])->assertRedirect('/pengaturan/akun');
+        ])->assertRedirect('/admin/pengaturan/akun');
 
         $this->assertDatabaseMissing('sessions', ['id' => 'sesi-operator']);
         $this->assertNotSame('token-remember-lama', $operator->fresh()->remember_token);
@@ -297,14 +297,14 @@ class PermissionTest extends TestCase
     public function test_izin_khusus_admin_tidak_diberikan_ke_operator(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->post('/pengaturan/akun', [
+        $this->actingAs($admin)->post('/admin/pengaturan/akun', [
             'name' => 'Operator Cadangan',
             'username' => 'operator.cadangan',
             'password' => 'sandi-operator',
             'peran' => 'operator',
             'izin' => ['penduduk.lihat', 'backup.buat', 'update.jalankan', 'akun.lihat'],
             'aktif' => true,
-        ])->assertRedirect('/pengaturan/akun');
+        ])->assertRedirect('/admin/pengaturan/akun');
 
         $operator = User::where('username', 'operator.cadangan')->firstOrFail();
         $this->assertSame(
