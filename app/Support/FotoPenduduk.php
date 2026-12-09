@@ -20,9 +20,15 @@ class FotoPenduduk
 
     private const DIREKTORI = 'penduduk/foto';
 
-    /** Proses dan simpan foto; mengembalikan path di disk privat. */
-    public static function simpan(UploadedFile $berkas): string
-    {
+    /**
+     * Proses dan simpan foto; mengembalikan path di disk privat.
+     * Direktori dapat diganti modul lain (mis. foto perangkat desa)
+     * dengan perlakuan privat dan strip EXIF yang sama.
+     */
+    public static function simpan(
+        UploadedFile $berkas,
+        string $direktori = self::DIREKTORI,
+    ): string {
         $isi = self::encodeUlang(
             (string) file_get_contents($berkas->getRealPath()),
             $berkas->getMimeType(),
@@ -33,7 +39,7 @@ class FotoPenduduk
             'image/webp' => function_exists('imagewebp') ? 'webp' : 'jpg',
             default => 'jpg',
         };
-        $path = self::DIREKTORI.'/'.Str::uuid().'.'.$ekstensi;
+        $path = $direktori.'/'.Str::uuid().'.'.$ekstensi;
         Storage::disk('privat')->put($path, $isi);
 
         return $path;
