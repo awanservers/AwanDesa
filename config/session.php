@@ -169,7 +169,22 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Bila SESSION_SECURE_COOKIE tidak diatur atau dikosongkan (seperti
+    // pada .env.example untuk instalasi manual), ikuti skema APP_URL:
+    // instalasi https mendapat cookie Secure tanpa langkah manual,
+    // instalasi http lokal tetap dapat masuk. Nilai eksplisit
+    // true/false selalu dihormati.
+    'secure' => (function (): bool {
+        $nilai = env('SESSION_SECURE_COOKIE');
+        if ($nilai === null || $nilai === '') {
+            return str_starts_with(
+                strtolower((string) env('APP_URL', '')),
+                'https://'
+            );
+        }
+
+        return (bool) $nilai;
+    })(),
 
     /*
     |--------------------------------------------------------------------------
