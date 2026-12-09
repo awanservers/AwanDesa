@@ -86,9 +86,9 @@ class KeluargaController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('Keluarga/Form', $this->propsForm(null));
+        return Inertia::render('Keluarga/Form', $this->propsForm(null, $request->user()));
     }
 
     public function store(Request $request): RedirectResponse
@@ -135,6 +135,9 @@ class KeluargaController extends Controller
                 ->with('hubunganKeluarga:id,nama'),
         ]);
         Audit::catat($request->user(), 'keluarga_dilihat', $keluarga, []);
+        // NIK tersamar hanya untuk pemegang penduduk.lihat, sama
+        // seperti autocomplete; keluarga.lihat saja tidak cukup.
+        $bolehNik = $request->user()->can('penduduk.lihat');
 
         return Inertia::render('Keluarga/Detail', [
             'keluarga' => [
@@ -144,7 +147,7 @@ class KeluargaController extends Controller
                 'anggota' => $keluarga->anggota->map(fn (Penduduk $p): array => [
                     'id' => $p->id,
                     'nama' => $p->nama,
-                    'nik_masked' => $p->nikMasked(),
+                    'nik_masked' => $bolehNik ? $p->nikMasked() : null,
                     'hubungan_keluarga' => $p->hubunganKeluarga?->nama,
                     'status_aktif' => $p->status_aktif,
                     'kepala' => $p->id === $keluarga->kepala_keluarga_id,
@@ -153,6 +156,7 @@ class KeluargaController extends Controller
             'izin' => [
                 'ubah' => $request->user()->can('keluarga.ubah'),
                 'hapus' => $request->user()->can('keluarga.hapus'),
+                'penduduk_lihat' => $bolehNik,
             ],
         ]);
     }
@@ -161,13 +165,15 @@ class KeluargaController extends Controller
     {
         Audit::catat($request->user(), 'keluarga_dilihat', $keluarga, []);
 
-        return Inertia::render('Keluarga/Form', $this->propsForm($keluarga));
+        return Inertia::render('Keluarga/Form', $this->propsForm($keluarga, $request->user()));
     }
 
     /**
      * Autocomplete calon anggota: penduduk aktif yang belum berkeluarga
-     * atau anggota keluarga yang sedang diubah, NIK tersamar, nama
-     * sebagian dan NIK hanya persis 16 digit. Maksimal 20 hasil.
+     * atau anggota keluarga yang sedang diubah. Sama seperti perangkat
+     * desa: NIK tersamar dan pencarian NIK persis 16 digit hanya untuk
+     * pemegang penduduk.lihat; tanpa izin itu pencarian hanya nama
+     * agar tidak menjadi oracle tebakan NIK. Maksimal 20 hasil.
      */
     public function cariAnggota(Request $request): JsonResponse
     {
@@ -176,6 +182,7 @@ class KeluargaController extends Controller
                 || $request->user()->can('keluarga.ubah'),
             403,
         );
+        $bolehNik = $request->user()->can('penduduk.lihat');
         $q = trim((string) $request->query('q', ''));
         $keluargaId = $request->query('keluarga_id');
         $query = Penduduk::query()->where('status_aktif', 'aktif')
@@ -187,7 +194,7 @@ class KeluargaController extends Controller
             });
         if ($q !== '') {
             $cari = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
-            $nikPersis = preg_match('/^\d{16}$/', $q) === 1;
+            $nikPersis = $bolehNik && preg_match('/^\d{16}$/', $q) === 1;
             $query->where(function (Builder $sub) use ($cari, $q, $nikPersis): void {
                 $sub->where('nama', 'like', $cari);
                 if ($nikPersis) {
@@ -202,7 +209,7 @@ class KeluargaController extends Controller
                 ->map(fn (Penduduk $p): array => [
                     'id' => $p->id,
                     'nama' => $p->nama,
-                    'nik_masked' => $p->nikMasked(),
+                    'nik_masked' => $bolehNik ? $p->nikMasked() : null,
                     'anggota' => $p->keluarga_id !== null,
                 ])->all(),
         );
@@ -398,13 +405,14 @@ class KeluargaController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function propsForm(?Keluarga $keluarga): array
+    private function propsForm(?Keluarga $keluarga, User $user): array
     {
         $anggota = $keluarga === null
             ? collect()
             : $keluarga->anggota()->orderBy('nama')->get();
         $anggotaIds = $anggota->pluck('id')
             ->map(fn ($id): int => (int) $id)->all();
+        $bolehNik = $user->can('penduduk.lihat');
 
         return [
             'keluarga' => $keluarga === null ? null : [
@@ -420,7 +428,7 @@ class KeluargaController extends Controller
                 ->map(fn (Penduduk $p): array => [
                     'id' => $p->id,
                     'nama' => $p->nama,
-                    'nik_masked' => $p->nikMasked(),
+                    'nik_masked' => $bolehNik ? $p->nikMasked() : null,
                     'anggota' => true,
                 ])->all(),
         ];
