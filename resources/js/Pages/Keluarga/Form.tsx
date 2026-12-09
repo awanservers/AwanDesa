@@ -427,7 +427,9 @@ export default function Form() {
                                                     {calon.nama}
                                                 </span>
                                                 <span className="block text-sm text-muted-foreground">
-                                                    NIK {calon.nik_masked ?? '-'}
+                                                    {calon.nik_masked
+                                                        ? `NIK ${calon.nik_masked}`
+                                                        : 'NIK tidak ditampilkan'}
                                                     {calon.anggota
                                                         ? ', anggota saat ini'
                                                         : ''}
