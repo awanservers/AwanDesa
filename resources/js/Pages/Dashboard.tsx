@@ -73,7 +73,7 @@ export default function Dashboard({
                     </p>
                 </div>
                 <Button asChild variant="outline">
-                    <Link href="/statistik">Lihat statistik lengkap</Link>
+                    <Link href="/admin/statistik">Lihat statistik lengkap</Link>
                 </Button>
             </div>
 
@@ -180,7 +180,7 @@ export default function Dashboard({
                                                 variant="link"
                                                 className="mt-2 px-0"
                                             >
-                                                <Link href="/keluarga">
+                                                <Link href="/admin/keluarga">
                                                     Periksa keluarga tanpa
                                                     kepala
                                                 </Link>
