@@ -254,6 +254,12 @@ class PublikBerandaTest extends TestCase
         $this->assertStringContainsString('sampul tanpa-foto', $isi);
         $this->assertStringNotContainsString('sampul-kosong', $isi);
         $this->assertStringNotContainsString('Foto sampul beranda belum diunggah', $isi);
+        // Footer hijau desa gelap ringkas teks putih (pilihan
+        // pengguna v0.3.4), logo beralas putih agar kelihatan.
+        $this->assertStringContainsString('background: #123f27', $isi);
+        $this->assertStringContainsString('.kaki h2', $isi);
+        $this->assertMatchesRegularExpression(
+            '/\.kaki-identitas img \{[^}]*background: #ffffff/s', $isi);
     }
 
     public function test_penanda_penebalan_tidak_bocor_di_ringkasan_dan_pengumuman(): void
