@@ -109,9 +109,9 @@ class BackupTest extends TestCase
         for ($i = 0; $i < 200 && $nama === null; $i++) {
             $pekerjaan = app(BackupService::class)->pekerjaanAktif();
             $this->assertNotNull($pekerjaan, 'Pekerjaan backup hilang di tengah jalan');
-            $this->actingAs($admin)->post("/admin/pengaturan/backup/{$pekerjaan['id']}/potongan", [
+            $this->actingAs($admin)->postJson("/admin/pengaturan/backup/{$pekerjaan['id']}/potongan", [
                 'kata_sandi' => 'sandi-rahasia-123',
-            ])->assertRedirect()->assertSessionHasNoErrors();
+            ])->assertOk()->assertJsonStructure(['selesai', 'persen', 'nama', 'pesan']);
             $daftar = app(BackupService::class)->daftar();
             $nama = $daftar[0]['nama'] ?? null;
         }
@@ -155,6 +155,81 @@ class BackupTest extends TestCase
         }
         $zip->close();
         $this->assertDatabaseHas('audit_log', ['aksi' => 'backup.buat']);
+    }
+
+    /**
+     * Regresi QA aaPanel: di belakang Cloudflare Tunnel permintaan
+     * datang dari bridge Docker 172.17.0.2 dengan X-Forwarded-Proto
+     * https, tetapi URL sebelumnya di sesi masih http lama. Rantai
+     * potongan dulu menjawab redirect back() ke URL http itu,
+     * browser memblokirnya (mixed content), backup macet 0%.
+     * Endpoint kini menjawab JSON persen tanpa redirect, jadi
+     * rantai harus berlanjut sampai selesai.
+     */
+    public function test_rantai_potongan_di_belakang_tunnel_tidak_macet_redirect_http(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $service = app(BackupService::class);
+        $id = $service->mulai('pengaman', $admin, 'sandi-rahasia-123');
+
+        $selesai = false;
+        for ($i = 0; $i < 200 && ! $selesai; $i++) {
+            $respons = $this->actingAs($admin)
+                ->withServerVariables([
+                    'REMOTE_ADDR' => '172.17.0.2',
+                    'HTTP_X_FORWARDED_PROTO' => 'https',
+                    'HTTP_X_FORWARDED_FOR' => '203.0.113.10',
+                    'HTTP_HOST' => 'qa.awandesa.biz.id',
+                ])
+                ->withSession([
+                    '_previous' => ['url' => 'http://qa.awandesa.biz.id/admin/pengaturan/backup'],
+                ])
+                ->postJson("/admin/pengaturan/backup/{$id}/potongan", [
+                    'kata_sandi' => 'sandi-rahasia-123',
+                ]);
+            $respons->assertOk();
+            $this->assertNull($respons->headers->get('Location'));
+            $selesai = (bool) $respons->json('selesai');
+            if ($selesai) {
+                $this->assertSame(100, $respons->json('persen'));
+                $this->assertNotEmpty($respons->json('nama'));
+            }
+        }
+        $this->assertTrue($selesai, 'Rantai potongan backup tidak selesai di belakang tunnel');
+        $this->assertNotEmpty($service->daftar());
+    }
+
+    /**
+     * Unduh backup dibatasi per akun, bukan per IP bersama tunnel:
+     * admin lain dari IP yang sama tidak ikut terkunci, dan header
+     * forwarded palsu tidak mengubah ember akun.
+     */
+    public function test_unduh_backup_dibatasi_per_akun_bukan_ip_bersama(): void
+    {
+        $nama = $this->buatBackup();
+        $admin = User::factory()->admin()->create();
+        $adminLain = User::factory()->admin()->create();
+
+        // Habiskan kuota admin pertama (30/menit) dari IP tunnel.
+        for ($i = 0; $i < 30; $i++) {
+            $this->actingAs($admin)
+                ->withServerVariables(['REMOTE_ADDR' => '172.17.0.2'])
+                ->get("/admin/pengaturan/backup/{$nama}/unduh")
+                ->assertOk();
+        }
+        $this->actingAs($admin)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '172.17.0.2',
+                'HTTP_X_FORWARDED_FOR' => '198.51.100.99',
+            ])
+            ->get("/admin/pengaturan/backup/{$nama}/unduh")
+            ->assertStatus(429);
+
+        // Akun lain dari IP bersama yang sama tetap bisa unduh.
+        $this->actingAs($adminLain)
+            ->withServerVariables(['REMOTE_ADDR' => '172.17.0.2'])
+            ->get("/admin/pengaturan/backup/{$nama}/unduh")
+            ->assertOk()->assertDownload($nama);
     }
 
     public function test_unduh_hanya_admin_dan_tercatat_audit(): void
