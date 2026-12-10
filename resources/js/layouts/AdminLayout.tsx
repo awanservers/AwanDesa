@@ -67,9 +67,15 @@ function BadgeMenu({ item }: { item: ItemMenu }) {
 }
 
 function itemAktif(item: ItemMenu, url: string): boolean {
-    return item.href === '/admin'
-        ? url === '/admin'
-        : url.startsWith(item.aktifPrefix ?? item.href);
+    const path = url.split(/[?#]/)[0] ?? '';
+    if (item.href === '/admin') {
+        return path === '/admin';
+    }
+    const prefix = item.aktifPrefix ?? item.href;
+    // Cocok per segmen path, bukan awalan teks bebas: hanya menu
+    // yang segmennya sama yang menyala (mis. Inventaris tidak
+    // ikut menyalakan menu lain).
+    return path === prefix || path.startsWith(`${prefix}/`);
 }
 
 const menuDasar: ItemMenu[] = [
@@ -436,7 +442,7 @@ function NavigasiBawah() {
                             </div>
                         )}
                         <p className="mt-2 px-1 text-xs text-sidebar-muted-foreground">
-                            AwanDesa versi {versi_app}
+                            {`AwanDesa versi ${versi_app}`}
                         </p>
                     </div>
                 </>
@@ -569,7 +575,7 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                         </p>
                         <TombolKeluar className="-ml-3 mt-1 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
                         <p className="mt-2 text-xs text-sidebar-muted-foreground">
-                            AwanDesa versi {versi_app}
+                            {`AwanDesa versi ${versi_app}`}
                         </p>
                     </div>
                 )}

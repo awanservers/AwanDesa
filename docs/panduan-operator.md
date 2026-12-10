@@ -300,9 +300,11 @@ chat umum. Menu ini tampil untuk akun berizin inventaris; peran
 ekspor. Di HP menu ini ada di lembar **Lainnya** navigasi bawah.
 Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak label tempel berisi QR, kode, nama barang, dan nama desa, per barang dari detail atau banyak sekaligus dari daftar hasil saring; memindai QR membuka detail di panel dan tetap wajib login berizin, nilai aset tidak ada di label. Barang massal satu label kelompok.
 
-- Ringkasan di atas daftar menunjukkan total nilai, jumlah aset,
-  dan jumlah unit aset aktif, beserta rincian per kategori dan
-  per kondisi (Baik, Rusak ringan, Rusak berat).
+- Ringkasan di atas daftar adalah statistik jumlah saja: total
+  aset tercatat dan total unit aset aktif, beserta rincian jumlah
+  per kategori dan per kondisi (Baik, Rusak ringan, Rusak berat),
+  tanpa nominal rupiah. Nilai perolehan tampil di detail aset,
+  ekspor CSV, dan cetak laporan.
 - Daftar dapat dicari menurut kode atau nama, dan disaring
   menurut kategori, kondisi, lokasi, dan status. Urutan dapat
   dipilih: terbaru dicatat, kode aset, atau nama aset.

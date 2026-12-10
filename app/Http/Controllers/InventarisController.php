@@ -54,9 +54,10 @@ class InventarisController extends Controller
      * Daftar aset: bawaan hanya aset aktif (yang dihapuskan keluar
      * dari daftar aktif), cari kode/nama, saring kategori, kondisi,
      * lokasi, dan status, urut terbaru/kode/nama, paginasi 25.
-     * Ringkasan jumlah aset, total unit, dan total nilai per
-     * kategori dan per kondisi dihitung dari aset aktif saja,
-     * tidak mengikuti filter daftar.
+     * Ringkasan statistik jumlah aset dan unit per kategori dan
+     * per kondisi dihitung dari aset aktif saja, tidak mengikuti
+     * filter daftar. Nominal nilai perolehan sengaja tidak ada
+     * di daftar/ringkasan; uang tampil di detail, ekspor, cetak.
      */
     public function index(Request $request): Response
     {
@@ -672,8 +673,8 @@ class InventarisController extends Controller
 
     /**
      * Ringkasan aset aktif per kategori dan per kondisi: jumlah
-     * catatan aset, total unit (jumlah), dan total nilai. Semua
-     * slug katalog selalu tampil, nol bila belum ada asetnya.
+     * catatan aset dan total unit saja, tanpa nominal rupiah.
+     * Semua slug katalog selalu tampil, nol bila belum ada.
      *
      * @return array<string, mixed>
      */
@@ -683,8 +684,7 @@ class InventarisController extends Controller
             $baris = AsetDesa::query()->aktif()
                 ->selectRaw(
                     "{$kolom} as slug, COUNT(*) as jumlah_aset, "
-                    .'COALESCE(SUM(jumlah), 0) as total_unit, '
-                    .'COALESCE(SUM(nilai_perolehan), 0) as total_nilai',
+                    .'COALESCE(SUM(jumlah), 0) as total_unit',
                 )
                 ->groupBy($kolom)
                 ->get()
@@ -696,7 +696,6 @@ class InventarisController extends Controller
                     'label' => $label,
                     'jumlah_aset' => (int) ($baris[$slug]->jumlah_aset ?? 0),
                     'total_unit' => (int) ($baris[$slug]->total_unit ?? 0),
-                    'total_nilai' => (int) ($baris[$slug]->total_nilai ?? 0),
                 ])->values()->all();
         };
 
@@ -709,7 +708,6 @@ class InventarisController extends Controller
             'total' => [
                 'jumlah_aset' => array_sum(array_column($kategori, 'jumlah_aset')),
                 'total_unit' => array_sum(array_column($kategori, 'total_unit')),
-                'total_nilai' => array_sum(array_column($kategori, 'total_nilai')),
             ],
         ];
     }
@@ -928,7 +926,6 @@ class InventarisController extends Controller
             'kondisi' => $aset->kondisi,
             'kondisi_label' => $aset->labelKondisi(),
             'lokasi' => $aset->lokasi,
-            'nilai_perolehan' => $aset->nilai_perolehan,
             'status' => $aset->status,
             'status_label' => $aset->labelStatus(),
             'ada_foto' => PathFoto::sah(
@@ -947,6 +944,7 @@ class InventarisController extends Controller
     {
         return [
             ...$this->baris($aset),
+            'nilai_perolehan' => $aset->nilai_perolehan,
             'penanggung_jawab' => $aset->penanggung_jawab,
             'tahun_perolehan' => $aset->tahun_perolehan,
             'sumber_perolehan' => $aset->sumber_perolehan,
