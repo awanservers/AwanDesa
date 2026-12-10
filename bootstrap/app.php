@@ -49,10 +49,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return HalamanTidakDitemukan::respons($request);
         });
-        // Kata sandi tidak pernah di-flash kembali ke formulir.
+        // Kata sandi dan secret tidak pernah di-flash kembali ke formulir.
         $exceptions->dontFlash([
             'db_password',
             'admin_password',
             'admin_password_confirmation',
+            'turnstile_secret_key',
+            'cf-turnstile-response',
         ]);
     })->create();
