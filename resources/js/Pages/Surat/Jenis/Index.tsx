@@ -50,7 +50,7 @@ interface TargetKonfirmasi {
 }
 
 export default function Index() {
-    const { jenis, flash } = usePage<PropsBersama & IndexProps>().props;
+    const { jenis } = usePage<PropsBersama & IndexProps>().props;
     const [cari, setCari] = useState('');
     const [memuat, setMemuat] = useState(false);
     const [galatMuat, setGalatMuat] = useState(false);
@@ -127,10 +127,7 @@ export default function Index() {
                         Jenis Surat
                     </h1>
                     <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                        Jenis surat yang dapat diterbitkan operator, beserta
-                        redaksi dan isian tambahannya. Jenis yang sudah dipakai
-                        surat tidak dapat dihapus permanen; nonaktifkan saja
-                        agar arsip lama tetap utuh.
+                        Jenis surat yang dapat diterbitkan operator.
                     </p>
                 </div>
                 <Link href="/admin/surat/jenis/tambah" className={buttonVariants()}>
@@ -138,14 +135,6 @@ export default function Index() {
                 </Link>
             </div>
 
-            {flash.status && (
-                <p
-                    role="status"
-                    className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm"
-                >
-                    {flash.status}
-                </p>
-            )}
 
             <div className="mt-6 flex max-w-md flex-col gap-2">
                 <Label htmlFor="cari-jenis">Cari nama atau kode klasifikasi</Label>
