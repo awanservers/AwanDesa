@@ -253,6 +253,6 @@ class UpdateV050Test extends TestCase
 
     public function test_versi_aplikasi_v050(): void
     {
-        $this->assertSame('0.6.0', config('awandesa.versi'));
+        $this->assertSame('0.6.1', config('awandesa.versi'));
     }
 }
