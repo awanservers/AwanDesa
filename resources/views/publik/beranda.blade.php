@@ -208,7 +208,7 @@
         line-height: 1.25; letter-spacing: -.01em;
     }
     .ajakan-layanan p { margin: 0; line-height: 1.65; max-width: 52ch; }
-    .ajakan-aksi { display: grid; gap: 14px; justify-items: start; }
+    .ajakan-aksi { display: grid; gap: 14px; justify-items: end; text-align: right; }
     .ajakan-jam { margin: 0; font-size: 15px; }
     .ajakan-jam strong { color: #ffffff; display: block; font-size: 16px; }
     .ajakan-layanan .tombol-utama { min-height: 48px; }
@@ -223,6 +223,7 @@
         .artikel-baris { grid-template-columns: 120px 1fr; gap: 18px; padding: 18px; }
         .dua-kolom { grid-template-columns: 1fr; gap: 8px; }
         .ajakan-layanan { grid-template-columns: 1fr; padding: 28px 24px; }
+        .ajakan-aksi { justify-items: start; text-align: left; }
     }
     @media (max-width: 420px) {
         .artikel-baris { grid-template-columns: 1fr; }
