@@ -82,6 +82,11 @@ if ($denganVendor) {
 $berkasTunggal = [
     'bootstrap/app.php', 'bootstrap/providers.php',
     'artisan', 'composer.json',
+    // Favicon statis berwarna menimpa berkas putih lama di server;
+    // tanpa ini /favicon.ico lama tidak pernah terganti update.
+    'public/favicon.ico', 'public/favicon-512.png',
+    'public/favicon-32x32.png', 'public/favicon-16x16.png',
+    'public/apple-touch-icon.png',
 ];
 if ($denganVendor) {
     $berkasTunggal[] = 'composer.lock';
