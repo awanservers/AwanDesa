@@ -130,6 +130,14 @@ class PeristiwaService
                     $privat['domisili'] = $this->terapkanDomisiliBaru(
                         $terkunci, $data, $keluargaTerkunci,
                     );
+                    // Selisih terbaca ikut tampil di riwayat; nilai
+                    // asli (id keluarga/wilayah) tetap hanya privat.
+                    $selisihDomisili = $this->selisihDomisiliTampil(
+                        $privat['domisili'], $keluargaTerkunci,
+                    );
+                    if ($selisihDomisili !== []) {
+                        $rincian['domisili'] = $selisihDomisili;
+                    }
                     break;
                 case 'perubahan_data':
                     if ($keterangan === null || $keterangan === '') {
@@ -508,6 +516,64 @@ class PeristiwaService
         }
 
         return ['lama' => $lama, 'baru' => $baru];
+    }
+
+    /**
+     * Selisih domisili/KK pindah datang untuk riwayat tampil: hanya
+     * kolom yang berubah, keluarga terbaca label kepala dan nomor KK
+     * tersamar (atau Tanpa KK), wilayah terbaca namanya.
+     *
+     * @param  array{lama: array<string, mixed>, baru: array<string, mixed>}  $domisili
+     * @param  Collection<int, Keluarga>  $keluargaTerkunci
+     * @return array<string, array{mixed, mixed}>
+     */
+    private function selisihDomisiliTampil(array $domisili, Collection $keluargaTerkunci): array
+    {
+        $selisih = [];
+        foreach ($domisili['lama'] as $kolom => $lama) {
+            $baru = $domisili['baru'][$kolom] ?? null;
+            if ((string) ($lama ?? '') === (string) ($baru ?? '')) {
+                continue;
+            }
+            $selisih[$kolom] = $kolom === 'keluarga_id'
+                ? [
+                    $this->labelKeluarga($lama, $keluargaTerkunci),
+                    $this->labelKeluarga($baru, $keluargaTerkunci),
+                ]
+                : [
+                    $this->nilaiTampil($kolom, $lama),
+                    $this->nilaiTampil($kolom, $baru),
+                ];
+        }
+
+        return $selisih;
+    }
+
+    /**
+     * Label keluarga terbaca: nama kepala dan nomor KK tersamar;
+     * tanpa keluarga berarti Tanpa KK. Keluarga/kepala yang sudah
+     * terhapus lunak tetap terbaca agar riwayat lama tidak kosong.
+     *
+     * @param  Collection<int, Keluarga>  $keluargaTerkunci
+     */
+    private function labelKeluarga(mixed $keluargaId, Collection $keluargaTerkunci): string
+    {
+        if ($keluargaId === null || $keluargaId === '') {
+            return 'Tanpa KK';
+        }
+        $keluarga = $keluargaTerkunci->get((int) $keluargaId)
+            ?? Keluarga::withTrashed()->find((int) $keluargaId);
+        if ($keluarga === null) {
+            return 'Tanpa KK';
+        }
+        $kepala = $keluarga->kepala_keluarga_id !== null
+            ? Penduduk::withTrashed()->whereKey($keluarga->kepala_keluarga_id)
+                ->value('nama')
+            : null;
+        $label = 'Keluarga '.($kepala ?: 'tanpa kepala');
+        $kk = Penduduk::samarkan($keluarga->nomor_kk);
+
+        return $kk !== null ? "{$label} (KK {$kk})" : $label;
     }
 
     /**
