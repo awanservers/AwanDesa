@@ -1,5 +1,5 @@
 import { RotateCcwIcon, SearchIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -111,15 +111,51 @@ export function FilterTanggal({
     value: string;
     onChange: (nilai: string) => void;
 }) {
+    // Format Indonesia dd/mm/yyyy; input date bawaan peramban
+    // mengikuti locale perangkat (sering mm/dd/yyyy) dan
+    // membingungkan perangkat desa. Nilai ke server tetap ISO.
+    const keTampil = (iso: string) => {
+        const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+        return cocok ? `${cocok[3]}/${cocok[2]}/${cocok[1]}` : '';
+    };
+    const [teks, setTeks] = useState(keTampil(value));
+    useEffect(() => setTeks(keTampil(value)), [value]);
     return (
         <Input
             id={id}
-            type="date"
-            aria-label={label}
+            type="text"
+            inputMode="numeric"
+            aria-label={`${label} (dd/mm/yyyy)`}
             title={label}
-            value={value}
-            className="h-9 w-auto shrink-0 text-sm"
-            onChange={(e) => onChange(e.target.value)}
+            placeholder="dd/mm/yyyy"
+            value={teks}
+            className="h-9 w-32 shrink-0 text-sm"
+            onChange={(e) => {
+                const mentah = e.target.value;
+                setTeks(mentah);
+                if (mentah.trim() === '') {
+                    onChange('');
+                    return;
+                }
+                const cocok = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(
+                    mentah.trim(),
+                );
+                if (cocok) {
+                    const [, hari, bulan, tahun] = cocok;
+                    const tanggal = new Date(
+                        Number(tahun),
+                        Number(bulan) - 1,
+                        Number(hari),
+                    );
+                    if (
+                        tanggal.getFullYear() === Number(tahun) &&
+                        tanggal.getMonth() === Number(bulan) - 1 &&
+                        tanggal.getDate() === Number(hari)
+                    ) {
+                        onChange(`${tahun}-${bulan}-${hari}`);
+                    }
+                }
+            }}
         />
     );
 }

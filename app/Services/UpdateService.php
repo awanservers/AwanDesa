@@ -36,7 +36,14 @@ class UpdateService
         'routes/', 'vendor/',
     ];
 
-    private const BERKAS_DIIZINKAN = ['composer.json', 'composer.lock', 'artisan'];
+    private const BERKAS_DIIZINKAN = [
+        'composer.json', 'composer.lock', 'artisan',
+        // Favicon statis untuk paket berikutnya; paket v0.7.3 belum
+        // membawanya karena UpdateService v0.7.2 belum mengizinkan.
+        'public/favicon.ico', 'public/favicon-512.png',
+        'public/favicon-32x32.png', 'public/favicon-16x16.png',
+        'public/apple-touch-icon.png',
+    ];
 
     /** @param  (Closure(): void)|null  $migrator  pengganti `migrate` untuk tes */
     public function __construct(

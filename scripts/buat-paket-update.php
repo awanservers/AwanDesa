@@ -74,7 +74,7 @@ $kunciPublik = base64_encode(sodium_crypto_sign_publickey_from_secretkey($kunciP
 // Daftar putih isi paket: [sumber relatif, tujuan relatif].
 $folder = [
     'app', 'config', 'database/migrations', 'database/seeders', 'lang',
-    'public/build', 'resources/views', 'routes',
+    'public/build', 'resources/views', 'resources/favicon', 'routes',
 ];
 if ($denganVendor) {
     $folder[] = 'vendor';

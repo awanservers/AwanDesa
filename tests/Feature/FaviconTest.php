@@ -21,7 +21,7 @@ class FaviconTest extends TestCase
         $this->withoutVite();
         PengaturanDesa::factory()->terpasang()->create(['logo_path' => null]);
 
-        foreach ([16, 32, 180] as $ukuran) {
+        foreach ([16, 32, 48, 180] as $ukuran) {
             $respons = $this->get("/ikon/favicon-{$ukuran}.png")
                 ->assertOk()
                 ->assertHeader('Content-Type', 'image/png');
@@ -32,6 +32,11 @@ class FaviconTest extends TestCase
         $this->get('/ikon/apple-touch-icon.png')->assertOk();
         $this->get('/ikon/favicon-999.png')->assertNotFound();
 
+        // Sumber bawaan ikut paket update lewat resources/.
+        $this->assertFileExists(resource_path('favicon/favicon-512.png'));
+        $this->assertStringContainsString(
+            "'resources/favicon'",
+            (string) file_get_contents(base_path('scripts/buat-paket-update.php')));
         // Berkas statis bawaan untuk peramban yang menebak alamat.
         foreach (['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
             'apple-touch-icon.png'] as $berkas) {
@@ -39,9 +44,13 @@ class FaviconTest extends TestCase
             $this->assertGreaterThan(0, filesize(public_path($berkas)));
         }
 
+        // Tanpa tautan /favicon.ico: berkas statis lama menimpa
+        // rute dinamis di Apache dan tampil putih polos di tab.
         $this->get('/')->assertOk()
+            ->assertSee('/ikon/favicon-48.png', false)
             ->assertSee('/ikon/favicon-32.png', false)
-            ->assertSee('/ikon/apple-touch-icon.png', false);
+            ->assertSee('/ikon/apple-touch-icon.png', false)
+            ->assertDontSee('href="/favicon.ico', false);
         $this->get('/login')->assertOk()
             ->assertSee('/ikon/favicon-32.png', false)
             ->assertSee('/ikon/apple-touch-icon.png', false);

@@ -17,14 +17,14 @@ interface KolomProps {
 /** Satu kolom formulir: label terlihat, bantuan, dan galat di bawahnya. */
 function Kolom({ id, label, galat, bantuan, className, children }: KolomProps) {
     return (
-        <div className={`flex min-w-0 flex-col gap-2 ${className ?? ''}`}>
-            <Label htmlFor={id}>{label}</Label>
+        <div className={`flex min-w-0 flex-col gap-1.5 ${className ?? ''}`}>
+            <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{label}</Label>
             {children}
             {bantuan && !galat && (
-                <p className="text-sm text-muted-foreground">{bantuan}</p>
+                <p className="text-xs leading-snug text-muted-foreground">{bantuan}</p>
             )}
             {galat && (
-                <p id={`galat-${id}`} role="alert" className="text-sm text-destructive">
+                <p id={`galat-${id}`} role="alert" className="text-xs text-destructive">
                     {galat}
                 </p>
             )}
