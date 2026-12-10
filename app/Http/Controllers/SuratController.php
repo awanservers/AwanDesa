@@ -9,6 +9,7 @@ use App\Models\PerangkatDesa;
 use App\Models\Surat;
 use App\Services\SuratService;
 use App\Support\Audit;
+use App\Support\PolaCari;
 use App\Support\RenderSurat;
 use App\Support\WaktuSurat;
 use Carbon\Carbon;
@@ -314,13 +315,13 @@ class SuratController extends Controller
         }
 
         $bolehNik = $request->user()->can('penduduk.lihat');
-        $cari = '%'.str_replace(['%', '_', '\\'], ['\\%', '\\_', '\\\\'], $q).'%';
+        $cari = $q;
         $nikPersis = $bolehNik && preg_match('/^\d{16}$/', $q) === 1;
 
         return response()->json(
             Penduduk::query()
                 ->where(function (Builder $sub) use ($cari, $q, $nikPersis): void {
-                    $sub->where('nama', 'like', $cari);
+                    PolaCari::cocok($sub, 'nama', $cari);
                     if ($nikPersis) {
                         $sub->orWhere('nik', $q);
                     }
@@ -515,21 +516,19 @@ class SuratController extends Controller
             // menjadi oracle untuk menebak NIK. LOWER() karena
             // hasil ekstraksi JSON di MySQL berkolasi biner
             // (peka huruf), berbeda dari kolom teks biasa.
-            $pola = '%'.str_replace(
-                ['%', '_', '\\'], ['\\%', '\\_', '\\\\'], $filter['q'],
-            ).'%';
+            $pola = PolaCari::mengandung($filter['q']);
             $kolomNama = $query->getQuery()->getGrammar()
                 ->wrap('snapshot->warga->nama');
             $query->where(function (Builder $sub) use ($pola, $kolomNama): void {
                 // Cari nomor beku yang tampil di arsip; kolom lama
                 // hanya cadangan baris yang belum dibekukan.
                 $sub->whereRaw(
-                    'COALESCE(nomor_lengkap_beku, nomor_lengkap) LIKE ?',
-                    [$pola],
+                    'COALESCE(nomor_lengkap_beku, nomor_lengkap) LIKE ? ESCAPE ?',
+                    [$pola, '\\'],
                 )
                     ->orWhereRaw(
-                        "LOWER({$kolomNama}) LIKE ?",
-                        [mb_strtolower($pola)],
+                        "LOWER({$kolomNama}) LIKE ? ESCAPE ?",
+                        [mb_strtolower($pola), '\\'],
                     );
             });
         }
