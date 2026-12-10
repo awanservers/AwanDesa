@@ -51,6 +51,9 @@ class UpdateController extends Controller
             $tervalidasi,
         );
 
-        return back()->with('status', "Update ke versi {$versi} selesai.");
+        // Redirect eksplisit, bukan back(): URL sesi http lama di
+        // belakang tunnel diblokir browser walau update berhasil.
+        return redirect()->route('pengaturan.update.index')
+            ->with('status', "Update ke versi {$versi} selesai.");
     }
 }
