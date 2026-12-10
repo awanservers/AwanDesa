@@ -50,7 +50,7 @@ class InventarisSkemaTest extends TestCase
         $this->assertNull($aset->foto_path);
         $this->assertNull($aset->alasan_penghapusan);
         $this->assertNull($aset->tanggal_penghapusan);
-        $this->assertSame('Peralatan', $aset->labelKategori());
+        $this->assertSame('Peralatan & mebel (massal)', $aset->labelKategori());
         $this->assertSame('Baik', $aset->labelKondisi());
         $this->assertSame('Aktif', $aset->labelStatus());
     }
@@ -58,7 +58,7 @@ class InventarisSkemaTest extends TestCase
     public function test_kategori_kondisi_dan_status_baku_sesuai_spesifikasi(): void
     {
         $this->assertSame(
-            ['tanah', 'bangunan', 'kendaraan', 'peralatan', 'lainnya'],
+            ['tanah', 'bangunan', 'kendaraan', 'elektronik', 'peralatan', 'lainnya'],
             array_keys(AsetDesa::KATEGORI),
         );
         $this->assertSame(
