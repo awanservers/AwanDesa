@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Uji update dari v0.6.1 (inventaris kategori OpenSID, belum ada
- * peminjaman) ke v0.7.0: migrasi aditif tabel peminjaman_aset,
+ * peminjaman) ke v0.7.1: migrasi aditif tabel peminjaman_aset,
  * data aset lama utuh, lalu pinjam-kembali jalan.
  */
 class UpdateV070Test extends TestCase
@@ -76,6 +76,6 @@ class UpdateV070Test extends TestCase
 
     public function test_versi_aplikasi_v070(): void
     {
-        $this->assertSame('0.7.0', config('awandesa.versi'));
+        $this->assertSame('0.7.1', config('awandesa.versi'));
     }
 }

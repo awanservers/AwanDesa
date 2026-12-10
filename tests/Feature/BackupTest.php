@@ -4,11 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Artikel;
 use App\Models\AsetDesa;
-use App\Models\PeminjamanAset;
 use App\Models\AuditLog;
 use App\Models\Galeri;
 use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
+use App\Models\PeminjamanAset;
 use App\Models\Pengaduan;
 use App\Models\PengaturanDesa;
 use App\Models\Permission;
@@ -86,6 +86,36 @@ class BackupTest extends TestCase
         $this->actingAs($operator)->post('/admin/pengaturan/backup', [])->assertForbidden();
         $this->actingAs($operator)->get('/admin/pengaturan/update')->assertForbidden();
         $this->actingAs($operator)->post('/admin/pengaturan/update', [])->assertForbidden();
+    }
+
+    public function test_tab_backup_restore_dari_query_dan_hapus_backup(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->get('/admin/pengaturan/backup')
+            ->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Pengaturan/Backup')->where('tab', 'backup'));
+        $this->actingAs($admin)->get('/admin/pengaturan/backup?tab=restore')
+            ->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Pengaturan/Backup')->where('tab', 'restore'));
+        $this->actingAs($admin)->get('/admin/pengaturan/backup?tab=ngawur')
+            ->assertOk()->assertInertia(fn ($page) => $page->where('tab', 'backup'));
+
+        $nama = $this->buatBackup();
+        $this->assertFileExists("{$this->akar}/backup/{$nama}");
+        $operator = User::factory()->operator()->create();
+        $this->actingAs($operator)
+            ->delete("/admin/pengaturan/backup/berkas/{$nama}")->assertForbidden();
+        $this->actingAs($admin)
+            ->delete("/admin/pengaturan/backup/berkas/{$nama}")
+            ->assertRedirect('/admin/pengaturan/backup');
+        $this->assertFileDoesNotExist("{$this->akar}/backup/{$nama}");
+        $this->assertSame([], app(BackupService::class)->daftar());
+        $this->assertDatabaseHas('audit_log', ['aksi' => 'backup.hapus']);
+        // Nama di luar pola tidak bisa menghapus berkas lain.
+        File::put("{$this->akar}/backup/rahasia.txt", 'x');
+        $this->actingAs($admin)
+            ->delete('/admin/pengaturan/backup/berkas/rahasia.txt')->assertNotFound();
+        $this->assertFileExists("{$this->akar}/backup/rahasia.txt");
     }
 
     public function test_backup_berantai_terenkripsi_berisi_database_dan_foto_privat_tanpa_env(): void

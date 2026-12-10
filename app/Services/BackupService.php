@@ -342,6 +342,18 @@ class BackupService
         return is_file($path) ? $path : null;
     }
 
+    /** Hapus berkas backup + metanya dari server. False bila nama tidak sah/tidak ada. */
+    public function hapus(string $nama): bool
+    {
+        if ($this->pathUnduh($nama) === null) {
+            return false;
+        }
+        File::delete($this->backupPath().'/'.$nama);
+        File::delete($this->backupPath().'/'.pathinfo($nama, PATHINFO_FILENAME).'.json');
+
+        return true;
+    }
+
     /** Backup pengaman wajib ada dan berumur <24 jam sebelum restore/update. */
     public function pastikanPengamanSegar(?string $nama): string
     {

@@ -475,7 +475,10 @@ Menu **Akun Pengguna** hanya untuk admin.
 
 ## Backup dan restore (admin)
 
-- Menu **Backup & Restore**: buat backup dengan kata sandi
+- Menu **Backup & Restore** mempunyai dua tab: tab **Backup**
+  untuk membuat, mengunduh, dan menghapus backup di server, dan
+  tab **Restore** untuk memulihkan dari paket backup. Buat backup
+  dengan kata sandi
   backup, tunggu proses per potongan selesai, lalu unduh
   berkasnya dan simpan di luar server (misalnya hard disk kantor
   dan penyimpanan awan desa). Backup tanpa kata sandinya tidak
