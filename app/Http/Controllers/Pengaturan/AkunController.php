@@ -24,7 +24,7 @@ use Inertia\Response;
  */
 class AkunController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $akun = User::with(['roles.permissions', 'permissions'])
             ->orderBy('name')
@@ -45,6 +45,7 @@ class AkunController extends Controller
             ->all();
 
         return Inertia::render('Pengaturan/Akun', [
+            'tab' => $request->query('tab') === 'peran' ? 'peran' : 'daftar',
             'akun' => $akun,
             'katalog' => KatalogIzin::terkelompok(),
             'paket' => KatalogIzin::paket(),
