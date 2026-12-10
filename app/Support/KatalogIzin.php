@@ -88,13 +88,15 @@ class KatalogIzin
             ],
         ],
         // Modul pengaduan warga (v0.4.0): pengaduan masuk dari form
-        // publik dan tidak dihapus dari panel, jadi hanya lihat
-        // (daftar/detail data pengadu) dan ubah (status/catatan).
+        // publik; lihat (daftar/detail data pengadu), ubah
+        // (status/catatan), dan hapus (membersihkan spam beserta
+        // fotonya, tercatat di audit log).
         'pengaduan' => [
             'label' => 'Pengaduan Warga',
             'aksi' => [
                 'lihat' => 'Lihat',
                 'ubah' => 'Ubah',
+                'hapus' => 'Hapus',
             ],
         ],
         'pengaturan' => [
@@ -196,7 +198,7 @@ class KatalogIzin
         // yang memang diberi peran ini oleh admin sesudah update,
         // bukan otomatis untuk pemegang peran lama.
         'operator-pengaduan' => [
-            'pengaduan.lihat', 'pengaduan.ubah',
+            'pengaduan.lihat', 'pengaduan.ubah', 'pengaduan.hapus',
         ],
     ];
 
