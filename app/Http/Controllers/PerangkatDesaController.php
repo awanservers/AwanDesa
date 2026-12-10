@@ -7,10 +7,12 @@ use App\Models\PengaturanDesa;
 use App\Models\PerangkatDesa;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\CetakDaftar;
 use App\Support\FotoPenduduk;
 use App\Support\PathFoto;
 use App\Support\PelanggaranUnik;
 use App\Support\PolaCari;
+use App\Support\RenderSurat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -42,32 +44,12 @@ class PerangkatDesaController extends Controller
 
     public function index(Request $request): Response
     {
-        $filter = [
-            'q' => trim((string) $request->query('q', '')),
-            'status' => in_array($request->query('status'), PerangkatDesa::STATUS, true)
-                ? (string) $request->query('status') : '',
-        ];
-
-        $query = PerangkatDesa::query()
-            ->with(['penduduk:id,nama', 'user:id,name,username']);
-        if ($filter['status'] !== '') {
-            $query->where('status', $filter['status']);
-        }
-        if ($filter['q'] !== '') {
-            $cari = $filter['q'];
-            $query->where(function (Builder $sub) use ($cari): void {
-                PolaCari::cocok($sub, 'nama', $cari);
-                PolaCari::cocok($sub, 'jabatan', $cari, 'or');
-            });
-        }
-
+        $filter = $this->filter($request);
         $user = $request->user();
         $dapatKelola = $user->can('perangkat.tambah') || $user->can('perangkat.ubah');
 
         return Inertia::render('Perangkat/Index', [
-            'perangkat' => $query
-                ->orderByRaw("CASE WHEN status = 'aktif' THEN 0 ELSE 1 END")
-                ->orderBy('urutan')->orderBy('jabatan')->orderBy('nama')
+            'perangkat' => $this->kueriDaftar($filter)
                 ->get()
                 ->map(fn (PerangkatDesa $p): array => $this->baris($p))
                 ->all(),
@@ -90,6 +72,83 @@ class PerangkatDesaController extends Controller
                 'hapus' => $user->can('perangkat.hapus'),
             ],
         ]);
+    }
+
+    /**
+     * Cetak daftar perangkat hasil filter yang sama dengan daftar:
+     * kop desa, kertas terang A4/F4.
+     */
+    public function cetak(Request $request): Response
+    {
+        $filter = $this->filter($request);
+        $perangkat = $this->kueriDaftar($filter)->get();
+        CetakDaftar::audit($request, 'perangkat_dicetak', $perangkat->count(), $filter);
+
+        $saring = [];
+        if ($filter['q'] !== '') {
+            $saring[] = 'Kata cari: '.$filter['q'];
+        }
+        if ($filter['status'] !== '') {
+            $saring[] = 'Status: '.ucfirst($filter['status']);
+        }
+
+        return CetakDaftar::halaman([
+            'judul' => 'Daftar Perangkat Desa',
+            'kembali_href' => '/admin/perangkat',
+            'kembali_label' => 'Kembali ke daftar perangkat',
+            'orientasi' => 'tegak',
+            'saring' => $saring,
+            'keterangan_jumlah' => $perangkat->count().' perangkat',
+            'kolom' => [
+                ['kunci' => 'jabatan', 'label' => 'Jabatan'],
+                ['kunci' => 'nama', 'label' => 'Nama'],
+                ['kunci' => 'masa_tugas', 'label' => 'Masa Tugas'],
+                ['kunci' => 'status', 'label' => 'Status'],
+            ],
+            'baris' => $perangkat->map(fn (PerangkatDesa $p): array => [
+                'jabatan' => $p->jabatan,
+                'nama' => $p->nama,
+                'masa_tugas' => ($p->mulai === null ? '-'
+                        : RenderSurat::formatTanggalIndonesia($p->mulai))
+                    .' – '.($p->selesai === null ? 'sekarang'
+                        : RenderSurat::formatTanggalIndonesia($p->selesai)),
+                'status' => ucfirst($p->status),
+            ])->all(),
+        ]);
+    }
+
+    /** @return array{q: string, status: string} */
+    private function filter(Request $request): array
+    {
+        return [
+            'q' => trim((string) $request->query('q', '')),
+            'status' => in_array($request->query('status'), PerangkatDesa::STATUS, true)
+                ? (string) $request->query('status') : '',
+        ];
+    }
+
+    /**
+     * @param  array{q: string, status: string}  $filter
+     * @return Builder<PerangkatDesa>
+     */
+    private function kueriDaftar(array $filter): Builder
+    {
+        $query = PerangkatDesa::query()
+            ->with(['penduduk:id,nama', 'user:id,name,username']);
+        if ($filter['status'] !== '') {
+            $query->where('status', $filter['status']);
+        }
+        if ($filter['q'] !== '') {
+            $cari = $filter['q'];
+            $query->where(function (Builder $sub) use ($cari): void {
+                PolaCari::cocok($sub, 'nama', $cari);
+                PolaCari::cocok($sub, 'jabatan', $cari, 'or');
+            });
+        }
+
+        return $query
+            ->orderByRaw("CASE WHEN status = 'aktif' THEN 0 ELSE 1 END")
+            ->orderBy('urutan')->orderBy('jabatan')->orderBy('nama');
     }
 
     /**
