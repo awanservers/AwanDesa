@@ -36,7 +36,7 @@ class RenderSurat
         'jenis_kelamin', 'agama', 'pekerjaan', 'status_perkawinan',
         'alamat', 'dusun', 'rw', 'rt', 'keperluan', 'nama_desa',
         'kecamatan', 'kabupaten', 'tanggal_surat', 'nomor_surat',
-        'nama_kepala_desa',
+        'nama_kepala_desa', 'hari_meninggal', 'hari_lahir_bayi',
     ];
 
     /** @var array<int, string> */
@@ -45,6 +45,12 @@ class RenderSurat
         5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
         9 => 'September', 10 => 'Oktober', 11 => 'November',
         12 => 'Desember',
+    ];
+
+    /** @var array<int, string> */
+    private const NAMA_HARI = [
+        1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis',
+        5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu',
     ];
 
     // Grammar placeholder tunggal untuk renderer dan validator:
@@ -170,6 +176,17 @@ class RenderSurat
             : trim($tanggal);
     }
 
+    /** Nama hari bahasa Indonesia dari tanggal, mis. "Senin". */
+    public static function namaHariIndonesia(
+        DateTimeInterface|string|null $tanggal,
+    ): string {
+        $terparse = self::parseTanggal($tanggal);
+
+        return $terparse === null
+            ? ''
+            : self::NAMA_HARI[(int) $terparse->format('N')];
+    }
+
     /**
      * Umur tahun penuh dari tanggal lahir ke tanggal acuan (bawaan
      * hari ini). Null bila tanggal lahir kosong/tidak sah atau
@@ -215,12 +232,29 @@ class RenderSurat
             }
         }
 
+        // Hari meninggal/lahir diturunkan dari tanggal isian
+        // agar tidak pernah beda dengan tanggalnya.
+        foreach ([
+            'hari_meninggal' => 'isian_tanggal_meninggal',
+            'hari_lahir_bayi' => 'isian_tanggal_lahir_bayi',
+        ] as $hari => $tanggal) {
+            if (empty($nilai[$hari]) && ! empty($nilai[$tanggal])) {
+                $nilai[$hari] = self::namaHariIndonesia(
+                    self::sebagaiTanggal($nilai[$tanggal]),
+                );
+            }
+        }
+
         $hasil = [];
         foreach ($nilai as $kunci => $isi) {
             if ($isi instanceof DateTimeInterface) {
                 $hasil[$kunci] = self::formatTanggalIndonesia($isi);
             } elseif (is_string($isi) && str_contains($kunci, 'tanggal')) {
                 $hasil[$kunci] = self::formatTanggalIndonesia($isi);
+            } elseif (is_string($isi) && str_contains($kunci, 'jam')
+                && preg_match('/^(\d{2}):(\d{2})/', trim($isi), $jam)) {
+                // Jam tampil gaya Indonesia: 08.30, bukan 08:30.
+                $hasil[$kunci] = $jam[1].'.'.$jam[2];
             } elseif (is_scalar($isi)) {
                 $hasil[$kunci] = (string) $isi;
             } else {
