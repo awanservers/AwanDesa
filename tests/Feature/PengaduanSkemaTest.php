@@ -106,10 +106,10 @@ class PengaduanSkemaTest extends TestCase
         foreach (['pengaduan.lihat', 'pengaduan.ubah'] as $izin) {
             $this->assertContains($izin, KatalogIzin::semua());
         }
-        // Pengaduan dibuat warga lewat form publik dan tidak dihapus
-        // dari panel, jadi tidak ada izin tambah/hapus.
+        // Pengaduan dibuat warga lewat form publik, jadi tidak ada
+        // izin tambah; hapus ada untuk membersihkan spam (v0.4.1).
         $this->assertNotContains('pengaduan.tambah', KatalogIzin::semua());
-        $this->assertNotContains('pengaduan.hapus', KatalogIzin::semua());
+        $this->assertContains('pengaduan.hapus', KatalogIzin::semua());
         $this->assertFalse(KatalogIzin::khususAdmin('pengaduan.lihat'));
         $this->assertContains('operator-pengaduan', KatalogIzin::peran());
 
@@ -152,7 +152,7 @@ class PengaduanSkemaTest extends TestCase
         }
         $peran = Role::where('name', 'operator-pengaduan')->firstOrFail();
         $this->assertSame(
-            ['pengaduan.lihat', 'pengaduan.ubah'],
+            ['pengaduan.hapus', 'pengaduan.lihat', 'pengaduan.ubah'],
             $peran->permissions->pluck('name')->sort()->values()->all(),
         );
 
