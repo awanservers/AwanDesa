@@ -280,7 +280,7 @@ dan aman dari update aplikasi.
 ## Inventaris aset desa (menu Inventaris)
 
 Menu **Inventaris** mencatat aset milik desa: tanah, bangunan,
-kendaraan, peralatan, dan lainnya. Inventaris **hanya ada di
+kendaraan, peralatan elektronik, peralatan & mebel massal, dan lainnya. Elektronik dan kendaraan dicatat satu data satu barang dengan kode inventaris sendiri (3 laptop = 3 data); barang massal semerk seperti kursi atau meja boleh satu data dengan jumlah banyak, nilai perolehan adalah totalnya dan nilai per unit ditampilkan di detail. Inventaris **hanya ada di
 panel** dan tidak tampil di website publik sama sekali, termasuk
 nilai asetnya; jangan menyalin daftar atau nilai aset ke grup
 chat umum. Menu ini tampil untuk akun berizin inventaris; peran
