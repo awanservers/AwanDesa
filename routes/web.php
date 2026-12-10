@@ -53,6 +53,7 @@ use Illuminate\Support\Facades\Route;
 // tetap di /admin/statistik. Sebelum terpasang, InstallerBootstrap
 // mengarahkan rute publik ke /install.
 // Favicon dinamis dari logo desa / ikon AwanDesa bawaan.
+Route::get('/favicon.ico', [FaviconController::class, 'ico'])->name('favicon.ico');
 Route::get('/ikon/favicon-{ukuran}.png', [FaviconController::class, 'png'])
     ->whereNumber('ukuran')->name('favicon.png');
 Route::get('/ikon/apple-touch-icon.png', fn () => app(FaviconController::class)->png(request(), 180))
@@ -139,6 +140,8 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
             ->name('pengaturan.backup.batalkan');
         Route::get('/pengaturan/backup/{nama}/unduh', [BackupController::class, 'unduh'])
             ->middleware(['throttle:unduh-backup', 'password.confirm'])->name('pengaturan.backup.unduh');
+        Route::delete('/pengaturan/backup/berkas/{nama}', [BackupController::class, 'hapus'])
+            ->name('pengaturan.backup.hapus');
         Route::post('/pengaturan/backup/restore', [BackupController::class, 'restore'])
             ->middleware(['throttle:5,1', 'password.confirm'])->name('pengaturan.backup.restore');
         Route::get('/pengaturan/update', [UpdateController::class, 'index'])
