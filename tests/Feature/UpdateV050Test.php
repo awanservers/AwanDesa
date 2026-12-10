@@ -42,6 +42,9 @@ class UpdateV050Test extends TestCase
      */
     private const MIGRASI_V060 = 'database/migrations/2026_12_10_210000_kategori_inventaris_opensid.php';
 
+    /** Migrasi peminjaman v0.7.0: digulung balik paling dulu (FK aset). */
+    private const MIGRASI_V070 = 'database/migrations/2026_12_10_220000_create_peminjaman_aset_table.php';
+
     private User $admin;
 
     private User $operatorSurat;
@@ -96,7 +99,7 @@ class UpdateV050Test extends TestCase
         KatalogJenisSurat::sinkronkan();
         $this->assertSame(8, JenisSurat::count());
 
-        foreach ([self::MIGRASI_V060, self::MIGRASI_V050] as $path) {
+        foreach ([self::MIGRASI_V070, self::MIGRASI_V060, self::MIGRASI_V050] as $path) {
             $kode = Artisan::call('migrate:rollback', [
                 '--path' => $path,
                 '--force' => true,
@@ -253,6 +256,6 @@ class UpdateV050Test extends TestCase
 
     public function test_versi_aplikasi_v050(): void
     {
-        $this->assertSame('0.6.1', config('awandesa.versi'));
+        $this->assertSame('0.7.0', config('awandesa.versi'));
     }
 }

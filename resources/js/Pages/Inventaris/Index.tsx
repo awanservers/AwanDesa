@@ -7,15 +7,22 @@ import {
     PlusIcon,
     PrinterIcon,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
-import { BadgeKondisiAset, BadgeStatusAset } from '@/components/badge-aset';
-import { Kolom } from '@/components/kolom-form';
+import {
+    FilterBar,
+    FilterCari,
+    FilterPilih,
+    FilterReset,
+} from '@/components/filter-bar';
+import {
+    BadgeKondisiAset,
+    BadgeStatusAset,
+    BadgeTerlambat,
+} from '@/components/badge-aset';
 import { buttonVariants, Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
 import {
     Table,
@@ -27,6 +34,7 @@ import {
 } from '@/components/ui/table';
 import AdminLayout from '@/layouts/AdminLayout';
 import type { Halaman } from '@/lib/tipe-data';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisAset {
@@ -44,6 +52,11 @@ interface BarisAset {
     lokasi: string | null;
     status: string;
     status_label: string;
+    dipinjam: boolean;
+    jumlah_dipinjam: number;
+    jumlah_tersedia: number;
+    peminjam_aktif: string[];
+    pinjam_terlambat: boolean;
     foto_url: string | null;
 }
 
@@ -79,6 +92,11 @@ interface IndexProps {
         kategori: RingkasanBaris[];
         kondisi: RingkasanBaris[];
         total: { jumlah_aset: number; total_unit: number };
+        dipinjam: {
+            jumlah_aset: number;
+            total_unit: number;
+            terlambat: number;
+        };
     };
     izin: {
         lihat: boolean;
@@ -156,12 +174,6 @@ export default function Index() {
         filter.status !== 'aktif' ||
         filter.urut !== 'terbaru';
 
-    // Form mengikuti filter yang benar-benar diterapkan server
-    // (nilai tidak sah dibuang), bukan ketikan mentah sebelumnya.
-    useEffect(() => {
-        setCari(filter);
-    }, [filter]);
-
     function muat(parameter: Filter) {
         setGalatMuat(false);
         router.get(
@@ -177,10 +189,7 @@ export default function Index() {
         );
     }
 
-    function terapkan(event: FormEvent) {
-        event.preventDefault();
-        muat(cari);
-    }
+    const { ubahFilter } = useFilterLangsung(cari, setCari, filter, muat);
 
     function aturUlang() {
         setCari(FILTER_BAWAAN);
@@ -289,6 +298,11 @@ export default function Index() {
                                 <span className="text-sm text-muted-foreground">unit</span>
                             </span>
                         </p>
+                        <p className="mt-2 text-sm text-muted-foreground tabular-nums">
+                            {`Sedang dipinjam: ${ringkasan.dipinjam.jumlah_aset} aset · ${ringkasan.dipinjam.total_unit} unit`}
+                            {ringkasan.dipinjam.terlambat > 0 &&
+                                ` · ${ringkasan.dipinjam.terlambat} terlambat`}
+                        </p>
                     </section>
                     <DaftarRingkasan
                         judul="Per kondisi (aset aktif)"
@@ -301,110 +315,78 @@ export default function Index() {
                 />
             </div>
 
-            <form
-                onSubmit={terapkan}
-                className="mt-4 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 xl:grid-cols-4"
-            >
-                <Kolom id="q" label="Cari kode atau nama aset">
-                    <Input
-                        id="q"
-                        value={cari.q}
-                        onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Misalnya AST-001 atau laptop"
-                    />
-                </Kolom>
-                <Kolom id="kategori" label="Kategori">
-                    <NativeSelect
-                        id="kategori"
-                        value={cari.kategori}
-                        onChange={(e) =>
-                            setCari({ ...cari, kategori: e.target.value })
-                        }
-                    >
-                        <option value="">Semua kategori</option>
-                        {kategori.map((item) => (
-                            <option key={item.nilai} value={item.nilai}>
-                                {item.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="kondisi" label="Kondisi">
-                    <NativeSelect
-                        id="kondisi"
-                        value={cari.kondisi}
-                        onChange={(e) =>
-                            setCari({ ...cari, kondisi: e.target.value })
-                        }
-                    >
-                        <option value="">Semua kondisi</option>
-                        {kondisi.map((item) => (
-                            <option key={item.nilai} value={item.nilai}>
-                                {item.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="lokasi" label="Lokasi">
-                    <NativeSelect
-                        id="lokasi"
-                        value={cari.lokasi}
-                        onChange={(e) =>
-                            setCari({ ...cari, lokasi: e.target.value })
-                        }
-                    >
-                        <option value="">Semua lokasi</option>
-                        {lokasi.map((item) => (
-                            <option key={item} value={item}>
-                                {item}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="status" label="Status">
-                    <NativeSelect
-                        id="status"
-                        value={cari.status}
-                        onChange={(e) =>
-                            setCari({ ...cari, status: e.target.value })
-                        }
-                    >
-                        {status.map((item) => (
-                            <option key={item.nilai} value={item.nilai}>
-                                {item.label}
-                            </option>
-                        ))}
-                        <option value="semua">Aktif dan dihapuskan</option>
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="urut" label="Urutan">
-                    <NativeSelect
-                        id="urut"
-                        value={cari.urut}
-                        onChange={(e) =>
-                            setCari({ ...cari, urut: e.target.value })
-                        }
-                    >
-                        <option value="terbaru">Terbaru dicatat</option>
-                        <option value="kode">Kode aset</option>
-                        <option value="nama">Nama aset</option>
-                    </NativeSelect>
-                </Kolom>
-                <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" disabled={memuat}>
-                        {memuat ? 'Mencari…' : 'Terapkan Filter'}
-                    </Button>
-                    {adaFilter && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={aturUlang}
-                        >
-                            Atur Ulang
-                        </Button>
-                    )}
-                </div>
-            </form>
+            <FilterBar>
+                <FilterCari
+                    id="q"
+                    label="Cari kode atau nama aset"
+                    value={cari.q}
+                    placeholder="Cari kode atau nama aset…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
+                <FilterPilih
+                    id="kategori"
+                    label="Kategori"
+                    value={cari.kategori}
+                    onChange={(nilai) => ubahFilter('kategori', nilai)}
+                >
+                    <option value="">Semua kategori</option>
+                    {kategori.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="kondisi"
+                    label="Kondisi"
+                    value={cari.kondisi}
+                    onChange={(nilai) => ubahFilter('kondisi', nilai)}
+                >
+                    <option value="">Semua kondisi</option>
+                    {kondisi.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="lokasi"
+                    label="Lokasi"
+                    value={cari.lokasi}
+                    onChange={(nilai) => ubahFilter('lokasi', nilai)}
+                >
+                    <option value="">Semua lokasi</option>
+                    {lokasi.map((item) => (
+                        <option key={item} value={item}>
+                            {item}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="status"
+                    label="Status"
+                    value={cari.status}
+                    onChange={(nilai) => ubahFilter('status', nilai)}
+                >
+                    {status.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                    <option value="semua">Aktif dan dihapuskan</option>
+                </FilterPilih>
+                <FilterPilih
+                    id="urut"
+                    label="Urutan"
+                    value={cari.urut}
+                    onChange={(nilai) => ubahFilter('urut', nilai)}
+                >
+                    <option value="terbaru">Terbaru dicatat</option>
+                    <option value="kode">Kode aset</option>
+                    <option value="nama">Nama aset</option>
+                </FilterPilih>
+                {adaFilter && <FilterReset onClick={aturUlang} />}
+            </FilterBar>
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (
@@ -509,14 +491,24 @@ export default function Index() {
                                                 <span className="block text-xs font-normal break-words text-muted-foreground tabular-nums">
                                                     {baris.kode}
                                                 </span>
-                                                {baris.status !== 'aktif' && (
-                                                    <span className="mt-1 block lg:hidden">
+                                                {(baris.status !== 'aktif' ||
+                                                    baris.dipinjam) && (
+                                                    <span className="mt-1 flex flex-wrap gap-1 lg:hidden">
                                                         <BadgeStatusAset
-                                                            status={baris.status}
+                                                            status={
+                                                                baris.dipinjam
+                                                                    ? 'dipinjam'
+                                                                    : baris.status
+                                                            }
                                                             label={
-                                                                baris.status_label
+                                                                baris.dipinjam
+                                                                    ? 'Dipinjam'
+                                                                    : baris.status_label
                                                             }
                                                         />
+                                                        {baris.pinjam_terlambat && (
+                                                            <BadgeTerlambat />
+                                                        )}
                                                     </span>
                                                 )}
                                             </div>
@@ -527,6 +519,11 @@ export default function Index() {
                                     </TableCell>
                                     <TableCell className="hidden px-2 py-2 whitespace-nowrap tabular-nums sm:px-3 lg:table-cell">
                                         {`${baris.jumlah} ${baris.satuan}`}
+                                        {baris.dipinjam && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                {`${baris.jumlah_dipinjam} dipinjam`}
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="px-2 py-2 sm:px-3">
                                         <BadgeKondisiAset
@@ -546,7 +543,25 @@ export default function Index() {
                                             badge hanya untuk status
                                             lain (dihapuskan, kelak
                                             dipinjam). */}
-                                        {baris.status !== 'aktif' ? (
+                                        {baris.dipinjam ? (
+                                            <span className="grid justify-items-start gap-1">
+                                                <BadgeStatusAset
+                                                    status="dipinjam"
+                                                    label="Dipinjam"
+                                                />
+                                                {baris.pinjam_terlambat && (
+                                                    <BadgeTerlambat />
+                                                )}
+                                                {baris.peminjam_aktif.length >
+                                                    0 && (
+                                                    <span className="max-w-36 text-xs break-words text-muted-foreground">
+                                                        {baris.peminjam_aktif.join(
+                                                            ', ',
+                                                        )}
+                                                    </span>
+                                                )}
+                                            </span>
+                                        ) : baris.status !== 'aktif' ? (
                                             <BadgeStatusAset
                                                 status={baris.status}
                                                 label={baris.status_label}

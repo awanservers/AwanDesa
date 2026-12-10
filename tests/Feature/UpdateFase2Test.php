@@ -235,6 +235,6 @@ class UpdateFase2Test extends TestCase
 
     public function test_versi_aplikasi_fase_2(): void
     {
-        $this->assertSame('0.6.1', config('awandesa.versi'));
+        $this->assertSame('0.7.0', config('awandesa.versi'));
     }
 }

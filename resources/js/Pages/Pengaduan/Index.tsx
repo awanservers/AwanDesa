@@ -1,14 +1,17 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { EyeIcon } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { BadgeStatusPengaduan } from '@/components/badge-status-pengaduan';
-import { Kolom } from '@/components/kolom-form';
+import {
+    FilterBar,
+    FilterCari,
+    FilterPilih,
+    FilterReset,
+} from '@/components/filter-bar';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
 import {
     Table,
@@ -21,6 +24,7 @@ import {
 import AdminLayout from '@/layouts/AdminLayout';
 import { formatTanggalWaktu, type Halaman } from '@/lib/tipe-data';
 import { cn } from '@/lib/utils';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisPengaduan {
@@ -74,12 +78,6 @@ export default function Index() {
 
     const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
 
-    // Form mengikuti filter yang benar-benar diterapkan server
-    // (nilai tidak sah dibuang), bukan ketikan mentah sebelumnya.
-    useEffect(() => {
-        setCari(filter);
-    }, [filter]);
-
     function muat(parameter: Filter) {
         setGalatMuat(false);
         router.get(
@@ -95,10 +93,7 @@ export default function Index() {
         );
     }
 
-    function terapkan(event: FormEvent) {
-        event.preventDefault();
-        muat(cari);
-    }
+    const { ubahFilter } = useFilterLangsung(cari, setCari, filter, muat);
 
     function aturUlang() {
         setCari(FILTER_KOSONG);
@@ -178,65 +173,42 @@ export default function Index() {
                 })}
             </div>
 
-            <form
-                onSubmit={terapkan}
-                className="mt-4 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 xl:grid-cols-4"
-            >
-                <Kolom id="q" label="Cari nama, judul, isi, atau nomor HP">
-                    <Input
-                        id="q"
-                        value={cari.q}
-                        onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Misalnya Siti atau jalan berlubang"
-                    />
-                </Kolom>
-                <Kolom id="status" label="Status">
-                    <NativeSelect
-                        id="status"
-                        value={cari.status}
-                        onChange={(e) =>
-                            setCari({ ...cari, status: e.target.value })
-                        }
-                    >
-                        <option value="">Semua status</option>
-                        {status.map((item) => (
-                            <option key={item.nilai} value={item.nilai}>
-                                {item.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="kategori" label="Kategori">
-                    <NativeSelect
-                        id="kategori"
-                        value={cari.kategori}
-                        onChange={(e) =>
-                            setCari({ ...cari, kategori: e.target.value })
-                        }
-                    >
-                        <option value="">Semua kategori</option>
-                        {kategori.map((item) => (
-                            <option key={item.nilai} value={item.nilai}>
-                                {item.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" disabled={memuat}>
-                        {memuat ? 'Mencari…' : 'Terapkan Filter'}
-                    </Button>
-                    {adaFilter && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={aturUlang}
-                        >
-                            Atur Ulang
-                        </Button>
-                    )}
-                </div>
-            </form>
+            <FilterBar>
+                <FilterCari
+                    id="q"
+                    label="Cari nama, judul, isi, atau nomor HP"
+                    value={cari.q}
+                    placeholder="Cari pengaduan…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
+                <FilterPilih
+                    id="status"
+                    label="Status"
+                    value={cari.status}
+                    onChange={(nilai) => ubahFilter('status', nilai)}
+                >
+                    <option value="">Semua status</option>
+                    {status.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="kategori"
+                    label="Kategori"
+                    value={cari.kategori}
+                    onChange={(nilai) => ubahFilter('kategori', nilai)}
+                >
+                    <option value="">Semua kategori</option>
+                    {kategori.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                </FilterPilih>
+                {adaFilter && <FilterReset onClick={aturUlang} />}
+            </FilterBar>
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (

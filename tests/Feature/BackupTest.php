@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Artikel;
 use App\Models\AsetDesa;
+use App\Models\PeminjamanAset;
 use App\Models\AuditLog;
 use App\Models\Galeri;
 use App\Models\JenisSurat;
@@ -457,6 +458,11 @@ class BackupTest extends TestCase
             'kode' => 'AST-002',
             'nama' => 'Printer lama',
         ]);
+        $pinjam = PeminjamanAset::factory()->create([
+            'aset_desa_id' => $aset->id,
+            'nama_peminjam' => 'Slamet Warga',
+            'jumlah' => 1,
+        ]);
         $admin = User::factory()->admin()->create();
         $nama = $this->buatBackup();
 
@@ -479,6 +485,8 @@ class BackupTest extends TestCase
         $zip->close();
         $this->assertContains('database/aset_desa.json', $entri);
         $this->assertContains('aset_desa', $manifest['tabel']);
+        $this->assertContains('database/peminjaman_aset.json', $entri);
+        $this->assertContains('peminjaman_aset', $manifest['tabel']);
         $this->assertContains(
             'berkas/privat/inventaris/foto/foto-aset-acak.jpg',
             $entri
@@ -509,6 +517,12 @@ class BackupTest extends TestCase
         ])->assertRedirect('/login')->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('aset_desa', 2);
+        $this->assertDatabaseHas('peminjaman_aset', [
+            'id' => $pinjam->id,
+            'aset_desa_id' => $aset->id,
+            'nama_peminjam' => 'Slamet Warga',
+            'tanggal_kembali' => null,
+        ]);
         $this->assertDatabaseHas('aset_desa', [
             'id' => $aset->id,
             'kode' => 'AST-001',

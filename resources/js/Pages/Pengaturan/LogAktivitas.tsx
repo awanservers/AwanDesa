@@ -1,9 +1,15 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
-import { Fragment, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
-import { Kolom } from '@/components/kolom-form';
+import {
+    FilterBar,
+    FilterCari,
+    FilterPilih,
+    FilterReset,
+    FilterTanggal,
+} from '@/components/filter-bar';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import { Input } from '@/components/ui/input';
@@ -19,6 +25,7 @@ import {
 } from '@/components/ui/table';
 import AdminLayout from '@/layouts/AdminLayout';
 import { formatTanggalWaktu, type Halaman } from '@/lib/tipe-data';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisLog {
@@ -133,10 +140,6 @@ export default function LogAktivitas() {
 
     const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
 
-    useEffect(() => {
-        setCari(filter);
-    }, [filter]);
-
     function muat(parameter: Filter) {
         router.get(
             '/admin/pengaturan/log-aktivitas',
@@ -150,10 +153,7 @@ export default function LogAktivitas() {
         );
     }
 
-    function terapkan(event: FormEvent) {
-        event.preventDefault();
-        muat(cari);
-    }
+    const { ubahFilter } = useFilterLangsung(cari, setCari, filter, muat);
 
     return (
         <AdminLayout judul="Log Aktivitas">
@@ -170,88 +170,61 @@ export default function LogAktivitas() {
                 </p>
             </div>
 
-            <form
-                onSubmit={terapkan}
-                className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 xl:grid-cols-3"
-            >
-                <Kolom id="q" label="Cari pengguna, tindakan, atau data">
-                    <Input
-                        id="q"
-                        value={cari.q}
-                        onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Misalnya penduduk_diubah"
+            <FilterBar className="mt-6">
+                <FilterCari
+                    id="q"
+                    label="Cari pengguna, tindakan, atau data"
+                    value={cari.q}
+                    placeholder="Cari log aktivitas…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
+                <FilterPilih
+                    id="pengguna"
+                    label="Pengguna"
+                    value={cari.pengguna}
+                    onChange={(nilai) => ubahFilter('pengguna', nilai)}
+                >
+                    <option value="">Semua pengguna</option>
+                    {pengguna.map((nama) => (
+                        <option key={nama} value={nama}>
+                            {nama}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="modul"
+                    label="Modul"
+                    value={cari.modul}
+                    onChange={(nilai) => ubahFilter('modul', nilai)}
+                >
+                    <option value="">Semua modul</option>
+                    {modul.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterTanggal
+                    id="dari"
+                    label="Dari tanggal"
+                    value={cari.dari}
+                    onChange={(nilai) => ubahFilter('dari', nilai)}
+                />
+                <FilterTanggal
+                    id="sampai"
+                    label="Sampai tanggal"
+                    value={cari.sampai}
+                    onChange={(nilai) => ubahFilter('sampai', nilai)}
+                />
+                {adaFilter && (
+                    <FilterReset
+                        onClick={() => {
+                            setCari(FILTER_KOSONG);
+                            muat(FILTER_KOSONG);
+                        }}
                     />
-                </Kolom>
-                <Kolom id="pengguna" label="Pengguna">
-                    <NativeSelect
-                        id="pengguna"
-                        value={cari.pengguna}
-                        onChange={(e) =>
-                            setCari({ ...cari, pengguna: e.target.value })
-                        }
-                    >
-                        <option value="">Semua pengguna</option>
-                        {pengguna.map((nama) => (
-                            <option key={nama} value={nama}>
-                                {nama}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="modul" label="Modul">
-                    <NativeSelect
-                        id="modul"
-                        value={cari.modul}
-                        onChange={(e) =>
-                            setCari({ ...cari, modul: e.target.value })
-                        }
-                    >
-                        <option value="">Semua modul</option>
-                        {modul.map((item) => (
-                            <option key={item.nilai} value={item.nilai}>
-                                {item.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="dari" label="Dari tanggal">
-                    <Input
-                        id="dari"
-                        type="date"
-                        value={cari.dari}
-                        onChange={(e) =>
-                            setCari({ ...cari, dari: e.target.value })
-                        }
-                    />
-                </Kolom>
-                <Kolom id="sampai" label="Sampai tanggal">
-                    <Input
-                        id="sampai"
-                        type="date"
-                        value={cari.sampai}
-                        onChange={(e) =>
-                            setCari({ ...cari, sampai: e.target.value })
-                        }
-                    />
-                </Kolom>
-                <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" disabled={memuat}>
-                        {memuat ? 'Mencari…' : 'Terapkan Filter'}
-                    </Button>
-                    {adaFilter && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                setCari(FILTER_KOSONG);
-                                muat(FILTER_KOSONG);
-                            }}
-                        >
-                            Atur Ulang
-                        </Button>
-                    )}
-                </div>
-            </form>
+                )}
+            </FilterBar>
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {memuat ? (

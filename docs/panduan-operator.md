@@ -306,8 +306,13 @@ Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak
   tanpa nominal rupiah. Nilai perolehan tampil di detail aset,
   ekspor CSV, dan cetak laporan.
 - Daftar dapat dicari menurut kode atau nama, dan disaring
-  menurut kategori, kondisi, lokasi, dan status. Urutan dapat
-  dipilih: terbaru dicatat, kode aset, atau nama aset.
+  menurut kategori, kondisi, lokasi, dan status dalam satu baris
+  filter langsung: hasil berubah saat mengetik atau memilih,
+  tanpa tombol terapkan, dan tombol **Reset** kecil muncul bila
+  filter aktif. Pola filter yang sama berlaku di daftar
+  Penduduk, Keluarga, Perangkat, Surat, Pengaduan, dan Log
+  Aktivitas. Urutan dapat dipilih: terbaru dicatat, kode aset,
+  atau nama aset.
 - **Tambah Aset** mengisi kode aset (wajib dan unik, misalnya
   `AST-001`; huruf besar/kecil dianggap sama), nama, kategori,
   pencatatan satuan/massal, jumlah dan satuan (misalnya unit,
@@ -320,6 +325,18 @@ Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak
   diunggah.
 - Buka satu aset untuk melihat detail dan fotonya, lalu **Ubah**
   bila ada perubahan, misalnya kondisi atau penanggung jawab.
+- Warga yang meminjam aset dicatat dari detail aset lewat
+  **Pinjamkan**: nama peminjam, nomor HP bila ada, jumlah,
+  tanggal pinjam, tanggal rencana kembali, dan keperluan. Aset
+  satuan hanya dapat dipinjam satu unit dan tidak dapat dipinjam
+  lagi sebelum kembali; aset massal tidak dapat dipinjam
+  melebihi jumlah yang tersedia. Aset yang sedang dipinjam
+  berstatus **Dipinjam** di daftar (dapat disaring lewat status
+  Dipinjam), ringkasan menampilkan jumlah sedang dipinjam, dan
+  yang melewati rencana kembali ditandai **Terlambat**. Saat
+  barang kembali, catat lewat **Kembalikan** di riwayat
+  peminjaman pada detail aset beserta tanggal dan kondisi saat
+  kembali; riwayat pinjamnya tetap tersimpan.
 - Aset yang sudah tidak ada atau tidak layak pakai jangan
   dihapus begitu saja: gunakan **Hapuskan Aset** dengan alasan
   dan tanggal penghapusan. Aset itu keluar dari daftar dan
@@ -334,8 +351,8 @@ Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak
   tangan (PDF lewat dialog cetak browser). Keduanya tercatat di
   audit log.
 
-Inventaris beserta foto asetnya ikut backup dan restore, dan
-aman dari update aplikasi.
+Inventaris beserta foto aset dan riwayat peminjamannya ikut
+backup dan restore, dan aman dari update aplikasi.
 
 ## Pengaturan desa
 

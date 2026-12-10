@@ -152,6 +152,11 @@ class InventarisSkemaTest extends TestCase
 
     public function test_down_migrasi_aset_desa_aman_di_ulang_dan_up_lagi(): void
     {
+        // Tabel peminjaman v0.7.0 ber-FK ke aset_desa, turun dulu.
+        $pinjam = require database_path(
+            'migrations/2026_12_10_220000_create_peminjaman_aset_table.php',
+        );
+        $pinjam->down();
         $migrasi = require database_path(
             'migrations/2026_12_10_070000_create_aset_desa_table.php',
         );
@@ -161,7 +166,9 @@ class InventarisSkemaTest extends TestCase
         $this->assertFalse(Schema::hasTable('aset_desa'));
 
         $migrasi->up();
+        $pinjam->up();
         $this->assertTrue(Schema::hasTable('aset_desa'));
+        $this->assertTrue(Schema::hasTable('peminjaman_aset'));
     }
 
     public function test_modul_inventaris_di_katalog_dan_paket_operator_inventaris(): void

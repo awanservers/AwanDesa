@@ -1,14 +1,18 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { DialogHapus } from '@/components/dialog-hapus';
-import { Kolom, PilihanWilayah } from '@/components/kolom-form';
+import {
+    FilterBar,
+    FilterCari,
+    FilterReset,
+} from '@/components/filter-bar';
+import { PilihanWilayah } from '@/components/kolom-form';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
-import { Input } from '@/components/ui/input';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
 import {
     Table,
@@ -21,6 +25,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { formatTanggal, type Dusun, type Halaman } from '@/lib/tipe-data';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisKeluarga {
@@ -64,10 +69,9 @@ export default function Index() {
 
     const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
 
-    function terapkan(event: FormEvent) {
-        event.preventDefault();
+    function muat(parameter: Filter) {
         setGalatMuat(false);
-        router.get('/admin/keluarga', { ...cari }, {
+        router.get('/admin/keluarga', { ...parameter }, {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
@@ -75,6 +79,13 @@ export default function Index() {
             onFinish: () => setMemuat(false),
         });
     }
+
+    const { ubahFilter, ubahFilterBanyak } = useFilterLangsung(
+        cari,
+        setCari,
+        filter,
+        muat,
+    );
 
     function aturUlang() {
         setCari({ q: '', dusun_id: '', rw_id: '', rt_id: '' });
@@ -136,41 +147,24 @@ export default function Index() {
                 </p>
             )}
 
-            <form
-                onSubmit={terapkan}
-                className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 lg:grid-cols-3"
-            >
-                <Kolom
+            <FilterBar className="mt-6">
+                <FilterCari
                     id="q"
                     label="Cari nomor KK, kepala, atau alamat"
-                    className="sm:col-span-2 lg:col-span-1"
-                >
-                    <Input
-                        id="q"
-                        value={cari.q}
-                        onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Nama kepala, alamat, atau nomor KK"
-                    />
-                </Kolom>
+                    value={cari.q}
+                    placeholder="Cari KK, kepala, atau alamat…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
                 <PilihanWilayah
+                    ringkas
                     wilayah={wilayah}
                     nilai={cari}
                     galat={{}}
-                    labelKosong="Semua"
                     awalanId="filter-"
-                    onUbah={(nilai) => setCari({ ...cari, ...nilai })}
+                    onUbah={(nilai) => ubahFilterBanyak(nilai)}
                 />
-                <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" disabled={memuat}>
-                        {memuat ? 'Mencari…' : 'Terapkan Filter'}
-                    </Button>
-                    {adaFilter && (
-                        <Button type="button" variant="outline" onClick={aturUlang}>
-                            Atur Ulang
-                        </Button>
-                    )}
-                </div>
-            </form>
+                {adaFilter && <FilterReset onClick={aturUlang} />}
+            </FilterBar>
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (

@@ -43,9 +43,24 @@ export function BadgeStatusAset({
     return (
         <Badge
             className={KELAS_BADGE_ASET}
-            variant={status === 'aktif' ? 'sukses' : 'destructive'}
+            variant={
+                status === 'aktif'
+                    ? 'sukses'
+                    : status === 'dipinjam'
+                      ? 'default'
+                      : 'destructive'
+            }
         >
             {label}
+        </Badge>
+    );
+}
+
+/** Badge peminjaman terlambat melewati rencana kembali. */
+export function BadgeTerlambat() {
+    return (
+        <Badge className={KELAS_BADGE_ASET} variant="destructive">
+            Terlambat
         </Badge>
     );
 }

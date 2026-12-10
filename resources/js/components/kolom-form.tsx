@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { FilterPilih } from '@/components/filter-bar';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import type { Dusun } from '@/lib/tipe-data';
@@ -45,6 +46,8 @@ interface PilihanWilayahProps {
     /** Label pilihan kosong; kosong berarti wilayah wajib dipilih. */
     labelKosong?: string;
     awalanId?: string;
+    /** Mode filter satu baris: dropdown ringkas tanpa label besar. */
+    ringkas?: boolean;
 }
 
 /*
@@ -58,11 +61,66 @@ function PilihanWilayah({
     galat,
     labelKosong,
     awalanId = '',
+    ringkas = false,
 }: PilihanWilayahProps) {
     const dusunTerpilih = wilayah.find((d) => String(d.id) === nilai.dusun_id);
     const rwTerpilih = dusunTerpilih?.rw.find(
         (r) => String(r.id) === nilai.rw_id,
     );
+
+    if (ringkas) {
+        return (
+            <>
+                <FilterPilih
+                    id={`${awalanId}dusun_id`}
+                    label="Dusun"
+                    value={nilai.dusun_id}
+                    onChange={(nilaiBaru) =>
+                        onUbah({ dusun_id: nilaiBaru, rw_id: '', rt_id: '' })
+                    }
+                >
+                    <option value="">Semua dusun</option>
+                    {wilayah.map((dusun) => (
+                        <option key={dusun.id} value={dusun.id}>
+                            {dusun.nama}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id={`${awalanId}rw_id`}
+                    label="RW"
+                    value={nilai.rw_id}
+                    disabled={!dusunTerpilih}
+                    onChange={(nilaiBaru) =>
+                        onUbah({ ...nilai, rw_id: nilaiBaru, rt_id: '' })
+                    }
+                >
+                    <option value="">Semua RW</option>
+                    {(dusunTerpilih?.rw ?? []).map((rw) => (
+                        <option key={rw.id} value={rw.id}>
+                            RW {rw.nama}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id={`${awalanId}rt_id`}
+                    label="RT"
+                    value={nilai.rt_id}
+                    disabled={!rwTerpilih}
+                    onChange={(nilaiBaru) =>
+                        onUbah({ ...nilai, rt_id: nilaiBaru })
+                    }
+                >
+                    <option value="">Semua RT</option>
+                    {(rwTerpilih?.rt ?? []).map((rt) => (
+                        <option key={rt.id} value={rt.id}>
+                            RT {rt.nama}
+                        </option>
+                    ))}
+                </FilterPilih>
+            </>
+        );
+    }
 
     return (
         <>
