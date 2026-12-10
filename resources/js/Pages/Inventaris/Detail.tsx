@@ -15,6 +15,8 @@ interface DetailAset {
     kode: string;
     nama: string;
     kategori_label: string;
+    pencatatan: string;
+    pencatatan_label: string;
     jumlah: number;
     satuan: string;
     kondisi: string;
@@ -189,6 +191,9 @@ export default function Detail() {
                         <BarisInfo label="Kode aset">{aset.kode}</BarisInfo>
                         <BarisInfo label="Kategori">
                             {aset.kategori_label}
+                        </BarisInfo>
+                        <BarisInfo label="Pencatatan">
+                            {aset.pencatatan_label}
                         </BarisInfo>
                         <BarisInfo label="Jumlah">
                             {`${aset.jumlah} ${aset.satuan}`}
