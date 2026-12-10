@@ -174,8 +174,12 @@
         .nav-bawah { display: none; }
         @media (max-width: 760px) {
             :root { --tinggi-kepala: 72px; --tinggi-nav-bawah: 64px; }
-            /* Ruang bawah agar bar tidak menutup footer/isi. */
+            /* Ruang bawah agar bar tidak menutup isi, aman notch.
+               Footer disembunyikan di HP (v0.3.6): navigasi bawah
+               ala aplikasi sudah menggantikan fungsinya. */
             body { padding-bottom: calc(var(--tinggi-nav-bawah) + env(safe-area-inset-bottom)); }
+            footer.situs { display: none; }
+            main { padding-bottom: 40px; }
             header.situs { padding: 8px 12px 0; }
             .kepala { padding: 8px 14px; border-radius: 16px; flex-wrap: nowrap; }
             .identitas { min-width: 0; }
@@ -445,6 +449,17 @@
         }
         .kaki a:hover { color: #ffffff; text-decoration: underline; }
         .kaki a:focus-visible { outline-color: #ffffff; }
+        /* Ikon kontak footer: garis bersih sejajar teks. */
+        .kaki-kontak li {
+            display: flex; gap: 10px; align-items: flex-start;
+            margin-bottom: 8px; line-height: 1.5;
+        }
+        .kaki-kontak svg {
+            width: 18px; height: 18px; flex: none; margin-top: 2px;
+            fill: none; stroke: #9fd3ae; stroke-width: 1.8;
+            stroke-linecap: round; stroke-linejoin: round;
+        }
+        .kaki-kontak a { min-height: 0; }
         .kaki-bawah {
             border-top: 1px solid rgba(255, 255, 255, .18);
             color: #b9cfbe;
@@ -561,24 +576,22 @@
                     <li><a href="{{ route('beranda') }}">Masuk panel admin</a></li>
                 </ul>
             </nav>
-            <div>
+            <div class="kaki-kontak">
                 <h2>Kontak Kantor Desa</h2>
-                @if ($desa?->alamat)
-                    <p>{{ $desa->alamat }}@if ($desa->kode_pos) {{ $desa->kode_pos }}@endif</p>
-                @endif
-                @if ($desa?->telepon || $desa?->email)
-                    <ul>
-                        @if ($desa->telepon)
-                            <li><a href="tel:{{ preg_replace('/[^0-9+]/', '', $desa->telepon) }}">{{ $desa->telepon }}</a></li>
-                        @endif
-                        @if ($desa->email)
-                            <li><a href="mailto:{{ $desa->email }}">{{ $desa->email }}</a></li>
-                        @endif
-                    </ul>
-                @endif
-                @if ($desa?->jam_layanan)
-                    <p>Jam layanan: {{ $desa->jam_layanan }}</p>
-                @endif
+                <ul>
+                    @if ($desa?->alamat)
+                        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>{{ $desa->alamat }}@if ($desa->kode_pos) {{ $desa->kode_pos }}@endif</span></li>
+                    @endif
+                    @if ($desa?->telepon)
+                        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><a href="tel:{{ preg_replace('/[^0-9+]/', '', $desa->telepon) }}">{{ $desa->telepon }}</a></li>
+                    @endif
+                    @if ($desa?->email)
+                        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><a href="mailto:{{ $desa->email }}">{{ $desa->email }}</a></li>
+                    @endif
+                    @if ($desa?->jam_layanan)
+                        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Jam layanan: {{ $desa->jam_layanan }}</span></li>
+                    @endif
+                </ul>
                 @if (! $desa?->alamat && ! $desa?->telepon && ! $desa?->email && ! $desa?->jam_layanan)
                     <p>Kontak kantor desa belum diisi operator.</p>
                 @endif

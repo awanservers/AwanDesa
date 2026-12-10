@@ -34,6 +34,7 @@ class PublikBerandaTest extends TestCase
             'nama_kepala_desa' => 'H. Darmawan',
             'sambutan_kepala_desa' => 'Selamat datang di website resmi desa kami.',
             'foto_sampul_beranda_path' => 'konten/beranda/sampul.jpg',
+            'jam_layanan' => 'Senin–Jumat, 08.00–15.00 WIB',
         ], $atribut));
     }
 
@@ -381,7 +382,18 @@ class PublikBerandaTest extends TestCase
         foreach (['Profil', 'Galeri', 'Statistik', 'Kontak', 'Masuk panel'] as $label) {
             $this->assertStringContainsString($label, $isi);
         }
-        // Ruang bawah agar bar tidak menutup footer, aman notch.
+        // Footer disembunyikan di HP, navigasi bawah menggantikannya;
+        // desktop footer tetap (di luar media query). Ruang isi
+        // bawah agar blok ajakan tidak menempel bar.
+        $this->assertStringContainsString('footer.situs { display: none; }', $isi);
+        $this->assertStringContainsString('<footer class="situs">', $isi);
+        $this->assertStringContainsString('main { padding-bottom: 40px; }', $isi);
+        // Ikon kontak footer desktop: pin, telepon, email, jam.
+        $this->assertStringContainsString('kaki-kontak', $isi);
+        $this->assertGreaterThanOrEqual(4, substr_count($isi, '<svg viewBox="0 0 24 24" aria-hidden="true">'));
+        // Tombol ajakan layanan rata tepi kanan blok di desktop.
+        $this->assertStringContainsString('.ajakan-aksi { display: grid; gap: 14px; justify-items: end; text-align: right; }', $isi);
+        // Ruang bawah agar bar tidak menutup isi, aman notch.
         $this->assertStringContainsString('safe-area-inset-bottom', $isi);
         $this->assertStringContainsString('padding-bottom: calc(var(--tinggi-nav-bawah)', $isi);
         // Menu geser samping lama tidak ada lagi.
