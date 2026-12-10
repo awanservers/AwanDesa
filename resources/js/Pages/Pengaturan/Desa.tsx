@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import KopSurat from '@/Components/KopSurat';
 import { PilihBerkas } from '@/components/pilih-berkas';
+import { TabMenu, tulisTabKeUrl } from '@/components/tab-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +36,7 @@ interface Pengaturan {
 interface DesaProps {
     pengaturan: Pengaturan;
     dapat_ubah: boolean;
+    tab: TabDesa;
     [key: string]: unknown;
 }
 
@@ -53,6 +55,33 @@ type KolomTeks =
     | 'kode_pos'
     | 'kode_desa_singkat'
     | 'pola_nomor_surat';
+
+type TabDesa = 'identitas' | 'kop' | 'keamanan' | 'publik';
+
+const TAB_DESA: { nilai: TabDesa; label: string }[] = [
+    { nilai: 'identitas', label: 'Identitas' },
+    { nilai: 'kop', label: 'Kop Surat' },
+    { nilai: 'keamanan', label: 'Keamanan' },
+    { nilai: 'publik', label: 'Publik' },
+];
+
+/** Tab tiap kolom: satu form, isian berpindah tab tidak hilang. */
+const TAB_KOLOM: Record<KolomTeks, TabDesa> = {
+    nama_desa: 'identitas',
+    kecamatan: 'identitas',
+    kabupaten: 'identitas',
+    provinsi: 'identitas',
+    kode_wilayah: 'identitas',
+    alamat: 'identitas',
+    telepon: 'identitas',
+    email: 'identitas',
+    nama_kepala_desa: 'identitas',
+    kode_pos: 'identitas',
+    kode_desa_singkat: 'kop',
+    pola_nomor_surat: 'kop',
+    jam_layanan: 'publik',
+    website: 'publik',
+};
 
 interface DataForm extends Record<KolomTeks, string> {
     // Captcha Turnstile di luar BIDANG agar secret tidak pernah masuk
@@ -183,12 +212,13 @@ function bacaDraf(
 }
 
 export default function Desa() {
-    const { pengaturan, dapat_ubah, auth } =
+    const { pengaturan, dapat_ubah, tab: tabAwal, auth } =
         usePage<PropsBersama & DesaProps>().props;
     const penggunaId = auth.user?.id ?? 0;
     const kunciDraf = kunciDrafPengaturan(penggunaId);
     const form = useForm<DataForm>(dataAwal(pengaturan));
     const [adaDraf, setAdaDraf] = useState(false);
+    const [tab, setTab] = useState<TabDesa>(tabAwal);
     const [pratinjauLogo, setPratinjauLogo] = useState<string | null>(null);
     const [kunciLogo, setKunciLogo] = useState(0);
     const drafDimuat = useRef(false);
@@ -306,6 +336,41 @@ export default function Desa() {
         });
     }
 
+    function pilihTab(tujuan: string) {
+        setTab(tujuan as TabDesa);
+        tulisTabKeUrl(tujuan, 'identitas');
+    }
+
+    // Galat dan draf di tab lain harus tetap kelihatan: titik merah
+    // untuk galat, titik kuning untuk draf belum disimpan.
+    const tabBergalat = new Set<TabDesa>(
+        Object.keys(galat).map((kolom) =>
+            kolom === 'turnstile_site_key' || kolom === 'turnstile_secret_key'
+                ? 'keamanan'
+                : kolom === 'logo'
+                  ? 'identitas'
+                  : (TAB_KOLOM[kolom as KolomTeks] ?? 'identitas'),
+        ),
+    );
+    const awalDraf = dataAwal(pengaturan);
+    const tabBerdraf = new Set<TabDesa>(
+        BIDANG.filter(({ kolom }) => form.data[kolom] !== awalDraf[kolom]).map(
+            ({ kolom }) => TAB_KOLOM[kolom],
+        ),
+    );
+    if (form.data.logo || form.data.hapus_logo) {
+        tabBerdraf.add('identitas');
+    }
+    if (
+        form.data.turnstile_site_key !== awalDraf.turnstile_site_key ||
+        form.data.turnstile_secret_key !== ''
+    ) {
+        tabBerdraf.add('keamanan');
+    }
+    const galatTabLain = TAB_DESA.filter(
+        (item) => item.nilai !== tab && tabBergalat.has(item.nilai),
+    );
+
     const logoTampil = form.data.hapus_logo
         ? null
         : (pratinjauLogo ?? pengaturan.logo_url);
@@ -329,14 +394,64 @@ export default function Desa() {
                 </p>
             )}
 
+            <TabMenu
+                label="Bagian pengaturan desa"
+                aktif={tab}
+                onPilih={pilihTab}
+                items={TAB_DESA.map((item) => ({
+                    ...item,
+                    penanda: tabBergalat.has(item.nilai)
+                        ? ('galat' as const)
+                        : tabBerdraf.has(item.nilai)
+                          ? ('draf' as const)
+                          : undefined,
+                }))}
+            />
+
+            {galatTabLain.length > 0 && (
+                <p
+                    role="alert"
+                    className="mt-4 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
+                >
+                    Ada galat di tab{' '}
+                    {galatTabLain.map((item, i) => (
+                        <span key={item.nilai}>
+                            {i > 0 && ', '}
+                            <button
+                                type="button"
+                                className="font-semibold underline"
+                                onClick={() => pilihTab(item.nilai)}
+                            >
+                                {item.label}
+                            </button>
+                        </span>
+                    ))}
+                    . Perbaiki dulu sebelum menyimpan.
+                </p>
+            )}
+
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <form onSubmit={kirim} noValidate>
                     <fieldset
                         disabled={!dapat_ubah || form.processing}
                         className="flex flex-col gap-4"
                     >
+                        {tab === 'kop' && (
+                            <p className="text-sm text-muted-foreground">
+                                Kode desa singkat dan pola nomor surat
+                                dipakai pada nomor surat keluar. Identitas
+                                pada kop (nama desa, alamat, logo) diubah
+                                di tab Identitas; pratinjaunya di samping.
+                            </p>
+                        )}
+                        {tab === 'publik' && (
+                            <p className="text-sm text-muted-foreground">
+                                Jam layanan dan website tampil di website
+                                publik desa.
+                            </p>
+                        )}
                         <div className="grid gap-4 sm:grid-cols-2">
-                            {BIDANG.map((bidang) => (
+                            {BIDANG.filter((bidang) => TAB_KOLOM[bidang.kolom] === tab).map((bidang) => (
                                 <div
                                     key={bidang.kolom}
                                     className={
@@ -395,6 +510,7 @@ export default function Desa() {
                             ))}
                         </div>
 
+                        {tab === 'keamanan' && (
                         <fieldset className="flex flex-col gap-4 rounded-lg border border-border p-4">
                             <legend className="px-1 font-semibold">
                                 Captcha Turnstile (opsional)
@@ -488,7 +604,9 @@ export default function Desa() {
                                     : 'Status saat ini: captcha nonaktif.'}
                             </p>
                         </fieldset>
+                        )}
 
+                        {tab === 'identitas' && (
                         <div className="flex flex-col gap-2">
                             <Label htmlFor="logo">Logo desa (opsional)</Label>
                             <PilihBerkas
@@ -547,6 +665,8 @@ export default function Desa() {
                                 </label>
                             )}
                         </div>
+
+                        )}
 
                         {dapat_ubah && (
                             <div className="flex flex-wrap items-center gap-3">
