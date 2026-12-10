@@ -394,9 +394,12 @@ class PublikBerandaTest extends TestCase
         }
         // Lembar Lainnya tanpa JS berat: details/summary bawaan.
         $this->assertStringContainsString('<details class="lainnya', $isi);
-        foreach (['Profil', 'Galeri', 'Statistik', 'Kontak', 'Masuk panel'] as $label) {
+        foreach (['Profil', 'Galeri', 'Statistik', 'Kontak'] as $label) {
             $this->assertStringContainsString($label, $isi);
         }
+        // Login admin rahasia: tidak ada tautan masuk panel di publik.
+        $this->assertStringNotContainsString('Masuk panel', $isi);
+        $this->assertStringNotContainsString('href="'.route('beranda').'"', $isi);
         // Footer disembunyikan di HP, navigasi bawah menggantikannya;
         // desktop footer tetap (di luar media query). Ruang isi
         // bawah agar blok ajakan tidak menempel bar.
