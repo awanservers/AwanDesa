@@ -2,7 +2,8 @@
 
 Panduan tugas harian: data penduduk, keluarga, wilayah,
 perangkat desa, layanan surat, statistik, website publik desa,
-import Excel, backup, dan update.
+pengaduan warga, inventaris aset desa, import Excel, backup, dan
+update.
 Menu yang tampil mengikuti izin akun Anda; bila menu tidak ada,
 akun Anda memang tidak diberi akses ke menu tersebut.
 
@@ -276,6 +277,51 @@ sudah tuntas cukup ditandai Selesai agar riwayatnya utuh.
 Pengaduan beserta foto lampirannya ikut backup dan restore,
 dan aman dari update aplikasi.
 
+## Inventaris aset desa (menu Inventaris)
+
+Menu **Inventaris** mencatat aset milik desa: tanah, bangunan,
+kendaraan, peralatan, dan lainnya. Inventaris **hanya ada di
+panel** dan tidak tampil di website publik sama sekali, termasuk
+nilai asetnya; jangan menyalin daftar atau nilai aset ke grup
+chat umum. Menu ini tampil untuk akun berizin inventaris; peran
+**Operator Inventaris** sudah berisi izin lihat, tambah, ubah, dan
+ekspor. Di HP menu ini ada di lembar **Lainnya** navigasi bawah.
+Menghapus aset secara permanen tetap wilayah admin.
+
+- Ringkasan di atas daftar menunjukkan total nilai, jumlah aset,
+  dan jumlah unit aset aktif, beserta rincian per kategori dan
+  per kondisi (Baik, Rusak ringan, Rusak berat).
+- Daftar dapat dicari menurut kode atau nama, dan disaring
+  menurut kategori, kondisi, lokasi, dan status. Urutan dapat
+  dipilih: terbaru dicatat, kode aset, atau nama aset.
+- **Tambah Aset** mengisi kode aset (wajib dan unik, misalnya
+  `AST-001`; huruf besar/kecil dianggap sama), nama, kategori,
+  jumlah dan satuan (misalnya unit, bidang, atau set), kondisi,
+  serta bila ada lokasi, penanggung jawab, tahun dan sumber
+  perolehan (misalnya APBDes, hibah, atau bantuan kabupaten),
+  nilai perolehan dalam rupiah (isi 0 bila tidak diketahui),
+  keterangan, dan foto aset. Foto disimpan privat, hanya dapat
+  dibuka dari panel, dan data lokasi foto (EXIF) dibuang saat
+  diunggah.
+- Buka satu aset untuk melihat detail dan fotonya, lalu **Ubah**
+  bila ada perubahan, misalnya kondisi atau penanggung jawab.
+- Aset yang sudah tidak ada atau tidak layak pakai jangan
+  dihapus begitu saja: gunakan **Hapuskan Aset** dengan alasan
+  dan tanggal penghapusan. Aset itu keluar dari daftar dan
+  ringkasan aktif, tetapi catatannya tetap tersimpan untuk
+  audit dan dapat dilihat lagi lewat saring status
+  **Dihapuskan**. **Hapus permanen** hanya untuk catatan yang
+  memang keliru, berizin hapus (admin), dan tercatat di audit
+  log.
+- **Ekspor CSV** mengunduh daftar sesuai saring yang sedang
+  aktif, dan **Cetak Laporan** mencetak laporan aset aktif
+  sesuai saring dengan kop desa, total nilai, dan ruang tanda
+  tangan (PDF lewat dialog cetak browser). Keduanya tercatat di
+  audit log.
+
+Inventaris beserta foto asetnya ikut backup dan restore, dan
+aman dari update aplikasi.
+
 ## Pengaturan desa
 
 Menu **Pengaturan Desa** berisi identitas desa: nama, kecamatan,
@@ -382,12 +428,14 @@ Menu **Akun Pengguna** hanya untuk admin.
   **Operator Kependudukan** untuk data penduduk/keluarga/import,
   **Operator Surat** untuk layanan surat, **Operator Website**
   untuk menu Konten website publik, **Operator Pengaduan**
-  untuk menangani pengaduan warga, peran lain sesuai tugasnya.
-  Data pengadu (nama dan nomor HP) sensitif, jadi peran
-  Operator Pengaduan hanya untuk petugas yang memang menangani
-  pengaduan; peran lama tidak otomatis mendapat akses itu.
-  Izin hapus data kependudukan, hapus konten, backup, dan update
-  sengaja tidak termasuk paket operator.
+  untuk menangani pengaduan warga, **Operator Inventaris** untuk
+  mencatat aset desa, peran lain sesuai tugasnya.
+  Data pengadu (nama dan nomor HP) dan nilai aset sensitif, jadi
+  peran Operator Pengaduan dan Operator Inventaris hanya untuk
+  petugas yang memang bertugas itu; peran lama tidak otomatis
+  mendapat akses tersebut.
+  Izin hapus data kependudukan, hapus konten, hapus permanen
+  aset, backup, dan update sengaja tidak termasuk paket operator.
 - Nonaktifkan atau reset kata sandi akun operator yang berhenti
   bertugas pada hari yang sama.
 - Aksi sensitif (unduh backup, restore, update) meminta
@@ -407,7 +455,8 @@ Menu **Akun Pengguna** hanya untuk admin.
   dan pastikan tidak ada operator lain yang sedang bekerja.
   Paket dari versi aplikasi yang lebih baru ditolak.
 - Backup memuat seluruh database dan berkas unggahan, termasuk
-  pengaduan warga beserta foto lampiran privatnya dan konten
+  pengaduan warga beserta foto lampiran privatnya, inventaris
+  aset desa beserta foto aset privatnya, dan konten
   website. Backup tidak memuat `.env`; bila restore dilakukan
   ke server dengan APP_KEY berbeda, secret Turnstile harus
   diisi ulang (lihat bagian captcha Turnstile).
@@ -435,7 +484,12 @@ Menu **Akun Pengguna** hanya untuk admin.
    menangani pengaduan (akun peran lama tidak otomatis dapat
    melihat data pengadu). Captcha Turnstile mulai mati dan
    hanya aktif bila admin mengisi site key dan secret key di
-   Pengaturan Desa.
+   Pengaturan Desa. Pada update ke versi 0.5.0, menu
+   **Inventaris** muncul untuk admin dengan daftar aset yang
+   masih kosong; beri peran **Operator Inventaris** kepada
+   petugas pencatat aset desa (akun peran lama tidak otomatis
+   dapat melihat inventaris dan nilai aset). Inventaris tidak
+   tampil di website publik.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan
