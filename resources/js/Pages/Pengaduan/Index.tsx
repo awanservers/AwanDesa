@@ -178,7 +178,7 @@ export default function Index() {
 
             <form
                 onSubmit={terapkan}
-                className="mt-4 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 lg:grid-cols-4"
+                className="mt-4 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 xl:grid-cols-4"
             >
                 <Kolom id="q" label="Cari nama, judul, isi, atau nomor HP">
                     <Input
@@ -277,9 +277,15 @@ export default function Index() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Pengaduan</TableHead>
-                                <TableHead>Kategori</TableHead>
-                                <TableHead>Masuk</TableHead>
+                                <TableHead className="min-w-44">
+                                    Pengaduan
+                                </TableHead>
+                                <TableHead className="whitespace-normal">
+                                    Kategori
+                                </TableHead>
+                                <TableHead className="whitespace-normal">
+                                    Masuk
+                                </TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead className="text-right">
                                     Aksi
@@ -289,7 +295,7 @@ export default function Index() {
                         <TableBody>
                             {pengaduan.data.map((baris) => (
                                 <TableRow key={baris.id}>
-                                    <TableCell className="font-medium">
+                                    <TableCell className="min-w-44 font-medium whitespace-normal break-words">
                                         <Link
                                             href={`/admin/pengaduan/${baris.id}`}
                                             className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
@@ -302,10 +308,10 @@ export default function Index() {
                                                 ' · dengan foto lampiran'}
                                         </span>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="whitespace-normal break-words">
                                         {baris.kategori_label}
                                     </TableCell>
-                                    <TableCell className="whitespace-nowrap">
+                                    <TableCell className="whitespace-normal">
                                         {formatTanggalWaktu(baris.created_at)}
                                     </TableCell>
                                     <TableCell>
