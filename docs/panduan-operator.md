@@ -279,8 +279,20 @@ dan aman dari update aplikasi.
 
 ## Inventaris aset desa (menu Inventaris)
 
-Menu **Inventaris** mencatat aset milik desa: tanah, bangunan,
-kendaraan, peralatan elektronik, peralatan & mebel massal, dan lainnya. Elektronik dan kendaraan dicatat satu data satu barang dengan kode inventaris sendiri (3 laptop = 3 data); barang massal semerk seperti kursi atau meja boleh satu data dengan jumlah banyak, nilai perolehan adalah totalnya dan nilai per unit ditampilkan di detail. Inventaris **hanya ada di
+Menu **Inventaris** mencatat aset milik desa dengan kategori
+golongan aset tetap resmi: **Tanah**, **Peralatan dan Mesin**,
+**Gedung dan Bangunan**, **Jalan, Irigasi dan Jaringan**,
+**Aset Tetap Lainnya**, dan **Konstruksi dalam Pengerjaan**.
+Tiap aset juga dipilih pencatatannya: **Satuan** berarti satu
+data satu barang dengan kode inventaris sendiri (3 laptop = 3
+data; elektronik, kendaraan, dan mesin bernomor seri selalu
+satuan), sedangkan **Massal** hanya untuk barang semerk tanpa
+nomor seri seperti kursi atau meja, boleh satu data dengan
+jumlah banyak, nilai perolehan adalah totalnya dan nilai per
+unit ditampilkan di detail. Tanah, Gedung dan Bangunan, Jalan,
+Irigasi dan Jaringan, serta Konstruksi dalam Pengerjaan selalu
+satuan, jadi jumlahnya harus 1. Pencatatan massal hanya tersedia
+pada Peralatan dan Mesin dan Aset Tetap Lainnya. Inventaris **hanya ada di
 panel** dan tidak tampil di website publik sama sekali, termasuk
 nilai asetnya; jangan menyalin daftar atau nilai aset ke grup
 chat umum. Menu ini tampil untuk akun berizin inventaris; peran
@@ -296,7 +308,8 @@ Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak
   dipilih: terbaru dicatat, kode aset, atau nama aset.
 - **Tambah Aset** mengisi kode aset (wajib dan unik, misalnya
   `AST-001`; huruf besar/kecil dianggap sama), nama, kategori,
-  jumlah dan satuan (misalnya unit, bidang, atau set), kondisi,
+  pencatatan satuan/massal, jumlah dan satuan (misalnya unit,
+  bidang, atau set), kondisi,
   serta bila ada lokasi, penanggung jawab, tahun dan sumber
   perolehan (misalnya APBDes, hibah, atau bantuan kabupaten),
   nilai perolehan dalam rupiah (isi 0 bila tidak diketahui),
