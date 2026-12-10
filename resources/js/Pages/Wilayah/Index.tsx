@@ -224,9 +224,9 @@ export default function Index() {
                 {izin.tambah && dusun.length > 0 && (
                     <Button
                         type="button"
-                        onClick={() => bukaTambah('dusun', null)}
+                        onClick={() => bukaTambah(tab, null)}
                     >
-                        Tambah Dusun
+                        Tambah {LABEL[tab]}
                     </Button>
                 )}
             </div>
@@ -286,18 +286,6 @@ export default function Index() {
                                     </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1">
-                                    {izin.tambah && (
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() =>
-                                                bukaTambah('rw', item.id)
-                                            }
-                                        >
-                                            Tambah RW
-                                        </Button>
-                                    )}
                                     {tombolAksi(
                                         'dusun',
                                         item.id,
@@ -342,21 +330,6 @@ export default function Index() {
                                                 </span>
                                             </span>
                                             <span className="flex flex-wrap items-center gap-1">
-                                                {izin.tambah && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            bukaTambah(
-                                                                'rt',
-                                                                rw.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        Tambah RT
-                                                    </Button>
-                                                )}
                                                 {tombolAksi(
                                                     'rw',
                                                     rw.id,
