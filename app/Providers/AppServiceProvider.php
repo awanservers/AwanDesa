@@ -17,6 +17,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -34,6 +35,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Lapis kedua pengenalan HTTPS di belakang proxy/tunnel:
+        // bila APP_URL resmi https, semua URL absolut yang dibuat
+        // aplikasi (redirect sesudah login, tautan) memakai https
+        // walau header forwarded proxy hilang, agar browser tidak
+        // memblokirnya sebagai mixed content. Host tetap mengikuti
+        // permintaan; instalasi http lokal tidak terpengaruh.
+        if (str_starts_with(
+            strtolower((string) config('app.url')),
+            'https://'
+        )) {
+            URL::forceScheme('https');
+        }
+
         // Admin memegang semua izin; operator dicek per izin katalog
         // (modul.aksi) lewat gate dan middleware can: di backend.
         // Admin hanya lolos untuk izin yang dikenal katalog; kemampuan
