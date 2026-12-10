@@ -11,6 +11,7 @@ interface LabelAset {
     kode: string;
     nama: string;
     kategori_label: string;
+    pencatatan_label?: string | null;
     jumlah: number;
     satuan: string;
     url_detail: string;
@@ -103,7 +104,7 @@ export default function Label() {
                                     {a.nama}
                                 </p>
                                 <p className="text-xs text-neutral-600">
-                                    {`${a.kategori_label}${a.jumlah > 1 ? ` · ${a.jumlah} ${a.satuan} (kelompok)` : ''}`}
+                                    {`${a.kategori_label}${a.pencatatan_label ? ` · ${a.pencatatan_label}` : ''}${a.jumlah > 1 ? ` · ${a.jumlah} ${a.satuan} (kelompok)` : ''}`}
                                 </p>
                             </div>
                         </div>
