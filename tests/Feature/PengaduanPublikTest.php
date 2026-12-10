@@ -81,6 +81,32 @@ class PengaduanPublikTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_kirim_kosong_pesan_galat_sebaris_dan_ruang_gulir_header(): void
+    {
+        $this->desa();
+
+        // novalidate agar kirim kosong sampai ke server dan pesan
+        // galat Indonesia tampil sebaris per kolom, bukan gelembung
+        // bawaan peramban. Ruang gulir menjaga label/kolom tidak
+        // tertutup header sticky saat halaman bergulir ke galat.
+        $isi = $this->get('/pengaduan')->assertOk()->getContent();
+        $this->assertStringContainsString('id="form-pengaduan" novalidate', $isi);
+        $this->assertStringContainsString('scroll-padding-top: var(--ruang-gulir)', $isi);
+        $this->assertStringContainsString('scroll-margin-top: var(--ruang-gulir)', $isi);
+
+        $this->from('/pengaduan')->post('/pengaduan', [])
+            ->assertRedirect('/pengaduan')
+            ->assertSessionHasErrors(['nama', 'hp', 'kategori', 'judul', 'isi']);
+
+        $this->get('/pengaduan')->assertOk()
+            ->assertSee('Nama lengkap wajib diisi.')
+            ->assertSee('Nomor HP wajib diisi.')
+            ->assertSee('Kategori wajib dipilih.')
+            ->assertSee('Judul pengaduan wajib diisi.')
+            ->assertSee('Isi pengaduan wajib diisi.');
+        $this->assertDatabaseCount('pengaduan', 0);
+    }
+
     public function test_kirim_valid_tersimpan_hp_ternormalisasi_dan_sukses_tanpa_bocor_data(): void
     {
         $this->desa();
