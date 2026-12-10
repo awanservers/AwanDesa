@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AsetDesa;
 use App\Models\AuditLog;
 use App\Models\Pengaduan;
 use App\Models\User;
@@ -55,9 +56,9 @@ class LogAktivitasTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengaturan/LogAktivitas')
                 ->where('log.total', 1)
-                ->where('log.data.0.pengguna', 'andrew')
-                ->where('log.data.0.modul_label', 'Penduduk')
-                ->where('log.data.0.data', 'Penduduk #7'));
+                // Satu kalimat manusia, tanpa nama model/kolom.
+                ->where('log.data.0.ringkasan', 'Andrew mengubah Budi Santoso')
+                ->where('log.data.0.teknis', 'Penduduk #7'));
     }
 
     public function test_cari_dan_saring_pengguna_modul_rentang_tanggal(): void
@@ -112,10 +113,10 @@ class LogAktivitasTest extends TestCase
             ->assertOk();
         $perubahan = $respons->viewData('page')['props']['log']['data'][0]['perubahan'];
 
-        $this->assertSame(['Budi', 'Budi Santoso'], $perubahan['nama']);
-        $this->assertSame('[disamarkan]', $perubahan['nik']);
-        $this->assertSame('[disamarkan]', $perubahan['password']);
-        $this->assertSame('[disamarkan]', $perubahan['telepon']);
+        $this->assertSame(['Budi', 'Budi Santoso'], $perubahan['Nama']);
+        $this->assertSame('[disamarkan]', $perubahan['Nik']);
+        $this->assertSame('[disamarkan]', $perubahan['Password']);
+        $this->assertSame('[disamarkan]', $perubahan['Telepon']);
         $respons->assertDontSee('3510010101900001')
             ->assertDontSee('baru-rahasia');
     }
@@ -137,5 +138,49 @@ class LogAktivitasTest extends TestCase
             ->assertMethodNotAllowed();
 
         $this->assertDatabaseHas('audit_log', ['id' => $log->id]);
+    }
+
+    public function test_ringkasan_bahasa_manusia_tanpa_teknis(): void
+    {
+        $this->withoutVite();
+        $admin = User::factory()->admin()->create(['name' => 'Andrew Putra']);
+        $aset = AsetDesa::factory()->create([
+            'nama' => 'Genset Balai Desa',
+        ]);
+        $this->catat([
+            'user_id' => $admin->id,
+            'aksi' => 'inventaris_dikembalikan',
+            'model_type' => AsetDesa::class,
+            'model_id' => $aset->id,
+            'perubahan' => [
+                'kode' => [$aset->kode, $aset->kode],
+                'nama_peminjam' => ['Budi', 'Budi'],
+            ],
+        ]);
+        $this->catat([
+            'user_id' => $admin->id,
+            'aksi' => 'backup.buat',
+            'model_type' => 'App\\Models\\PengaturanDesa',
+            'model_id' => 1,
+            'perubahan' => [],
+        ]);
+
+        $data = $this->actingAs($admin)
+            ->get('/admin/pengaturan/log-aktivitas')
+            ->assertOk()
+            ->viewData('page')['props']['log']['data'];
+
+        $ringkasan = array_column($data, 'ringkasan');
+        $this->assertContains(
+            'Andrew Putra mengembalikan Genset Balai Desa', $ringkasan);
+        $this->assertContains('Andrew Putra membuat backup', $ringkasan);
+        foreach ($ringkasan as $kalimat) {
+            $this->assertStringNotContainsString('AsetDesa', $kalimat);
+            $this->assertStringNotContainsString('_', $kalimat);
+        }
+        // Label bidang detail bahasa manusia.
+        $detail = collect($data)->firstWhere(
+            'ringkasan', 'Andrew Putra mengembalikan Genset Balai Desa');
+        $this->assertArrayHasKey('Nama peminjam', $detail['perubahan']);
     }
 }
