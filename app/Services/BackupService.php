@@ -51,8 +51,10 @@ class BackupService
      * Selain ini semua tabel skema ikut backup/restore (daftarTabel),
      * termasuk tabel surat fase 2 (jenis_surat, surat,
      * penghitung_nomor_surat, jenis_surat_baku_terhapus), tabel
-     * konten fase 3, dan tabel pengaduan v0.4.0 beserta foto
-     * privatnya di prefix pengaduan/foto (berkas privat generik).
+     * konten fase 3, tabel pengaduan v0.4.0 beserta foto
+     * privatnya di prefix pengaduan/foto, dan tabel aset_desa
+     * v0.5.0 beserta foto privatnya di prefix inventaris/foto
+     * (berkas privat generik, ekstensi daftar putih saja).
      */
     private const TABEL_DILEWATI = [
         'sessions', 'cache', 'cache_locks', 'jobs', 'job_batches',
