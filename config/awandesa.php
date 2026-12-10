@@ -13,7 +13,7 @@ return [
     ),
 
     /* Versi aplikasi yang dicatat saat instalasi selesai. */
-    'versi' => env('AWANDESA_VERSI', '0.3.4'),
+    'versi' => env('AWANDESA_VERSI', '0.3.5'),
 
     /*
      * Backup, restore, dan update manual (admin saja). Paket backup

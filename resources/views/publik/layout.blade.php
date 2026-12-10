@@ -67,6 +67,12 @@
     @if ($gambarOg !== '')
         <meta property="og:image" content="{{ $gambarOg }}">
     @endif
+    {{-- Data terstruktur SEO (v0.3.5): BreadcrumbList, Article,
+         WebSite/Organization dari SeoPublik. JSON_HEX_* membuat
+         judul operator tidak bisa membobol </script>. --}}
+    @foreach ($json_ld ?? [] as $blokLd)
+        <script type="application/ld+json">{!! json_encode($blokLd, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+    @endforeach
     <style>
         :root {
             color-scheme: light;
@@ -313,6 +319,35 @@
         @media print { .nav-bawah { display: none !important; } }
 
         main { display: block; flex: 1 0 auto; width: 100%; }
+
+        /* Breadcrumb halaman dalam: satu baris teks kecil bersih,
+           pemisah chevron, halaman saat ini tidak ditautkan.
+           Tanpa pill/garis aksen (antislop). */
+        nav.remah-roti { padding-top: 24px; font-size: 13.5px; }
+        nav.remah-roti ol {
+            display: flex; flex-wrap: wrap; align-items: baseline;
+            gap: 2px 8px; margin: 0; padding: 0; list-style: none;
+            color: var(--tinta-lembut);
+        }
+        nav.remah-roti li {
+            display: inline-flex; align-items: baseline; gap: 8px;
+            min-width: 0;
+        }
+        nav.remah-roti a {
+            color: var(--tinta-lembut); font-weight: 600;
+            text-decoration: none; white-space: nowrap;
+        }
+        nav.remah-roti a:hover {
+            color: var(--aksen-gelap); text-decoration: underline;
+        }
+        nav.remah-roti .pemisah { color: #8fa596; font-weight: 700; }
+        nav.remah-roti [aria-current="page"] {
+            color: var(--tinta); font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+        /* Kepala halaman sesudah breadcrumb tidak perlu jarak
+           atas sebesar halaman tanpa breadcrumb. */
+        nav.remah-roti ~ .kepala-halaman { padding-top: 14px; }
         section.bagian { padding: 40px 0 4px; }
         .kepala-bagian {
             display: flex; flex-wrap: wrap; align-items: baseline;
@@ -382,8 +417,10 @@
             flex: none; font-size: 15px;
         }
         .kaki {
-            display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 20px 40px;
-            padding-top: 28px; padding-bottom: 20px;
+            display: grid;
+            grid-template-columns: 1.7fr 1fr 1fr 1.3fr;
+            gap: 24px 40px;
+            padding-top: 34px; padding-bottom: 24px;
         }
         .kaki-identitas { display: flex; gap: 14px; align-items: flex-start; }
         .kaki-identitas img {
@@ -417,8 +454,13 @@
         }
         .kaki-bawah p { margin: 0; }
 
+        @media (max-width: 980px) {
+            .kaki { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 560px) {
+            .kaki { grid-template-columns: 1fr; gap: 20px; padding-top: 28px; }
+        }
         @media (max-width: 820px) {
-            .kaki { grid-template-columns: 1fr; gap: 18px; padding-top: 26px; }
             section.bagian { padding-top: 32px; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -460,6 +502,22 @@
     </header>
 
     <main id="isi">
+        @if (! empty($remah_roti))
+            <nav class="remah-roti wadah" aria-label="Breadcrumb">
+                <ol>
+                    @foreach ($remah_roti as $satu)
+                        <li>
+                            @if (! $loop->last)
+                                <a href="{{ $satu['url'] }}">{{ $satu['nama'] }}</a>
+                                <span class="pemisah" aria-hidden="true">&rsaquo;</span>
+                            @else
+                                <span aria-current="page">{{ $satu['nama'] }}</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            </nav>
+        @endif
         @yield('isi')
     </main>
 
@@ -482,10 +540,32 @@
                     @if (! $desa?->alamat && $wilayah === '')
                         <p>Alamat kantor desa belum diisi operator.</p>
                     @endif
+                    <p>Portal informasi dan layanan resmi pemerintah desa untuk warga.</p>
                 </div>
             </div>
+            <nav aria-label="Tautan cepat">
+                <h2>Tautan Cepat</h2>
+                <ul>
+                    <li><a href="{{ route('publik.profil') }}">Profil desa</a></li>
+                    <li><a href="{{ route('publik.artikel') }}">Artikel</a></li>
+                    <li><a href="{{ route('publik.galeri') }}">Galeri</a></li>
+                    <li><a href="{{ route('publik.statistik') }}">Statistik desa</a></li>
+                </ul>
+            </nav>
+            <nav aria-label="Layanan desa">
+                <h2>Layanan Desa</h2>
+                <ul>
+                    <li><a href="{{ route('publik.pengumuman') }}">Pengumuman resmi</a></li>
+                    <li><a href="{{ route('publik.agenda') }}">Agenda kegiatan</a></li>
+                    <li><a href="{{ route('publik.kontak') }}">Kontak dan jam layanan</a></li>
+                    <li><a href="{{ route('beranda') }}">Masuk panel admin</a></li>
+                </ul>
+            </nav>
             <div>
-                <h2>Kontak</h2>
+                <h2>Kontak Kantor Desa</h2>
+                @if ($desa?->alamat)
+                    <p>{{ $desa->alamat }}@if ($desa->kode_pos) {{ $desa->kode_pos }}@endif</p>
+                @endif
                 @if ($desa?->telepon || $desa?->email)
                     <ul>
                         @if ($desa->telepon)
@@ -495,21 +575,17 @@
                             <li><a href="mailto:{{ $desa->email }}">{{ $desa->email }}</a></li>
                         @endif
                     </ul>
-                @else
+                @endif
+                @if ($desa?->jam_layanan)
+                    <p>Jam layanan: {{ $desa->jam_layanan }}</p>
+                @endif
+                @if (! $desa?->alamat && ! $desa?->telepon && ! $desa?->email && ! $desa?->jam_layanan)
                     <p>Kontak kantor desa belum diisi operator.</p>
                 @endif
             </div>
-            <div>
-                <h2>Layanan</h2>
-                <ul>
-                    <li><a href="{{ route('publik.pengumuman') }}">Pengumuman resmi</a></li>
-                    <li><a href="{{ route('publik.agenda') }}">Agenda kegiatan</a></li>
-                    <li><a href="{{ route('beranda') }}">Masuk panel admin</a></li>
-                </ul>
-            </div>
         </div>
         <div class="wadah kaki-bawah">
-            <p>&copy; {{ now()->year }} Pemerintah {{ $namaDesa }}.</p>
+            <p>&copy; {{ now()->year }} Pemerintah {{ $namaDesa }}. Portal resmi Pemerintah {{ $namaDesa }}.</p>
             <p>Website desa dikelola dengan AwanDesa.</p>
         </div>
     </footer>

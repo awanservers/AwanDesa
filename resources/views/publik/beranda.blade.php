@@ -119,49 +119,100 @@
     .statistik-catatan a { font-weight: 700; }
 
     .artikel-utama {
-        display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px;
+        display: grid; grid-template-columns: 1.2fr 1fr; gap: 36px;
         background: #ffffff; border: 1px solid var(--garis);
         border-radius: 18px; box-shadow: var(--bayang-kartu);
-        padding: 22px; margin-bottom: 18px; align-items: center;
+        padding: 28px; margin-bottom: 20px; align-items: center;
     }
     .artikel-utama img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
         object-fit: cover; border-radius: 12px;
     }
-    .artikel-utama h3 { margin: 6px 0 10px; font-size: 28px; line-height: 1.3; color: var(--navy); }
+    .artikel-utama h3 { margin: 8px 0 10px; font-size: 28px; line-height: 1.32; color: var(--navy); }
     .artikel-utama h3 a { color: inherit; text-decoration: none; }
     .artikel-utama h3 a:hover { color: var(--aksen-gelap); text-decoration: underline; }
-    .artikel-utama p { margin: 0; color: var(--tinta-lembut); }
-    .kategori { font-weight: 700; color: var(--aksen); font-size: 14px; }
+    .artikel-utama p { margin: 0; color: var(--tinta-lembut); line-height: 1.65; }
+    .artikel-utama .waktu { margin-bottom: 10px; }
+    /* Kategori kecil di atas judul, hierarki dari ukuran dan
+       jarak, bukan pill atau garis aksen. */
+    .kategori {
+        font-weight: 700; color: var(--aksen); font-size: 12.5px;
+        text-transform: uppercase; letter-spacing: .06em;
+    }
     .artikel-baris {
-        display: grid; grid-template-columns: 180px 1fr; gap: 20px;
+        display: grid; grid-template-columns: 200px 1fr; gap: 26px;
         background: #ffffff; border: 1px solid var(--garis);
         border-radius: 16px; box-shadow: var(--bayang-kartu);
-        padding: 16px; margin-bottom: 14px; align-items: center;
+        padding: 22px 24px; margin-bottom: 16px; align-items: center;
     }
     .artikel-baris img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
         object-fit: cover; border-radius: 10px;
     }
-    .artikel-baris h3 { margin: 4px 0 6px; font-size: 20px; line-height: 1.35; color: var(--navy); }
+    .artikel-baris h3 { margin: 6px 0 8px; font-size: 20px; line-height: 1.38; color: var(--navy); }
     .artikel-baris h3 a { color: inherit; text-decoration: none; }
     .artikel-baris h3 a:hover { color: var(--aksen-gelap); text-decoration: underline; }
-    .artikel-baris p { margin: 0; color: var(--tinta-lembut); }
+    .artikel-baris p { margin: 0; color: var(--tinta-lembut); line-height: 1.65; }
+    .artikel-baris .waktu { margin-bottom: 8px; }
     /* Artikel tanpa foto sampul tampil teks saja selebar bacaan,
        bukan kotak kosong besar. */
     .artikel-utama.tanpa-gambar { grid-template-columns: 1fr; }
     .artikel-baris.tanpa-gambar { grid-template-columns: 1fr; }
 
     .dua-kolom { display: grid; grid-template-columns: 1fr 1.25fr; gap: 44px; }
-    .daftar { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-    .daftar li {
+    /* Agenda/pengumuman berlencana tanggal (v0.3.5): daftar bersih
+       satu kartu, baris dipisah garis halus, lencana tanggal
+       kecil hijau muda di kiri. Bukan kartu-kartu bertumpuk. */
+    .daftar {
+        margin: 0; padding: 6px 20px; list-style: none;
         background: #ffffff; border: 1px solid var(--garis);
-        border-radius: 12px;
-        box-shadow: var(--bayang-kartu); padding: 18px 20px;
+        border-radius: 16px; box-shadow: var(--bayang-kartu);
     }
-    .daftar h3 { margin: 2px 0 6px; font-size: 19px; line-height: 1.35; color: var(--navy); }
-    .daftar p { margin: 0; color: var(--tinta-lembut); }
+    .daftar li {
+        display: grid; grid-template-columns: 54px 1fr; gap: 16px;
+        padding: 16px 0; align-items: start;
+    }
+    .daftar li + li { border-top: 1px solid var(--garis); }
+    .lencana-tanggal {
+        display: flex; flex-direction: column; align-items: center;
+        justify-content: center; width: 54px; min-height: 58px;
+        padding: 7px 2px 6px; border-radius: 12px;
+        background: var(--aksen-muda); color: var(--aksen-gelap);
+        line-height: 1.1; text-align: center;
+    }
+    .lencana-angka { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .lencana-bulan {
+        font-size: 11.5px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: .07em;
+    }
+    .lencana-ikon svg {
+        width: 24px; height: 24px; fill: none; stroke: currentColor;
+        stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .daftar h3 { margin: 1px 0 5px; font-size: 18px; line-height: 1.38; color: var(--navy); }
+    .daftar p { margin: 0; color: var(--tinta-lembut); line-height: 1.6; }
+    .daftar .waktu { margin-bottom: 5px; }
     .daftar .lokasi { font-weight: 600; color: var(--tinta); }
+
+    /* Blok ajakan layanan sebelum footer: hijau desa gelap
+       membulat di dalam wadah, teks kiri, jam layanan dan tombol
+       kontak kanan. Ringkas, bukan blok raksasa. */
+    .ajakan-layanan {
+        margin-top: 52px; background: #123f27; color: #e6f0e8;
+        border-radius: 20px; padding: 34px 38px;
+        display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px 44px;
+        align-items: center;
+    }
+    .ajakan-layanan h2 {
+        margin: 0 0 10px; color: #ffffff; font-size: 27px;
+        line-height: 1.25; letter-spacing: -.01em;
+    }
+    .ajakan-layanan p { margin: 0; line-height: 1.65; max-width: 52ch; }
+    .ajakan-aksi { display: grid; gap: 14px; justify-items: start; }
+    .ajakan-jam { margin: 0; font-size: 15px; }
+    .ajakan-jam strong { color: #ffffff; display: block; font-size: 16px; }
+    .ajakan-layanan .tombol-utama { min-height: 48px; }
+    .ajakan-layanan a:focus-visible { outline-color: #ffffff; }
 
     @media (max-width: 820px) {
         .sampul-isi { padding-bottom: 38px; }
@@ -169,8 +220,9 @@
         .sambutan-isi { grid-template-columns: 1fr; gap: 14px; }
         .statistik-kisi { grid-template-columns: repeat(2, 1fr); }
         .artikel-utama { grid-template-columns: 1fr; }
-        .artikel-baris { grid-template-columns: 120px 1fr; gap: 14px; }
+        .artikel-baris { grid-template-columns: 120px 1fr; gap: 18px; padding: 18px; }
         .dua-kolom { grid-template-columns: 1fr; gap: 8px; }
+        .ajakan-layanan { grid-template-columns: 1fr; padding: 28px 24px; }
     }
     @media (max-width: 420px) {
         .artikel-baris { grid-template-columns: 1fr; }
@@ -316,19 +368,25 @@
                 <ul class="daftar">
                     @foreach ($agenda as $satu)
                         <li>
-                            <p class="waktu">
-                                <time datetime="{{ $satu['mulai_iso'] }}">{{ $satu['mulai'] }} WIB</time>
-                                @if ($satu['selesai'])
-                                    sampai {{ $satu['selesai'] }} WIB
+                            <span class="lencana-tanggal" aria-hidden="true">
+                                <span class="lencana-angka">{{ $satu['lencana']['angka'] }}</span>
+                                <span class="lencana-bulan">{{ $satu['lencana']['bulan'] }}</span>
+                            </span>
+                            <div>
+                                <p class="waktu">
+                                    <time datetime="{{ $satu['mulai_iso'] }}">{{ $satu['mulai'] }} WIB</time>
+                                    @if ($satu['selesai'])
+                                        sampai {{ $satu['selesai'] }} WIB
+                                    @endif
+                                </p>
+                                <h3>{{ $satu['judul'] }}</h3>
+                                @if ($satu['lokasi'])
+                                    <p class="lokasi">{{ $satu['lokasi'] }}</p>
                                 @endif
-                            </p>
-                            <h3>{{ $satu['judul'] }}</h3>
-                            @if ($satu['lokasi'])
-                                <p class="lokasi">{{ $satu['lokasi'] }}</p>
-                            @endif
-                            @if ($satu['keterangan'])
-                                <p>{{ $satu['keterangan'] }}</p>
-                            @endif
+                                @if ($satu['keterangan'])
+                                    <p>{{ $satu['keterangan'] }}</p>
+                                @endif
+                            </div>
                         </li>
                     @endforeach
                 </ul>
@@ -346,14 +404,26 @@
                 <ul class="daftar">
                     @foreach ($pengumuman as $satu)
                         <li>
-                            @if ($satu['mulai'] || $satu['berakhir'])
-                                <p class="waktu">
-                                    @if ($satu['mulai']) Berlaku mulai {{ $satu['mulai'] }} WIB. @endif
-                                    @if ($satu['berakhir']) Berakhir {{ $satu['berakhir'] }} WIB. @endif
-                                </p>
+                            @if ($satu['lencana'])
+                                <span class="lencana-tanggal" aria-hidden="true">
+                                    <span class="lencana-angka">{{ $satu['lencana']['angka'] }}</span>
+                                    <span class="lencana-bulan">{{ $satu['lencana']['bulan'] }}</span>
+                                </span>
+                            @else
+                                <span class="lencana-tanggal lencana-ikon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24"><path d="M4 11v3l11 5V6L4 11z"/><path d="M7 14.5V19a2 2 0 0 0 4 0v-3"/></svg>
+                                </span>
                             @endif
-                            <h3>{{ $satu['judul'] }}</h3>
-                            <p>{{ $satu['isi'] }}</p>
+                            <div>
+                                @if ($satu['mulai'] || $satu['berakhir'])
+                                    <p class="waktu">
+                                        @if ($satu['mulai']) Berlaku mulai {{ $satu['mulai'] }} WIB. @endif
+                                        @if ($satu['berakhir']) Berakhir {{ $satu['berakhir'] }} WIB. @endif
+                                    </p>
+                                @endif
+                                <h3>{{ $satu['judul'] }}</h3>
+                                <p>{{ $satu['isi'] }}</p>
+                            </div>
                         </li>
                     @endforeach
                 </ul>
@@ -385,6 +455,28 @@
                     @endforeach
                 </div>
             @endif
+        </div>
+    </section>
+
+    <section class="wadah" aria-labelledby="judul-ajakan-layanan">
+        <div class="ajakan-layanan">
+            <div>
+                <h2 id="judul-ajakan-layanan">Butuh layanan administrasi desa?</h2>
+                <p>
+                    Surat keterangan, kependudukan, dan layanan warga lainnya
+                    dilayani di balai desa. Datang langsung atau hubungi kami
+                    dulu agar berkas yang perlu dibawa jelas.
+                </p>
+            </div>
+            <div class="ajakan-aksi">
+                @if ($desa?->jam_layanan)
+                    <p class="ajakan-jam">
+                        Jam layanan
+                        <strong>{{ $desa->jam_layanan }}</strong>
+                    </p>
+                @endif
+                <a class="tombol tombol-utama" href="{{ route('publik.kontak') }}">Hubungi kantor desa</a>
+            </div>
         </div>
     </section>
 @endsection

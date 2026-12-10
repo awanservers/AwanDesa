@@ -12,6 +12,7 @@ use App\Models\Pengumuman;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Support\FotoKonten;
+use App\Support\SeoPublik;
 use App\Support\WaktuKonten;
 use App\Support\WaktuSurat;
 use Illuminate\Support\Str;
@@ -34,6 +35,9 @@ class BerandaController extends KontrolerPublik
     {
         $layout = $this->dataLayout('beranda');
         $desa = $layout['desa'];
+        // Beranda tanpa breadcrumb; data terstrukturnya WebSite +
+        // GovernmentOrganization pemerintah desa.
+        $layout['json_ld'][] = SeoPublik::situs($desa, $layout['logo_url']);
 
         $perJenisKelamin = Penduduk::aktif()
             ->groupBy('jenis_kelamin')
@@ -92,6 +96,7 @@ class BerandaController extends KontrolerPublik
                     'mulai' => WaktuKonten::tampil($a->mulai_pada),
                     'mulai_iso' => WaktuSurat::keJakarta($a->mulai_pada)->toIso8601String(),
                     'selesai' => WaktuKonten::tampil($a->selesai_pada),
+                    'lencana' => WaktuKonten::lencana($a->mulai_pada),
                 ])->all(),
             'pengumuman' => Pengumuman::aktif()
                 ->orderByDesc('mulai_tampil_pada')
@@ -107,6 +112,9 @@ class BerandaController extends KontrolerPublik
                     ),
                     'mulai' => WaktuKonten::tampil($p->mulai_tampil_pada),
                     'berakhir' => WaktuKonten::tampil($p->berakhir_tampil_pada),
+                    // Lencana dari tanggal mulai tampil; pengumuman
+                    // tanpa tanggal memakai ikon di tampilan.
+                    'lencana' => WaktuKonten::lencana($p->mulai_tampil_pada),
                 ])->all(),
             'galeri' => Galeri::query()
                 ->orderBy('urutan')

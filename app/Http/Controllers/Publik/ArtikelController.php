@@ -6,6 +6,7 @@ use App\Models\Artikel;
 use App\Models\KategoriArtikel;
 use App\Support\FotoKonten;
 use App\Support\IsiArtikel;
+use App\Support\SeoPublik;
 use App\Support\WaktuKonten;
 use App\Support\WaktuSurat;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -47,7 +48,12 @@ class ArtikelController extends KontrolerPublik
         $this->pastikanHalamanDalamJangkauan($artikel);
 
         return view('publik.artikel', [
-            ...$this->dataLayout('artikel'),
+            ...$this->dataLayout('artikel', $kategoriAktif === null ? [] : [[
+                'nama' => $kategoriAktif->nama,
+                'url' => route('publik.artikel', [
+                    'kategori' => $kategoriAktif->slug,
+                ]),
+            ]]),
             'artikel' => $this->petakan($artikel),
             'paginator' => $artikel,
             'kategori_aktif' => $kategoriAktif,
@@ -94,8 +100,36 @@ class ArtikelController extends KontrolerPublik
             ->limit(5)
             ->get();
 
+        // Breadcrumb Artikel > Kategori > Judul dan JSON-LD
+        // Article dari data yang sama dengan tampilan detail.
+        $remahTambahan = [];
+        if ($artikel->kategori !== null) {
+            $remahTambahan[] = [
+                'nama' => $artikel->kategori->nama,
+                'url' => route('publik.artikel', [
+                    'kategori' => $artikel->kategori->slug,
+                ]),
+            ];
+        }
+        $remahTambahan[] = [
+            'nama' => $artikel->judul,
+            'url' => route('publik.artikel.detail', $artikel->slug),
+        ];
+        $layout = $this->dataLayout('artikel', $remahTambahan);
+        $layout['json_ld'][] = SeoPublik::artikel(
+            $layout['desa'],
+            $layout['logo_url'],
+            $artikel->judul,
+            $this->ringkasanTampil($artikel),
+            route('publik.artikel.detail', $artikel->slug),
+            $artikel->kategori?->nama,
+            FotoKonten::url($artikel->foto_sampul_path),
+            $artikel->diterbitkan_pada,
+            $artikel->updated_at,
+        );
+
         return view('publik.artikel-detail', [
-            ...$this->dataLayout('artikel'),
+            ...$layout,
             'artikel' => [
                 'judul' => $artikel->judul,
                 'slug' => $artikel->slug,
