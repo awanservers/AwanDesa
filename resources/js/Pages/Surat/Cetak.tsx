@@ -1,8 +1,8 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeftIcon,
     CheckCircle2Icon,
-    FilePlus2Icon,
+    CircleHelpIcon,
     PrinterIcon,
     TriangleAlertIcon,
 } from 'lucide-react';
@@ -88,6 +88,7 @@ export default function Cetak(props: Props) {
     const [kertas, setKertas] = useState<Kertas>(kertasTersimpan);
     const [qrUrl, setQrUrl] = useState<string | null>(null);
     const [qrGagal, setQrGagal] = useState(false);
+    const [bantuan, setBantuan] = useState(false);
     const dibatalkan = props.status === 'dibatalkan';
 
     useEffect(() => {
@@ -148,77 +149,38 @@ export default function Cetak(props: Props) {
     }
 }`}</style>
 
-            <div className="mx-auto w-full max-w-[210mm] px-4 pt-5 pb-4 print:hidden">
-                <div className="flex flex-wrap items-center gap-3">
-                    <Button type="button" variant="outline" onClick={kembali}>
+            {/* Bar alat ringkas di atas lembar: kembali, judul
+                singkat, kertas, cetak. Petunjuk dialog dan penanda
+                arsip/manual cukup di ikon bantuan, tidak memenuhi
+                layar. */}
+            <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur print:hidden">
+                <div className="mx-auto flex w-full max-w-[210mm] flex-wrap items-center gap-2 px-4 py-2.5 sm:gap-3">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={kembali}
+                    >
                         <ArrowLeftIcon aria-hidden="true" />
                         Kembali
                     </Button>
-                    <div className="min-w-0 flex-1">
-                        <h1 className="text-lg font-bold tracking-tight">
-                            Cetak surat
+                    <div className="min-w-40 flex-1">
+                        <h1 className="truncate text-base font-bold tracking-tight">
+                            {props.jenis_nama ?? 'Surat'}
                         </h1>
-                        <p className="truncate text-sm text-muted-foreground">
-                            {props.jenis_nama}
+                        <p className="truncate text-xs text-muted-foreground">
                             {props.nomor_lengkap
-                                ? ` · Nomor ${props.nomor_lengkap}`
+                                ? `Nomor ${props.nomor_lengkap}`
                                 : ''}
                             {props.nama_warga ? ` · ${props.nama_warga}` : ''}
                         </p>
                     </div>
                     {props.dari_arsip && (
-                        <Badge variant="outline">Cetakan dari arsip</Badge>
+                        <Badge variant="outline">Cetakan arsip</Badge>
                     )}
-                    {props.sumber_manual && (
-                        <Badge variant="outline">Sumber manual</Badge>
-                    )}
-                    {dibatalkan ? (
+                    {dibatalkan && (
                         <Badge variant="destructive">Dibatalkan</Badge>
-                    ) : (
-                        <Badge variant="sukses">Terbit</Badge>
                     )}
-                </div>
-
-                {props.dari_arsip && (
-                    <p className="mt-4 rounded-lg border border-border bg-card p-3 text-sm">
-                        Ini cetakan ulang dari arsip: isinya persis seperti
-                        saat surat diterbitkan. Penanda ini hanya tampil di
-                        layar dan tidak ikut tercetak di kertas.
-                    </p>
-                )}
-
-                {flash.status && (
-                    <p
-                        role="status"
-                        className="mt-4 flex items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
-                    >
-                        <CheckCircle2Icon
-                            aria-hidden="true"
-                            className="mt-0.5 size-4 shrink-0"
-                        />
-                        {flash.status}
-                    </p>
-                )}
-
-                {dibatalkan && (
-                    <p
-                        role="alert"
-                        className="mt-4 flex items-start gap-2 rounded-lg border border-destructive p-3 text-sm text-destructive"
-                    >
-                        <TriangleAlertIcon
-                            aria-hidden="true"
-                            className="mt-0.5 size-4 shrink-0"
-                        />
-                        Surat ini sudah dibatalkan
-                        {props.alasan_batal
-                            ? ` dengan alasan: ${props.alasan_batal}.`
-                            : '.'}{' '}
-                        Cetakan di bawah bertanda DIBATALKAN di kertas;
-                        QR verifikasi juga menunjukkan status dibatalkan.
-                    </p>
-                )}
-
-                <div className="mt-4 flex flex-wrap items-center gap-3">
                     <div
                         role="radiogroup"
                         aria-label="Ukuran kertas"
@@ -232,7 +194,7 @@ export default function Cetak(props: Props) {
                                 aria-checked={kertas === pilihan}
                                 onClick={() => pilihKertas(pilihan)}
                                 className={cn(
-                                    'min-h-11 px-5 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
+                                    'min-h-9 px-3.5 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
                                     kertas === pilihan
                                         ? 'bg-primary text-primary-foreground'
                                         : 'bg-card hover:bg-accent hover:text-accent-foreground',
@@ -247,6 +209,7 @@ export default function Cetak(props: Props) {
                         agar surat tidak tercetak tanpa QR diam-diam. */}
                     <Button
                         type="button"
+                        size="sm"
                         disabled={qrUrl === null && !qrGagal}
                         onClick={() => window.print()}
                     >
@@ -255,26 +218,68 @@ export default function Cetak(props: Props) {
                             ? 'Menyiapkan QR...'
                             : 'Cetak / Simpan PDF'}
                     </Button>
-                    {props.boleh_buat && (
-                        <Button type="button" variant="outline" asChild>
-                            <Link href="/admin/surat/buat">
-                                <FilePlus2Icon aria-hidden="true" />
-                                Buat surat lain
-                            </Link>
-                        </Button>
-                    )}
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Bantuan cetak"
+                        aria-expanded={bantuan}
+                        title="Bantuan cetak"
+                        onClick={() => setBantuan((b) => !b)}
+                    >
+                        <CircleHelpIcon aria-hidden="true" />
+                    </Button>
                 </div>
 
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    Pada dialog cetak, pilih ukuran kertas {kertas} yang
-                    sama dengan pilihan di sini dan matikan &ldquo;Header
-                    dan footer&rdquo; agar alamat halaman tidak ikut
-                    tercetak. Menyimpan PDF memakai dialog yang sama.
-                    Petunjuk ini hanya tampil di layar.
-                </p>
+                {bantuan && (
+                    <div className="mx-auto w-full max-w-[210mm] px-4 pb-3">
+                        <p className="rounded-lg border border-border bg-card p-3 text-sm leading-relaxed">
+                            Pada dialog cetak, pilih kertas {kertas} dan
+                            matikan &ldquo;Header dan footer&rdquo;.
+                            Simpan PDF memakai dialog yang sama.
+                            {props.dari_arsip &&
+                                ' Ini cetakan ulang dari arsip, isinya persis saat surat diterbitkan.'}
+                            {props.sumber_manual &&
+                                ' Data warga surat ini diisi manual.'}{' '}
+                            Petunjuk ini tidak ikut tercetak.
+                        </p>
+                    </div>
+                )}
             </div>
 
-            <main className="px-4 pb-10 print:p-0">
+            <div className="mx-auto w-full max-w-[210mm] px-4 print:hidden">
+                {flash.status && (
+                    <p
+                        role="status"
+                        className="mt-3 flex items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+                    >
+                        <CheckCircle2Icon
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0"
+                        />
+                        {flash.status}
+                    </p>
+                )}
+
+                {dibatalkan && (
+                    <p
+                        role="alert"
+                        className="mt-3 flex items-start gap-2 rounded-lg border border-destructive p-3 text-sm text-destructive"
+                    >
+                        <TriangleAlertIcon
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0"
+                        />
+                        Surat ini sudah dibatalkan
+                        {props.alasan_batal
+                            ? `: ${props.alasan_batal}.`
+                            : '.'}{' '}
+                        Cetakannya bertanda DIBATALKAN di kertas.
+                    </p>
+                )}
+            </div>
+
+            <main className="px-4 pt-4 pb-10 print:p-0">
                 {/* Kertas selalu terang, seperti hasil cetak. */}
                 <article
                     aria-label="Lembar surat"
