@@ -205,7 +205,7 @@ class UpdateTest extends TestCase
             ])->assertSessionHasErrors('paket');
         }
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/.env");
-        $this->assertSame('0.3.3', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.3.4', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_migrasi_gagal_mengembalikan_berkas_dan_menunjuk_backup(): void
@@ -228,7 +228,7 @@ class UpdateTest extends TestCase
         $this->assertStringContainsString($pengaman, $pesan);
         $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/app/Baru.php");
-        $this->assertSame('0.3.3', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.3.4', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_tanda_tangan_wajib_bila_kunci_publik_dikonfigurasi(): void
@@ -263,7 +263,7 @@ class UpdateTest extends TestCase
 ']),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
-        $this->assertSame('0.3.3', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.3.4', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_paket_update_kosong_ditolak(): void
@@ -287,6 +287,8 @@ class UpdateTest extends TestCase
             'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
             'backup_pengaman' => $pengaman,
         ])->assertRedirect('/admin/konfirmasi-kata-sandi');
+        // Paket tidak diproses sama sekali tanpa konfirmasi segar.
+        $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
         $this->from('/admin/pengaturan/update')->get('/admin/konfirmasi-kata-sandi')->assertOk();
         $this->post('/admin/konfirmasi-kata-sandi', ['password' => 'password'])
             ->assertRedirect('/admin/pengaturan/update');
@@ -295,6 +297,38 @@ class UpdateTest extends TestCase
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasNoErrors();
         $this->assertSame('1.1.0', PengaturanDesa::current()->versi_terpasang);
+    }
+
+    public function test_halaman_update_tahu_status_konfirmasi_sandi_sebelum_unggah(): void
+    {
+        // Regresi: konfirmasi kedaluwarsa baru ketahuan sesudah paket
+        // terunggah penuh, lalu update batal diam-diam. Halaman harus
+        // tahu statusnya di depan agar gerbang konfirmasi tampil
+        // sebelum berkas dipilih/diunggah.
+        $this->withoutVite();
+        $admin = User::factory()->admin()->create();
+
+        parent::actingAs($admin);
+        $this->get('/admin/pengaturan/update')->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Pengaturan/Update')
+                ->where('konfirmasi_sandi_berlaku_sampai', null));
+
+        // Konfirmasi kedaluwarsa diperlakukan sama seperti belum.
+        $this->withSession([
+            'auth.password_confirmed_at' => time() - (int) config('auth.password_timeout') - 60,
+        ])->get('/admin/pengaturan/update')->assertOk()
+            ->assertInertia(fn ($p) => $p->where('konfirmasi_sandi_berlaku_sampai', null));
+
+        // Sesudah konfirmasi lewat tujuan eksplisit, kembali ke update
+        // dan statusnya berlaku, jadi unggahan jalan tanpa interupsi.
+        $this->get('/admin/konfirmasi-kata-sandi?tujuan=update')->assertOk();
+        $this->post('/admin/konfirmasi-kata-sandi', ['password' => 'password'])
+            ->assertRedirect('/admin/pengaturan/update');
+        $this->get('/admin/pengaturan/update')->assertOk()
+            ->assertInertia(fn ($p) => $p->where(
+                'konfirmasi_sandi_berlaku_sampai',
+                fn ($batas) => is_int($batas) && $batas > time()
+            ));
     }
 
     public function test_sinkron_katalog_izin_dan_kategori_setelah_migrasi_update(): void
