@@ -26,7 +26,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AdminLayout from '@/layouts/AdminLayout';
-import { formatRupiah, type Halaman } from '@/lib/tipe-data';
+import type { Halaman } from '@/lib/tipe-data';
 import type { PropsBersama } from '@/types';
 
 interface BarisAset {
@@ -42,7 +42,6 @@ interface BarisAset {
     kondisi: string;
     kondisi_label: string;
     lokasi: string | null;
-    nilai_perolehan: number;
     status: string;
     status_label: string;
     foto_url: string | null;
@@ -67,7 +66,6 @@ interface RingkasanBaris {
     label: string;
     jumlah_aset: number;
     total_unit: number;
-    total_nilai: number;
 }
 
 interface IndexProps {
@@ -80,7 +78,7 @@ interface IndexProps {
     ringkasan: {
         kategori: RingkasanBaris[];
         kondisi: RingkasanBaris[];
-        total: { jumlah_aset: number; total_unit: number; total_nilai: number };
+        total: { jumlah_aset: number; total_unit: number };
     };
     izin: {
         lihat: boolean;
@@ -120,14 +118,13 @@ function DaftarRingkasan({
                         key={item.nilai}
                         className="flex items-baseline justify-between gap-3 py-1.5"
                     >
-                        <span className="min-w-0 break-words">
-                            {item.label}
-                            <span className="block text-xs text-muted-foreground tabular-nums">
-                                {`${item.jumlah_aset} aset · ${item.total_unit} unit`}
+                        <span className="min-w-0 break-words">{item.label}</span>
+                        <span className="shrink-0 text-right tabular-nums">
+                            <span className="font-semibold">{item.jumlah_aset}</span>
+                            <span className="text-muted-foreground"> aset</span>
+                            <span className="block text-xs text-muted-foreground">
+                                {`${item.total_unit} unit`}
                             </span>
-                        </span>
-                        <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">
-                            {formatRupiah(item.total_nilai)}
                         </span>
                     </li>
                 ))}
@@ -139,8 +136,9 @@ function DaftarRingkasan({
 /*
  * Daftar inventaris aset desa (panel saja, tidak tampil publik).
  * Bawaan hanya aset aktif; yang dihapuskan dilihat lewat saring
- * status. Ringkasan jumlah dan total nilai per kategori/kondisi
- * dihitung server dari aset aktif saja. Di HP tabel menyisakan
+ * status. Ringkasan statistik jumlah aset/unit per kategori dan
+ * kondisi dari aset aktif saja, tanpa nominal rupiah (nilai ada
+ * di detail, ekspor, cetak). Di HP tabel menyisakan
  * kolom aset, kondisi, dan aksi; rincian lain ada di detail.
  */
 export default function Index() {
@@ -208,7 +206,7 @@ export default function Index() {
                     </h1>
                     <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
                         Catatan aset milik desa untuk petugas panel.
-                        Inventaris dan nilai aset tidak tampil di website
+                        Inventaris tidak tampil di website
                         publik.
                     </p>
                 </div>
@@ -281,20 +279,24 @@ export default function Index() {
                         <h2 className="text-sm font-semibold">
                             Total aset aktif
                         </h2>
-                        <p className="mt-1 text-sm font-normal text-muted-foreground tabular-nums">
-                            {`Total nilai perolehan: ${formatRupiah(ringkasan.total.total_nilai)} (harga saat diperoleh, bukan nilai sekarang)`}
-                        </p>
-                        <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                            {`${ringkasan.total.jumlah_aset} aset tercatat · ${ringkasan.total.total_unit} unit`}
+                        <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+                            <span>
+                                <span className="text-2xl font-bold">{ringkasan.total.jumlah_aset}</span>{' '}
+                                <span className="text-sm text-muted-foreground">aset tercatat</span>
+                            </span>
+                            <span>
+                                <span className="text-2xl font-bold">{ringkasan.total.total_unit}</span>{' '}
+                                <span className="text-sm text-muted-foreground">unit</span>
+                            </span>
                         </p>
                     </section>
                     <DaftarRingkasan
-                        judul="Per kondisi (aset aktif, nilai perolehan)"
+                        judul="Per kondisi (aset aktif)"
                         baris={ringkasan.kondisi}
                     />
                 </div>
                 <DaftarRingkasan
-                    judul="Per kategori (aset aktif, nilai perolehan)"
+                    judul="Per kategori (aset aktif)"
                     baris={ringkasan.kategori}
                 />
             </div>
@@ -427,7 +429,7 @@ export default function Index() {
                         keterangan={
                             adaFilter
                                 ? 'Ubah kata pencarian atau atur ulang filter untuk melihat aset lain.'
-                                : 'Aset desa yang dicatat akan muncul di sini beserta ringkasan nilainya.'
+                                : 'Aset desa yang dicatat akan muncul di sini beserta ringkasan jumlahnya.'
                         }
                         aksi={
                             adaFilter ? (
@@ -466,9 +468,6 @@ export default function Index() {
                                 </TableHead>
                                 <TableHead className="hidden max-w-36 px-2 py-2 whitespace-normal sm:px-3 lg:table-cell">
                                     Lokasi
-                                </TableHead>
-                                <TableHead className="hidden px-2 py-2 text-right whitespace-normal sm:px-3 md:table-cell">
-                                    Nilai perolehan
                                 </TableHead>
                                 <TableHead className="hidden px-2 py-2 whitespace-normal sm:px-3 lg:table-cell">
                                     Status
@@ -510,11 +509,16 @@ export default function Index() {
                                                 <span className="block text-xs font-normal break-words text-muted-foreground tabular-nums">
                                                     {baris.kode}
                                                 </span>
-                                                <span className="block text-xs font-normal text-muted-foreground tabular-nums md:hidden">
-                                                    {formatRupiah(
-                                                        baris.nilai_perolehan,
-                                                    )}
-                                                </span>
+                                                {baris.status !== 'aktif' && (
+                                                    <span className="mt-1 block lg:hidden">
+                                                        <BadgeStatusAset
+                                                            status={baris.status}
+                                                            label={
+                                                                baris.status_label
+                                                            }
+                                                        />
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                     </TableCell>
@@ -536,14 +540,25 @@ export default function Index() {
                                     >
                                         {baris.lokasi ?? '-'}
                                     </TableCell>
-                                    <TableCell className="hidden px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 md:table-cell">
-                                        {formatRupiah(baris.nilai_perolehan)}
-                                    </TableCell>
                                     <TableCell className="hidden px-2 py-2 sm:px-3 lg:table-cell">
-                                        <BadgeStatusAset
-                                            status={baris.status}
-                                            label={baris.status_label}
-                                        />
+                                        {/* Status aktif adalah keadaan
+                                            normal, tidak perlu badge;
+                                            badge hanya untuk status
+                                            lain (dihapuskan, kelak
+                                            dipinjam). */}
+                                        {baris.status !== 'aktif' ? (
+                                            <BadgeStatusAset
+                                                status={baris.status}
+                                                label={baris.status_label}
+                                            />
+                                        ) : (
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-muted-foreground"
+                                            >
+                                                —
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="px-2 py-2 sm:px-3">
                                         <AksiBaris>
