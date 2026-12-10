@@ -1,7 +1,11 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import {
+    GerbangKonfirmasiSandi,
+    konfirmasiSandiBerlaku,
+} from '@/components/konfirmasi-sandi';
 import { PilihBerkas } from '@/components/pilih-berkas';
 import { StatusProses } from '@/components/status-proses';
 import { Button } from '@/components/ui/button';
@@ -19,11 +23,18 @@ interface UpdateProps {
     versi_terpasang: string;
     daftar_pengaman: BerkasPengaman[];
     kunci_belum_ditanam: boolean;
+    konfirmasi_sandi_berlaku_sampai: number | null;
     [key: string]: unknown;
 }
 
 export default function Update() {
-    const { versi_terpasang, daftar_pengaman, kunci_belum_ditanam, flash } =
+    const {
+        versi_terpasang,
+        daftar_pengaman,
+        kunci_belum_ditanam,
+        konfirmasi_sandi_berlaku_sampai,
+        flash,
+    } =
         usePage<PropsBersama & UpdateProps>().props;
     const form = useForm<{ paket: File | null; backup_pengaman: string }>({
         paket: null,
@@ -32,9 +43,18 @@ export default function Update() {
     // Persen unggahan dari Inertia; 100 berarti paket sudah di server
     // dan pemasangan/migrasi yang sedang berjalan.
     const [persenUnggah, setPersenUnggah] = useState<number | null>(null);
+    const sandiTerkonfirmasi = konfirmasiSandiBerlaku(
+        konfirmasi_sandi_berlaku_sampai,
+    );
 
     function pasang(event: FormEvent) {
         event.preventDefault();
+        // Konfirmasi bisa kedaluwarsa selagi halaman terbuka: arahkan
+        // konfirmasi dulu, jangan mulai unggahan yang pasti batal.
+        if (!konfirmasiSandiBerlaku(konfirmasi_sandi_berlaku_sampai)) {
+            router.visit('/admin/konfirmasi-kata-sandi?tujuan=update');
+            return;
+        }
         // Validasi sebelum kirim: kekurangan ditunjuk langsung di
         // kolomnya, bukan sesudah unggahan besar ditolak server.
         let sah = true;
@@ -134,8 +154,9 @@ export default function Update() {
                                 salinannya ke luar hosting.
                             </li>
                             <li>
-                                Unggah paket update dan pilih backup pengaman itu
-                                pada formulir ini.
+                                Konfirmasi kata sandi bila diminta, lalu unggah
+                                paket update dan pilih backup pengaman itu pada
+                                formulir ini.
                             </li>
                             <li>
                                 Bila migrasi gagal, berkas lama dikembalikan
@@ -180,6 +201,12 @@ export default function Update() {
                                 </ul>
                             </div>
                         )}
+                        {!sandiTerkonfirmasi && (
+                            <GerbangKonfirmasiSandi
+                                tujuan="update"
+                                aksi="memilih dan mengunggah paket update"
+                            />
+                        )}
                         <div>
                             <Label htmlFor="paket-update">
                                 Paket update (.zip)
@@ -189,7 +216,7 @@ export default function Update() {
                                     id="paket-update"
                                     accept=".zip"
                                     berkas={form.data.paket}
-                                    disabled={form.processing}
+                                    disabled={form.processing || !sandiTerkonfirmasi}
                                     teksKosong="Belum ada paket dipilih"
                                     onPilih={(berkas) => {
                                         form.setData('paket', berkas);
@@ -214,7 +241,7 @@ export default function Update() {
                                 <NativeSelect
                                     id="pengaman-update"
                                     value={form.data.backup_pengaman}
-                                    disabled={form.processing}
+                                    disabled={form.processing || !sandiTerkonfirmasi}
                                     aria-invalid={!!form.errors.backup_pengaman}
                                     onChange={(e) => {
                                         form.setData(
@@ -245,7 +272,7 @@ export default function Update() {
                             <div>
                                 <Button
                                     type="submit"
-                                    disabled={form.processing}
+                                    disabled={form.processing || !sandiTerkonfirmasi}
                                     className="w-full sm:w-auto"
                                 >
                                     {form.processing && (
