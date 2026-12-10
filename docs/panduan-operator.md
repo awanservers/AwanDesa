@@ -40,7 +40,9 @@ Urutan pengisian awal yang disarankan: wilayah dulu, baru
 penduduk, agar pilihan dusun/RW/RT sudah tersedia pada form
 penduduk.
 
-1. Buka menu **Wilayah**.
+1. Buka menu **Wilayah**. Menu ini mempunyai tiga tab:
+   **Dusun**, **RW**, dan **RT**; tab RW dan RT tetap
+   menampilkan dusun/RW induknya.
 2. Tambah dusun, lalu RW di dalam dusun, lalu RT di dalam RW.
 3. Wilayah yang sudah dipakai data penduduk tidak dapat dihapus;
    pindahkan dulu penduduknya bila memang harus dihapus.
@@ -356,7 +358,12 @@ backup dan restore, dan aman dari update aplikasi.
 
 ## Pengaturan desa
 
-Menu **Pengaturan Desa** berisi identitas desa: nama, kecamatan,
+Menu **Pengaturan Desa** mempunyai empat tab: **Identitas**,
+**Kop Surat**, **Keamanan** (captcha), dan **Publik** (jam
+layanan dan website). Isian berpindah tab tidak hilang; titik
+kuning pada tab berarti ada draf belum disimpan, titik merah
+berarti ada galat yang harus diperbaiki di tab itu. Menu ini
+berisi identitas desa: nama, kecamatan,
 kabupaten/kota, provinsi, kode wilayah, alamat, kode pos, telepon,
 email, jam layanan kantor desa, website, nama kepala desa, dan
 logo. Jam layanan teks bebas singkat, misalnya
@@ -443,7 +450,8 @@ atas pada database AwanDesa.
 
 ## Kategori master
 
-Menu **Kategori Master** (izin pengaturan) berisi pilihan kategori
+Menu **Kategori Master** (izin pengaturan) mempunyai tab per
+kelompok kategori dan berisi pilihan kategori
 data penduduk per jenis: agama, pendidikan, pekerjaan, status
 perkawinan, hubungan keluarga, golongan darah, disabilitas, dan
 status domisili. Tambah atau ubah nama/urutan sesuai kebutuhan desa.
@@ -454,7 +462,9 @@ nonaktif dapat diaktifkan kembali.
 
 ## Akun pengguna (admin)
 
-Menu **Akun Pengguna** hanya untuk admin.
+Menu **Akun Pengguna** hanya untuk admin, dengan tab
+**Daftar Akun** dan **Peran & Izin** (ringkasan paket peran
+dan katalog izin).
 
 - Buat akun per operator dengan peran secukupnya:
   **Operator Kependudukan** untuk data penduduk/keluarga/import,
