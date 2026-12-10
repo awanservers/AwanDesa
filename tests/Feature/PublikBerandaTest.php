@@ -199,8 +199,9 @@ class PublikBerandaTest extends TestCase
         $this->assertStringNotContainsString('Jl. Raya Sukamaju', $identitas);
         $this->assertStringNotContainsString('0263-123456', $identitas);
         $this->assertStringNotContainsString('pemdes@sukamaju.desa.id', $identitas);
-        $this->assertStringContainsString(
-            'Kecamatan Cianjur, Kabupaten Cianjur', $footer);
+        // Kolom identitas murni keterangan portal, tanpa baris wilayah.
+        $this->assertStringNotContainsString(
+            'Kecamatan Cianjur', $identitas);
         $this->assertStringContainsString(
             'Portal informasi dan layanan resmi pemerintah desa untuk warga.',
             $footer);
