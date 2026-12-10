@@ -319,7 +319,10 @@ class PengaduanPublikTest extends TestCase
             'turnstile_secret_key' => 'secret-key-uji-pengaduan',
         ]);
         Http::fake([
-            'challenges.cloudflare.com/*' => Http::response(['success' => true]),
+            'challenges.cloudflare.com/*' => Http::response([
+                'success' => true, 'action' => 'pengaduan',
+                'hostname' => 'localhost',
+            ]),
         ]);
 
         $isi = $this->get('/pengaduan')->assertOk()->getContent();
