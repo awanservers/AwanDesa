@@ -122,12 +122,7 @@ export default function Cetak() {
                             Cetak laporan inventaris
                         </h1>
                         <p className="text-sm text-muted-foreground tabular-nums">
-                            {total.jumlah_aset} aset aktif ·{' '}
-                            {total.total_unit} unit ·{' '}
-                            {formatRupiah(total.total_nilai)}
-                            {saring.length > 0
-                                ? ` · ${saring.join(' · ')}`
-                                : ' · semua aset aktif'}
+                            {`${total.jumlah_aset} aset aktif · ${total.total_unit} unit · ${formatRupiah(total.total_nilai)}${saring.length > 0 ? ` · ${saring.join(' · ')}` : ' · semua aset aktif'}`}
                         </p>
                     </div>
                 </div>
@@ -163,7 +158,7 @@ export default function Cetak() {
                 </div>
 
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    Pada dialog cetak, pilih ukuran kertas {kertas} dan
+                    {`Pada dialog cetak, pilih ukuran kertas ${kertas} dan `}
                     orientasi mendatar (landscape) yang sama dengan
                     pilihan di sini, lalu matikan &ldquo;Header dan
                     footer&rdquo; agar alamat halaman tidak ikut
@@ -183,11 +178,7 @@ export default function Cetak() {
                         Laporan Inventaris Aset Desa
                     </h2>
                     <p className="mt-1 text-center text-sm">
-                        {saring.length > 0
-                            ? `Aset aktif hasil saring: ${saring.join(' · ')}`
-                            : 'Semua aset aktif'}
-                        {' · '}
-                        {tanggal_label}
+                        {`${saring.length > 0 ? `Aset aktif hasil saring: ${saring.join(' · ')}` : 'Semua aset aktif'} · ${tanggal_label}`}
                     </p>
 
                     <table className="mt-5 w-full border-collapse text-[10pt] leading-snug print:mt-4">
@@ -255,7 +246,7 @@ export default function Cetak() {
                                             {baris.kategori_label}
                                         </td>
                                         <td className={cn(KELAS_SEL, 'text-center whitespace-nowrap tabular-nums')}>
-                                            {baris.jumlah} {baris.satuan}
+                                            {`${baris.jumlah} ${baris.satuan}`}
                                         </td>
                                         <td className={KELAS_SEL}>
                                             {baris.kondisi_label}
@@ -287,8 +278,7 @@ export default function Cetak() {
                                     colSpan={10}
                                     className={cn(KELAS_SEL, 'bg-neutral-100 text-right')}
                                 >
-                                    Total {total.jumlah_aset} aset aktif (
-                                    {total.total_unit} unit)
+                                    {`Total ${total.jumlah_aset} aset aktif (${total.total_unit} unit)`}
                                 </td>
                                 <td
                                     className={cn(
@@ -305,7 +295,7 @@ export default function Cetak() {
                     <div className="mt-8 flex justify-end break-inside-avoid print:mt-6">
                         <div className="w-fit max-w-full text-[11pt]">
                             <p className="whitespace-nowrap">
-                                {kop.nama_desa ?? 'Desa'}, {tanggal_label}
+                                {`${kop.nama_desa ?? 'Desa'}, ${tanggal_label}`}
                             </p>
                             <p>{penandatangan.jabatan}</p>
                             <div aria-hidden="true" className="h-20 print:h-16" />

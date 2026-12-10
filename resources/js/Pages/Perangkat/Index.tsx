@@ -1,6 +1,8 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { DialogHapus } from '@/components/dialog-hapus';
 import { InputTanggal } from '@/components/input-tanggal';
 import { PilihBerkas } from '@/components/pilih-berkas';
@@ -342,28 +344,23 @@ export default function Index() {
                         </p>
                     )}
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-1">
+                <AksiBaris className="shrink-0">
                     {izin.ubah && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
+                        <TombolAksiBaris
+                            label={`Ubah perangkat ${item.nama}`}
+                            ikon={PencilIcon}
                             onClick={() => bukaUbah(item)}
-                        >
-                            Ubah
-                        </Button>
+                        />
                     )}
                     {izin.hapus && (
-                        <Button
-                            type="button"
+                        <TombolAksiBaris
+                            label={`Hapus perangkat ${item.nama}`}
+                            ikon={Trash2Icon}
                             variant="destructive-outline"
-                            size="sm"
                             onClick={() => setTargetHapus(item)}
-                        >
-                            Hapus
-                        </Button>
+                        />
                     )}
-                </div>
+                </AksiBaris>
             </li>
         );
     }

@@ -346,20 +346,23 @@ class StatistikService
     /**
      * Kejadian bulan berjalan menurut tanggal acuan, termasuk
      * penduduk yang kini tidak aktif lagi; peristiwa yang dibatalkan
-     * tidak dihitung.
+     * dan peristiwa penduduk yang sudah terhapus lunak tidak
+     * dihitung.
      *
      * @return list<array{kunci: string, jenis: string, label: string, jumlah: int}>
      */
     private function peristiwaBulanIni(Carbon $acuan): array
     {
         $terhitung = PeristiwaPenduduk::query()
-            ->whereNull('dibatalkan_pada')
-            ->whereBetween('tanggal', [
+            ->join('penduduk', 'penduduk.id', '=', 'peristiwa_penduduk.penduduk_id')
+            ->whereNull('penduduk.deleted_at')
+            ->whereNull('peristiwa_penduduk.dibatalkan_pada')
+            ->whereBetween('peristiwa_penduduk.tanggal', [
                 $acuan->copy()->startOfMonth()->format('Y-m-d'),
                 $acuan->copy()->endOfMonth()->format('Y-m-d'),
             ])
-            ->groupBy('jenis')
-            ->selectRaw('jenis, COUNT(*) as jumlah')
+            ->groupBy('peristiwa_penduduk.jenis')
+            ->selectRaw('peristiwa_penduduk.jenis, COUNT(*) as jumlah')
             ->pluck('jumlah', 'jenis');
 
         return array_map(fn (string $jenis): array => [

@@ -1,9 +1,11 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { Kolom } from '@/components/kolom-form';
 import { KontenNav } from '@/components/konten-nav';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import {
     Dialog,
@@ -273,30 +275,23 @@ export default function Kategori() {
                                             </span>
                                         </span>
                                     </span>
-                                    <span className="flex flex-wrap gap-1">
+                                    <AksiBaris className="justify-start">
                                         {izin.ubah && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
+                                            <TombolAksiBaris
+                                                label={`Ubah kategori ${item.nama}`}
+                                                ikon={PencilIcon}
                                                 onClick={() => mulaiUbah(item)}
-                                            >
-                                                Ubah
-                                            </Button>
+                                            />
                                         )}
                                         {izin.hapus && (
-                                            <Button
-                                                type="button"
+                                            <TombolAksiBaris
+                                                label={`Hapus kategori ${item.nama}`}
+                                                ikon={Trash2Icon}
                                                 variant="destructive-outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    setTargetHapus(item)
-                                                }
-                                            >
-                                                Hapus
-                                            </Button>
+                                                onClick={() => setTargetHapus(item)}
+                                            />
                                         )}
-                                    </span>
+                                    </AksiBaris>
                                 </li>
                             ),
                         )}

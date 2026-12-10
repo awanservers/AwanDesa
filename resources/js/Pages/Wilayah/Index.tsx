@@ -1,6 +1,8 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import {
@@ -165,30 +167,25 @@ export default function Index() {
         labelHapus: string,
     ) {
         return (
-            <div className="flex shrink-0 flex-wrap gap-1">
+            <AksiBaris className="shrink-0">
                 {izin.ubah && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
+                    <TombolAksiBaris
+                        label={`Ubah ${labelHapus}`}
+                        ikon={PencilIcon}
                         onClick={() => bukaUbah(jenis, id, nama, indukId)}
-                    >
-                        Ubah
-                    </Button>
+                    />
                 )}
                 {izin.hapus && (
-                    <Button
-                        type="button"
+                    <TombolAksiBaris
+                        label={`Hapus ${labelHapus}`}
+                        ikon={Trash2Icon}
                         variant="destructive-outline"
-                        size="sm"
                         onClick={() =>
                             setTargetHapus({ jenis, id, label: labelHapus })
                         }
-                    >
-                        Hapus
-                    </Button>
+                    />
                 )}
-            </div>
+            </AksiBaris>
         );
     }
 

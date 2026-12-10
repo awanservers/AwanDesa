@@ -52,6 +52,12 @@ class PeristiwaController extends Controller
                 'versi' => $penduduk->versi,
             ],
             'riwayat' => $riwayat->map(fn (PeristiwaPenduduk $p): array => $p->ringkas())->all(),
+            // Kelahiran hanya sekali: jangan tawarkan lagi bila
+            // peristiwa lahir yang berlaku sudah tercatat.
+            'sudah_lahir' => $riwayat->contains(
+                fn (PeristiwaPenduduk $p): bool => $p->jenis === 'lahir'
+                    && $p->dibatalkan_pada === null,
+            ),
             'adalah_kepala' => $adalahKepala,
             'calon_pengganti' => $calonPengganti,
             'wilayah' => OpsiWilayah::daftar(),

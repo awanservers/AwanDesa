@@ -1,7 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { DownloadIcon, PlusIcon, PrinterIcon } from 'lucide-react';
+import {
+    DownloadIcon,
+    EyeIcon,
+    PencilIcon,
+    PlusIcon,
+    PrinterIcon,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { BadgeKondisiAset, BadgeStatusAset } from '@/components/badge-aset';
 import { Kolom } from '@/components/kolom-form';
 import { buttonVariants, Button } from '@/components/ui/button';
@@ -113,8 +120,7 @@ function DaftarRingkasan({
                         <span className="min-w-0">
                             {item.label}
                             <span className="block text-xs text-muted-foreground tabular-nums">
-                                {item.jumlah_aset} aset · {item.total_unit}{' '}
-                                unit
+                                {`${item.jumlah_aset} aset · ${item.total_unit} unit`}
                             </span>
                         </span>
                         <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">
@@ -273,13 +279,10 @@ export default function Index() {
                             Total aset aktif
                         </h2>
                         <p className="mt-1 text-sm font-normal text-muted-foreground tabular-nums">
-                            Total nilai perolehan:{' '}
-                            {formatRupiah(ringkasan.total.total_nilai)}{' '}
-                            (harga saat diperoleh, bukan nilai sekarang)
+                            {`Total nilai perolehan: ${formatRupiah(ringkasan.total.total_nilai)} (harga saat diperoleh, bukan nilai sekarang)`}
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                            {ringkasan.total.jumlah_aset} aset tercatat ·{' '}
-                            {ringkasan.total.total_unit} unit
+                            {`${ringkasan.total.jumlah_aset} aset tercatat · ${ringkasan.total.total_unit} unit`}
                         </p>
                     </section>
                     <DaftarRingkasan
@@ -479,23 +482,17 @@ export default function Index() {
                                             {baris.nama}
                                         </Link>
                                         <span className="block text-sm font-normal text-muted-foreground tabular-nums">
-                                            {baris.kode} · {baris.jumlah}{' '}
-                                            {baris.satuan}
-                                            {baris.ada_foto && ' · berfoto'}
+                                            {`${baris.kode} · ${baris.jumlah} ${baris.satuan}${baris.ada_foto ? ' · berfoto' : ''}`}
                                         </span>
                                         <span className="block text-sm font-normal text-muted-foreground tabular-nums md:hidden">
-                                            {formatRupiah(
-                                                baris.nilai_perolehan,
-                                            )}
-                                            {baris.lokasi &&
-                                                ` · ${baris.lokasi}`}
+                                            {`${formatRupiah(baris.nilai_perolehan)}${baris.lokasi ? ` · ${baris.lokasi}` : ''}`}
                                         </span>
                                     </TableCell>
                                     <TableCell className="hidden whitespace-normal break-words md:table-cell">
                                         {baris.kategori_label}
                                     </TableCell>
                                     <TableCell className="hidden whitespace-normal tabular-nums lg:table-cell">
-                                        {baris.jumlah} {baris.satuan}
+                                        {`${baris.jumlah} ${baris.satuan}`}
                                     </TableCell>
                                     <TableCell>
                                         <BadgeKondisiAset
@@ -516,33 +513,20 @@ export default function Index() {
                                         />
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex justify-end gap-2">
-                                            {izin.ubah && (
-                                                // Di HP cukup Detail (Ubah
-                                                // ada di detail) agar
-                                                // tabel pas tanpa gulir.
-                                                <span className="hidden sm:block">
-                                                <Link
-                                                    href={`/admin/inventaris/${baris.id}/ubah`}
-                                                    className={buttonVariants({
-                                                        variant: 'outline',
-                                                        size: 'sm',
-                                                    })}
-                                                >
-                                                    Ubah
-                                                </Link>
-                                                </span>
-                                            )}
-                                            <Link
+                                        <AksiBaris>
+                                            <TombolAksiBaris
+                                                label={`Detail aset ${baris.nama}`}
+                                                ikon={EyeIcon}
                                                 href={`/admin/inventaris/${baris.id}`}
-                                                className={buttonVariants({
-                                                    variant: 'outline',
-                                                    size: 'sm',
-                                                })}
-                                            >
-                                                Detail
-                                            </Link>
-                                        </div>
+                                            />
+                                            {izin.ubah && (
+                                                <TombolAksiBaris
+                                                    label={`Ubah aset ${baris.nama}`}
+                                                    ikon={PencilIcon}
+                                                    href={`/admin/inventaris/${baris.id}/ubah`}
+                                                />
+                                            )}
+                                        </AksiBaris>
                                     </TableCell>
                                 </TableRow>
                             ))}
@@ -553,8 +537,7 @@ export default function Index() {
 
             {aset.total > 0 && (
                 <p className="mt-4 text-sm text-muted-foreground">
-                    Menampilkan {aset.data.length} dari {aset.total} aset,
-                    halaman {aset.current_page} dari {aset.last_page}.
+                    {`Menampilkan ${aset.data.length} dari ${aset.total} aset, halaman ${aset.current_page} dari ${aset.last_page}.`}
                 </p>
             )}
             <PaginationDariLaravel links={aset.links} className="mt-2" />

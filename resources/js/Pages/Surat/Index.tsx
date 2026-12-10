@@ -1,5 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { EyeIcon, PrinterIcon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 
 import {
     apakahTanggalIsoSah,
@@ -390,26 +393,18 @@ export default function Index() {
                                         </Badge>
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex flex-wrap justify-end gap-1">
-                                            <Link
+                                        <AksiBaris>
+                                            <TombolAksiBaris
+                                                label={`Detail surat ${baris.nomor_lengkap}`}
+                                                ikon={EyeIcon}
                                                 href={`/admin/surat/${baris.id}`}
-                                                className={buttonVariants({
-                                                    variant: 'outline',
-                                                    size: 'sm',
-                                                })}
-                                            >
-                                                Detail
-                                            </Link>
-                                            <Link
+                                            />
+                                            <TombolAksiBaris
+                                                label={`Cetak ulang surat ${baris.nomor_lengkap}`}
+                                                ikon={PrinterIcon}
                                                 href={`/admin/surat/${baris.id}/cetak?dari=arsip`}
-                                                className={buttonVariants({
-                                                    variant: 'outline',
-                                                    size: 'sm',
-                                                })}
-                                            >
-                                                Cetak Ulang
-                                            </Link>
-                                        </div>
+                                            />
+                                        </AksiBaris>
                                     </TableCell>
                                 </TableRow>
                             ))}

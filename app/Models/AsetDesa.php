@@ -47,7 +47,9 @@ class AsetDesa extends Model
      * terkunci 1. Kategori lain boleh massal (mis. kursi
      * semerk satu data dengan jumlah banyak).
      */
-    public const KATEGORI_SATUAN = ['elektronik', 'kendaraan'];
+    public const KATEGORI_SATUAN = [
+        'elektronik', 'kendaraan', 'tanah', 'bangunan',
+    ];
 
     public static function satuan(string $kategori): bool
     {

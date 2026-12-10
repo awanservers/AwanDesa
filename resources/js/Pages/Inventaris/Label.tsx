@@ -72,9 +72,10 @@ export default function Label() {
                     </Button>
                 </div>
                 <p className="mb-4 text-sm text-neutral-600 print:hidden">
-                    {aset.length} label. Tempel ke barang; memindai QR membuka
-                    detail aset di panel dan tetap wajib login berizin. Barang
-                    massal satu label kelompok.
+                    {`${aset.length} label. `}
+                    Tempel ke barang; memindai QR membuka detail aset di
+                    panel dan tetap wajib login berizin. Barang massal satu
+                    label kelompok.
                 </p>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3">
                     {aset.map((a) => (
@@ -102,9 +103,7 @@ export default function Label() {
                                     {a.nama}
                                 </p>
                                 <p className="text-xs text-neutral-600">
-                                    {a.kategori_label}
-                                    {a.jumlah > 1 &&
-                                        ` · ${a.jumlah} ${a.satuan} (kelompok)`}
+                                    {`${a.kategori_label}${a.jumlah > 1 ? ` · ${a.jumlah} ${a.satuan} (kelompok)` : ''}`}
                                 </p>
                             </div>
                         </div>

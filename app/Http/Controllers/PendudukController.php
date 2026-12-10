@@ -217,7 +217,9 @@ class PendudukController extends Controller
             403,
         );
         $q = trim((string) $request->query('q', ''));
-        $query = Keluarga::query()->with('kepalaKeluarga:id,nama');
+        $query = Keluarga::query()->with([
+            'kepalaKeluarga:id,nama', 'dusun:id,nama', 'rw:id,nama', 'rt:id,nama',
+        ]);
         if ($q !== '') {
             $cari = $q;
             $query->where(function (Builder $sub) use ($q, $cari): void {
@@ -231,12 +233,7 @@ class PendudukController extends Controller
 
         return response()->json(
             $query->orderBy('id')->limit(20)->get()
-                ->map(fn (Keluarga $k): array => [
-                    'id' => $k->id,
-                    'nomor_kk_masked' => Penduduk::samarkan($k->nomor_kk),
-                    'kepala' => $k->kepalaKeluarga?->nama,
-                    'alamat' => $k->alamat,
-                ])->all(),
+                ->map(fn (Keluarga $k): array => $this->ringkasKeluarga($k))->all(),
         );
     }
 
@@ -320,6 +317,15 @@ class PendudukController extends Controller
                 $terkunci->save();
 
                 $perubahan = $this->perubahanAudit($sebelum, $terkunci->getAttributes());
+                // Pindah KK, alamat, atau wilayah lewat ubah data
+                // tercatat di riwayat peristiwa (bukan hanya audit),
+                // agar perpindahan antar-KK terbaca di detail.
+                $riwayatId = $this->catatRiwayatDomisili(
+                    $request, $terkunci, $sebelum,
+                );
+                if ($riwayatId !== null) {
+                    $perubahan['riwayat_peristiwa_id'] = [null, $riwayatId];
+                }
                 if ($perubahan !== []) {
                     Audit::catat($request->user(), 'penduduk_diubah', $terkunci, $perubahan);
                 }
@@ -597,17 +603,37 @@ class PendudukController extends Controller
         if ($penduduk?->keluarga_id === null) {
             return null;
         }
-        $keluarga = Keluarga::query()->with('kepalaKeluarga:id,nama')
-            ->find($penduduk->keluarga_id);
+        $keluarga = Keluarga::query()->with([
+            'kepalaKeluarga:id,nama', 'dusun:id,nama', 'rw:id,nama', 'rt:id,nama',
+        ])->find($penduduk->keluarga_id);
         if ($keluarga === null) {
             return null;
         }
 
+        return $this->ringkasKeluarga($keluarga);
+    }
+
+    /**
+     * Ringkasan keluarga untuk pilihan formulir, termasuk wilayah dan
+     * alamat KK agar formulir penduduk dapat mengisi otomatis dan
+     * memperingatkan bila wilayah penduduk berbeda dari KK-nya.
+     *
+     * @return array<string, mixed>
+     */
+    private function ringkasKeluarga(Keluarga $keluarga): array
+    {
         return [
             'id' => $keluarga->id,
             'nomor_kk_masked' => Penduduk::samarkan($keluarga->nomor_kk),
             'kepala' => $keluarga->kepalaKeluarga?->nama,
             'alamat' => $keluarga->alamat,
+            'dusun_id' => $keluarga->dusun_id,
+            'rw_id' => $keluarga->rw_id,
+            'rt_id' => $keluarga->rt_id,
+            'dusun' => $keluarga->dusun?->nama,
+            'rw' => $keluarga->rw?->nama,
+            'rt' => $keluarga->rt?->nama,
+            'domisili_luar' => (bool) $keluarga->domisili_luar,
         ];
     }
 
@@ -730,6 +756,101 @@ class PendudukController extends Controller
         ]);
 
         return FotoPenduduk::simpan($request->file('foto'));
+    }
+
+    /**
+     * Catat perubahan keluarga/alamat/wilayah sebagai peristiwa
+     * perubahan data. Nilai tampil memakai label keluarga (KK
+     * tersamar) dan nama wilayah; nilai asli hanya privat untuk
+     * pemulihan pembatalan. Penduduk meninggal tidak diberi
+     * peristiwa baru; perubahannya tetap tercatat di audit.
+     *
+     * @param  array<string, mixed>  $sebelum
+     */
+    private function catatRiwayatDomisili(
+        Request $request, Penduduk $terkunci, array $sebelum,
+    ): ?int {
+        if ($terkunci->status_aktif === 'meninggal') {
+            return null;
+        }
+        $kolomDomisili = [
+            'keluarga_id', 'dusun_id', 'rw_id', 'rt_id', 'alamat',
+            'domisili_luar',
+        ];
+        $lama = [];
+        $baru = [];
+        $selisih = [];
+        foreach ($kolomDomisili as $kolom) {
+            $nilaiLama = $sebelum[$kolom] ?? null;
+            $nilaiBaru = $terkunci->{$kolom};
+            if ($kolom === 'domisili_luar') {
+                $nilaiLama = (bool) $nilaiLama;
+                $nilaiBaru = (bool) $nilaiBaru;
+            }
+            if ((string) ($nilaiLama ?? '') === (string) ($nilaiBaru ?? '')) {
+                continue;
+            }
+            $lama[$kolom] = $nilaiLama;
+            $baru[$kolom] = $nilaiBaru;
+            $selisih[$kolom] = [
+                $this->labelDomisili($kolom, $nilaiLama),
+                $this->labelDomisili($kolom, $nilaiBaru),
+            ];
+        }
+        if ($selisih === []) {
+            return null;
+        }
+
+        $peristiwa = PeristiwaPenduduk::create([
+            'penduduk_id' => $terkunci->id,
+            'keluarga_id' => $terkunci->keluarga_id,
+            'jenis' => 'perubahan_data',
+            'tanggal' => now('Asia/Jakarta')->format('Y-m-d'),
+            'keterangan' => 'Perubahan keluarga, alamat, atau wilayah lewat ubah data penduduk.',
+            'data' => ['perubahan' => $selisih],
+            'data_privat' => [
+                'perubahan' => ['lama' => $lama, 'baru' => $baru],
+            ],
+            'dicatat_oleh' => $request->user()?->id,
+            'versi' => 1,
+        ]);
+
+        return $peristiwa->id;
+    }
+
+    /** Label terbaca nilai domisili untuk riwayat; KK tersamar. */
+    private function labelDomisili(string $kolom, mixed $nilai): mixed
+    {
+        if ($nilai === null || $nilai === '') {
+            return $kolom === 'keluarga_id' ? 'Tanpa KK' : null;
+        }
+        if ($kolom === 'keluarga_id') {
+            $keluarga = Keluarga::query()
+                ->with('kepalaKeluarga:id,nama')->find((int) $nilai);
+            if ($keluarga === null) {
+                return 'Keluarga tidak ditemukan';
+            }
+            $kepala = $keluarga->kepalaKeluarga?->nama;
+            $kk = Penduduk::samarkan($keluarga->nomor_kk);
+
+            return 'Keluarga '.($kepala ?? 'tanpa kepala')
+                .($kk !== null ? " (KK {$kk})" : ' (tanpa nomor KK)');
+        }
+        $tabel = match ($kolom) {
+            'dusun_id' => 'dusun',
+            'rw_id' => 'rw',
+            'rt_id' => 'rt',
+            default => null,
+        };
+        if ($tabel !== null) {
+            return DB::table($tabel)->where('id', (int) $nilai)->value('nama')
+                ?? $nilai;
+        }
+        if ($kolom === 'domisili_luar') {
+            return $nilai ? 'Ya' : 'Tidak';
+        }
+
+        return $nilai;
     }
 
     /**

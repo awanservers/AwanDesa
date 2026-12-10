@@ -54,7 +54,14 @@ interface PilihanKeluarga {
     id: number;
     nomor_kk_masked: string | null;
     kepala: string | null;
+    dusun_id: number | null;
+    rw_id: number | null;
+    rt_id: number | null;
     alamat: string | null;
+    domisili_luar: boolean | null;
+    dusun: string | null;
+    rw: string | null;
+    rt: string | null;
 }
 
 interface FormProps {
@@ -176,6 +183,13 @@ export default function Form() {
     const [hasilKeluarga, setHasilKeluarga] = useState<PilihanKeluarga[]>([]);
     const [mencariKeluarga, setMencariKeluarga] = useState(false);
     const [galatCariKeluarga, setGalatCariKeluarga] = useState(false);
+    const formRef = useRef<HTMLFormElement>(null);
+
+    /* Ubah satu kolom sekaligus menghapus galat kolom itu. */
+    function ubah<K extends keyof DataForm>(kolom: K, nilai: DataForm[K]) {
+        form.setData(kolom as string, nilai);
+        form.clearErrors(kolom as string);
+    }
 
     /* Autocomplete keluarga ke server, nomor KK tetap tersamar. */
     useEffect(() => {
@@ -198,10 +212,72 @@ export default function Form() {
 
     function pilihKeluarga(item: PilihanKeluarga | null) {
         setKeluargaTerpilih(item);
-        form.setData('keluarga_id', item === null ? '' : String(item.id));
+        if (item === null) {
+            ubah('keluarga_id', '');
+        } else {
+            // Wilayah, alamat, dan domisili luar mengikuti keluarga
+            // KK terpilih; nilai keluarga yang kosong tidak menimpa
+            // isian operator.
+            form.setData({
+                ...form.data,
+                keluarga_id: String(item.id),
+                dusun_id:
+                    item.dusun_id === null
+                        ? form.data.dusun_id
+                        : String(item.dusun_id),
+                rw_id:
+                    item.rw_id === null ? form.data.rw_id : String(item.rw_id),
+                rt_id:
+                    item.rt_id === null ? form.data.rt_id : String(item.rt_id),
+                alamat: item.alamat ?? form.data.alamat,
+                domisili_luar: item.domisili_luar ?? form.data.domisili_luar,
+            });
+            form.clearErrors(
+                'keluarga_id',
+                'dusun_id',
+                'rw_id',
+                'rt_id',
+                'alamat',
+                'domisili_luar',
+            );
+        }
         setKataCariKeluarga('');
         setHasilKeluarga([]);
     }
+
+    /*
+     * Peringatan bila wilayah/alamat form berbeda dari keluarga KK
+     * terpilih, misalnya sesudah operator mengubahnya manual.
+     */
+    const bedaDariKeluarga = (() => {
+        if (
+            keluargaTerpilih === null ||
+            form.data.keluarga_id !== String(keluargaTerpilih.id)
+        ) {
+            return null;
+        }
+        const bedaWilayah =
+            (keluargaTerpilih.dusun_id !== null &&
+                form.data.dusun_id !== String(keluargaTerpilih.dusun_id)) ||
+            (keluargaTerpilih.rw_id !== null &&
+                form.data.rw_id !== String(keluargaTerpilih.rw_id)) ||
+            (keluargaTerpilih.rt_id !== null &&
+                form.data.rt_id !== String(keluargaTerpilih.rt_id));
+        const bedaAlamat =
+            keluargaTerpilih.alamat !== null &&
+            form.data.alamat.trim() !== keluargaTerpilih.alamat.trim();
+        if (!bedaWilayah && !bedaAlamat) {
+            return null;
+        }
+        const wilayahKeluarga = [
+            keluargaTerpilih.dusun ? `Dusun ${keluargaTerpilih.dusun}` : null,
+            keluargaTerpilih.rw ? `RW ${keluargaTerpilih.rw}` : null,
+            keluargaTerpilih.rt ? `RT ${keluargaTerpilih.rt}` : null,
+        ]
+            .filter(Boolean)
+            .join(', ');
+        return { bedaWilayah, bedaAlamat, wilayahKeluarga };
+    })();
 
     /*
      * Draf terikat akun dan versi data. NIK dan foto tidak disimpan;
@@ -312,6 +388,39 @@ export default function Form() {
                 if (galatBaru.versi) {
                     toast.error(galatBaru.versi);
                 }
+                // Gulir dan fokus ke galat pertama menurut urutan
+                // tampil di halaman, bukan urutan kunci dari server.
+                // Galat keluarga_id tampil di kolom cari_keluarga.
+                const idTujuan = new Set(
+                    Object.keys(galatBaru).map((kolom) =>
+                        kolom === 'keluarga_id' ? 'cari_keluarga' : kolom,
+                    ),
+                );
+                window.requestAnimationFrame(() => {
+                    const elemen = formRef.current
+                        ? Array.from(
+                              formRef.current.querySelectorAll<HTMLElement>(
+                                  '[id]',
+                              ),
+                          ).find((el) => idTujuan.has(el.id))
+                        : undefined;
+                    if (!elemen) {
+                        return;
+                    }
+                    elemen.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                    });
+                    if (
+                        elemen instanceof HTMLInputElement ||
+                        elemen instanceof HTMLSelectElement ||
+                        elemen instanceof HTMLTextAreaElement ||
+                        elemen instanceof HTMLButtonElement ||
+                        elemen.tabIndex >= 0
+                    ) {
+                        elemen.focus({ preventScroll: true });
+                    }
+                });
             },
         };
         if (penduduk) {
@@ -335,7 +444,12 @@ export default function Form() {
                 dan foto.
             </p>
 
-            <form onSubmit={kirim} noValidate className="mt-6 flex flex-col gap-6">
+            <form
+                ref={formRef}
+                onSubmit={kirim}
+                noValidate
+                className="mt-6 flex flex-col gap-6"
+            >
                 <section
                     aria-label="Identitas"
                     className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-6"
@@ -361,7 +475,7 @@ export default function Form() {
                                 readOnly={Boolean(penduduk)}
                                 value={form.data.nama}
                                 aria-invalid={Boolean(galat.nama)}
-                                onChange={(e) => form.setData('nama', e.target.value)}
+                                onChange={(e) => ubah('nama', e.target.value)}
                             />
                         </Kolom>
                         <Kolom
@@ -379,7 +493,7 @@ export default function Form() {
                                 value={form.data.nik}
                                 aria-invalid={Boolean(galat.nik)}
                                 onChange={(e) =>
-                                    form.setData(
+                                    ubah(
                                         'nik',
                                         e.target.value.replace(/\D/g, ''),
                                     )
@@ -397,7 +511,7 @@ export default function Form() {
                                 value={form.data.jenis_kelamin}
                                 aria-invalid={Boolean(galat.jenis_kelamin)}
                                 onChange={(e) =>
-                                    form.setData('jenis_kelamin', e.target.value)
+                                    ubah('jenis_kelamin', e.target.value)
                                 }
                             >
                                 <option value="">Pilih jenis kelamin</option>
@@ -432,7 +546,7 @@ export default function Form() {
                                     id="peristiwa_jenis"
                                     value={form.data.peristiwa_jenis}
                                     onChange={(e) =>
-                                        form.setData(
+                                        ubah(
                                             'peristiwa_jenis',
                                             e.target.value,
                                         )
@@ -467,7 +581,7 @@ export default function Form() {
                                             galat.peristiwa_tanggal,
                                         )}
                                         onChange={(iso) =>
-                                            form.setData(
+                                            ubah(
                                                 'peristiwa_tanggal',
                                                 iso,
                                             )
@@ -485,7 +599,7 @@ export default function Form() {
                                             id="peristiwa_asal"
                                             value={form.data.peristiwa_asal}
                                             onChange={(e) =>
-                                                form.setData(
+                                                ubah(
                                                     'peristiwa_asal',
                                                     e.target.value,
                                                 )
@@ -506,7 +620,7 @@ export default function Form() {
                                 value={form.data.tempat_lahir}
                                 aria-invalid={Boolean(galat.tempat_lahir)}
                                 onChange={(e) =>
-                                    form.setData('tempat_lahir', e.target.value)
+                                    ubah('tempat_lahir', e.target.value)
                                 }
                             />
                         </Kolom>
@@ -521,7 +635,7 @@ export default function Form() {
                                 value={form.data.tanggal_lahir}
                                 aria-invalid={Boolean(galat.tanggal_lahir)}
                                 onChange={(iso) =>
-                                    form.setData('tanggal_lahir', iso)
+                                    ubah('tanggal_lahir', iso)
                                 }
                             />
                         </Kolom>
@@ -546,7 +660,7 @@ export default function Form() {
                                     value={String(form.data[kolom])}
                                     aria-invalid={Boolean(galat[kolom])}
                                     onChange={(e) =>
-                                        form.setData(kolom, e.target.value)
+                                        ubah(kolom, e.target.value)
                                     }
                                 >
                                     <option value="">Pilih {label.toLowerCase()}</option>
@@ -570,7 +684,7 @@ export default function Form() {
                                     value={String(form.data[kolom])}
                                     aria-invalid={Boolean(galat[kolom])}
                                     onChange={(e) =>
-                                        form.setData(kolom, e.target.value)
+                                        ubah(kolom, e.target.value)
                                     }
                                 >
                                     <option value="">Tidak diisi</option>
@@ -601,9 +715,10 @@ export default function Form() {
                             wilayah={wilayah}
                             nilai={form.data}
                             galat={galat}
-                            onUbah={(nilai) =>
-                                form.setData({ ...form.data, ...nilai })
-                            }
+                            onUbah={(nilai) => {
+                                form.setData({ ...form.data, ...nilai });
+                                form.clearErrors('dusun_id', 'rw_id', 'rt_id');
+                            }}
                         />
                         <Kolom
                             id="cari_keluarga"
@@ -612,10 +727,14 @@ export default function Form() {
                             bantuan="Kosongkan bila belum terdaftar dalam KK."
                         >
                             {form.data.keluarga_id !== '' ? (
-                                <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border border-input px-3 py-2">
+                                <div
+                                    id="cari_keluarga"
+                                    tabIndex={-1}
+                                    className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border border-input px-3 py-2 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+                                >
                                     <span className="min-w-0 text-sm font-medium break-words">
                                         {keluargaTerpilih
-                                            ? `${keluargaTerpilih.nomor_kk_masked ?? 'Tanpa nomor KK'}${keluargaTerpilih.kepala ? `, kepala ${keluargaTerpilih.kepala}` : ''}${keluargaTerpilih.alamat ? `, ${keluargaTerpilih.alamat}` : ''}`
+                                            ? `${keluargaTerpilih.nomor_kk_masked ?? 'Tanpa nomor KK'}${keluargaTerpilih.kepala ? `, kepala ${keluargaTerpilih.kepala}` : ''}${keluargaTerpilih.alamat ? `, ${keluargaTerpilih.alamat}` : ''}${keluargaTerpilih.dusun ? `, Dusun ${keluargaTerpilih.dusun}` : ''}${keluargaTerpilih.rw ? ` RW ${keluargaTerpilih.rw}` : ''}${keluargaTerpilih.rt ? ` RT ${keluargaTerpilih.rt}` : ''}`
                                             : `Keluarga terpilih dari draf (id ${form.data.keluarga_id})`}
                                     </span>
                                     <Button
@@ -632,9 +751,10 @@ export default function Form() {
                                     <Input
                                         id="cari_keluarga"
                                         value={kataCariKeluarga}
-                                        onChange={(e) =>
-                                            setKataCariKeluarga(e.target.value)
-                                        }
+                                        onChange={(e) => {
+                                            setKataCariKeluarga(e.target.value);
+                                            form.clearErrors('keluarga_id');
+                                        }}
                                         placeholder="Ketik nama kepala atau alamat"
                                         aria-invalid={Boolean(galat.keluarga_id)}
                                     />
@@ -671,6 +791,9 @@ export default function Form() {
                                                         {item.nomor_kk_masked ?? 'Tanpa nomor KK'}
                                                         {item.kepala ? `, kepala ${item.kepala}` : ''}
                                                         {item.alamat ? `, ${item.alamat}` : ''}
+                                                        {item.dusun ? `, Dusun ${item.dusun}` : ''}
+                                                        {item.rw ? ` RW ${item.rw}` : ''}
+                                                        {item.rt ? ` RT ${item.rt}` : ''}
                                                     </button>
                                                 </li>
                                             ))}
@@ -683,10 +806,32 @@ export default function Form() {
                             <Input
                                 id="alamat"
                                 value={form.data.alamat}
-                                onChange={(e) => form.setData('alamat', e.target.value)}
+                                onChange={(e) => ubah('alamat', e.target.value)}
                             />
                         </Kolom>
                     </div>
+                    {bedaDariKeluarga && (
+                        <p
+                            role="status"
+                            className="mt-4 rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm"
+                        >
+                            Peringatan:{' '}
+                            {bedaDariKeluarga.bedaWilayah &&
+                            bedaDariKeluarga.bedaAlamat
+                                ? 'wilayah dan alamat'
+                                : bedaDariKeluarga.bedaWilayah
+                                  ? 'wilayah'
+                                  : 'alamat'}{' '}
+                            pada formulir berbeda dari keluarga KK terpilih
+                            {bedaDariKeluarga.wilayahKeluarga
+                                ? ` (${bedaDariKeluarga.wilayahKeluarga}${keluargaTerpilih?.alamat ? `, ${keluargaTerpilih.alamat}` : ''})`
+                                : keluargaTerpilih?.alamat
+                                  ? ` (${keluargaTerpilih.alamat})`
+                                  : ''}
+                            . Periksa kembali; data tetap dapat disimpan
+                            bila memang berbeda.
+                        </p>
+                    )}
                     <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-3">
                         {(
                             [
@@ -703,11 +848,12 @@ export default function Form() {
                                 className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"
                             >
                                 <input
+                                    id={kolom}
                                     type="checkbox"
                                     className="size-5 accent-primary"
                                     checked={Boolean(form.data[kolom])}
                                     onChange={(e) =>
-                                        form.setData(kolom, e.target.checked)
+                                        ubah(kolom, e.target.checked)
                                     }
                                 />
                                 {label}
@@ -726,14 +872,14 @@ export default function Form() {
                             <Input
                                 id="nama_ayah"
                                 value={form.data.nama_ayah}
-                                onChange={(e) => form.setData('nama_ayah', e.target.value)}
+                                onChange={(e) => ubah('nama_ayah', e.target.value)}
                             />
                         </Kolom>
                         <Kolom id="nama_ibu" label="Nama ibu (opsional)" galat={galat.nama_ibu}>
                             <Input
                                 id="nama_ibu"
                                 value={form.data.nama_ibu}
-                                onChange={(e) => form.setData('nama_ibu', e.target.value)}
+                                onChange={(e) => ubah('nama_ibu', e.target.value)}
                             />
                         </Kolom>
                         <Kolom id="telepon" label="Telepon (opsional)" galat={galat.telepon}>
@@ -742,7 +888,7 @@ export default function Form() {
                                 type="tel"
                                 value={form.data.telepon}
                                 aria-invalid={Boolean(galat.telepon)}
-                                onChange={(e) => form.setData('telepon', e.target.value)}
+                                onChange={(e) => ubah('telepon', e.target.value)}
                             />
                         </Kolom>
                         <div className="flex min-w-0 flex-col gap-2">
@@ -763,7 +909,7 @@ export default function Form() {
                                 ariaInvalid={Boolean(galat.foto)}
                                 teksKosong="Belum ada foto dipilih"
                                 onPilih={(berkas) =>
-                                    form.setData('foto', berkas)
+                                    ubah('foto', berkas)
                                 }
                             />
                             <p className="text-sm text-muted-foreground">
@@ -777,7 +923,7 @@ export default function Form() {
                                         className="size-5 accent-primary"
                                         checked={form.data.hapus_foto}
                                         onChange={(e) =>
-                                            form.setData(
+                                            ubah(
                                                 'hapus_foto',
                                                 e.target.checked,
                                             )

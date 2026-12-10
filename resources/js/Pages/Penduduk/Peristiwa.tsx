@@ -1,6 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { SquarePenIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { TombolAksiBaris } from '@/components/aksi-baris';
 import { InputTanggal } from '@/components/input-tanggal';
 import { Kolom, PilihanWilayah } from '@/components/kolom-form';
 import { DaftarRiwayat } from '@/components/riwayat-peristiwa';
@@ -11,6 +13,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { toast } from '@/components/ui/toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { cariServer } from '@/lib/cari-server';
+import { kunciDraf } from '@/lib/draf';
 import {
     LABEL_PERISTIWA,
     LABEL_STATUS_AKTIF,
@@ -30,6 +33,7 @@ interface PeristiwaProps {
         versi: number;
     };
     riwayat: RiwayatPeristiwa[];
+    sudah_lahir: boolean;
     adalah_kepala: boolean;
     calon_pengganti: { id: number; nama: string }[];
     wilayah: Dusun[];
@@ -183,19 +187,34 @@ function FormKoreksi({
 }
 
 export default function Peristiwa() {
-    const { penduduk, riwayat, adalah_kepala, calon_pengganti, wilayah, kategori, izin } =
-        usePage<PropsBersama & PeristiwaProps>().props;
+    const {
+        penduduk,
+        riwayat,
+        sudah_lahir,
+        adalah_kepala,
+        calon_pengganti,
+        wilayah,
+        kategori,
+        izin,
+        auth,
+    } = usePage<PropsBersama & PeristiwaProps>().props;
     const [koreksiId, setKoreksiId] = useState<number | null>(null);
-    const pilihanJenis = JENIS_PER_STATUS[penduduk.status_aktif] ?? [];
+    // Kelahiran hanya sekali: bila sudah tercatat lahir, jenis itu
+    // tidak ditawarkan lagi.
+    const pilihanJenis = (JENIS_PER_STATUS[penduduk.status_aktif] ?? []).filter(
+        (jenis) => jenis !== 'lahir' || !sudah_lahir,
+    );
+    const penggunaId = auth.user?.id ?? 0;
+    const kunci = kunciDraf('penduduk-peristiwa', penggunaId, penduduk.id);
 
     const hariIniLokal = () => {
         const kini = new Date();
         const dua = (n: number) => String(n).padStart(2, '0');
         return `${kini.getFullYear()}-${dua(kini.getMonth() + 1)}-${dua(kini.getDate())}`;
     };
-    const form = useForm({
-        // Default netral: operator memilih jenis dulu, bukan
-        // langsung "Pindah keluar" yang rawan tercatat keliru.
+    // Default netral: operator memilih jenis dulu, bukan langsung
+    // "Pindah keluar" yang rawan tercatat keliru.
+    const dataBersih = (versi: number) => ({
         jenis: '',
         tanggal: hariIniLokal(),
         keterangan: '',
@@ -210,15 +229,141 @@ export default function Peristiwa() {
         alamat: '',
         perubahan_kolom: 'nama',
         perubahan_nilai: '',
-        versi: penduduk.versi,
+        versi,
     });
+    const form = useForm(dataBersih(penduduk.versi));
     const galat = form.errors as Partial<Record<string, string>>;
     const jenis = form.data.jenis;
     const [kataCariKeluarga, setKataCariKeluarga] = useState('');
     const [hasilKeluarga, setHasilKeluarga] = useState<
-        { id: number; nomor_kk_masked: string | null; kepala: string | null; alamat: string | null }[]
+        { id: number; nomor_kk_masked: string | null; kepala: string | null; alamat: string | null; dusun_id: number | null; rw_id: number | null; rt_id: number | null }[]
     >([]);
     const [keluargaTujuan, setKeluargaTujuan] = useState<string | null>(null);
+    const [drafSiap, setDrafSiap] = useState(false);
+    const versiTerakhir = useRef(penduduk.versi);
+
+    /*
+     * Versi form selalu mengikuti props penduduk terbaru, misalnya
+     * sesudah peristiwa pertama tercatat dan halaman dimuat ulang
+     * sebagian oleh Inertia. Tanpa ini catatan kedua ditolak server
+     * sebagai data basi karena versi lama masih terkirim.
+     */
+    useEffect(() => {
+        if (versiTerakhir.current !== penduduk.versi) {
+            versiTerakhir.current = penduduk.versi;
+            form.setData('versi', penduduk.versi);
+            form.setDefaults('versi', penduduk.versi);
+        }
+        // form dari Inertia stabil untuk setData/setDefaults.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [penduduk.versi]);
+
+    /*
+     * Draf isian peristiwa terikat akun dan penduduk, dimuat kembali
+     * dengan versi penduduk TERKINI (versi lama di draf tidak pernah
+     * dipakai). Nilai perubahan NIK tidak disimpan ke draf.
+     */
+    useEffect(() => {
+        try {
+            const mentah = window.localStorage.getItem(kunci);
+            if (mentah) {
+                const draf = JSON.parse(mentah) as {
+                    pengguna_id?: number;
+                    data?: Record<string, unknown>;
+                    keluarga_tujuan?: string | null;
+                };
+                if (
+                    draf.pengguna_id === penggunaId &&
+                    draf.data &&
+                    typeof draf.data === 'object'
+                ) {
+                    const bersih = dataBersih(penduduk.versi);
+                    for (const [kolom, nilai] of Object.entries(draf.data)) {
+                        if (
+                            kolom in bersih &&
+                            kolom !== 'versi' &&
+                            typeof nilai === 'string'
+                        ) {
+                            (bersih as unknown as Record<string, string>)[kolom] = nilai;
+                        }
+                    }
+                    // Jenis yang sudah tidak ditawarkan (mis. kelahiran
+                    // yang ternyata sudah tercatat) tidak dimuat kembali.
+                    if (
+                        bersih.jenis !== '' &&
+                        !pilihanJenis.includes(bersih.jenis)
+                    ) {
+                        bersih.jenis = '';
+                    }
+                    if (bersih.perubahan_kolom === 'nik') {
+                        bersih.perubahan_nilai = '';
+                    }
+                    form.setData(bersih);
+                    if (typeof draf.keluarga_tujuan === 'string') {
+                        setKeluargaTujuan(draf.keluarga_tujuan);
+                    }
+                    toast.info('Draf isian peristiwa sebelumnya dimuat.');
+                } else {
+                    window.localStorage.removeItem(kunci);
+                }
+            }
+        } catch {
+            window.localStorage.removeItem(kunci);
+        }
+        setDrafSiap(true);
+        // Hanya sekali saat halaman dibuka.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!drafSiap) {
+            return;
+        }
+        const { versi: _versi, ...isi } = form.data;
+        const adaIsi =
+            isi.jenis !== '' ||
+            isi.keterangan !== '' ||
+            isi.tujuan !== '' ||
+            isi.asal !== '' ||
+            isi.sebab !== '' ||
+            isi.kepala_pengganti_id !== '' ||
+            isi.keluarga_id !== '' ||
+            isi.dusun_id !== '' ||
+            isi.rw_id !== '' ||
+            isi.rt_id !== '' ||
+            isi.alamat !== '' ||
+            isi.perubahan_kolom !== 'nama' ||
+            isi.perubahan_nilai !== '' ||
+            isi.tanggal !== hariIniLokal();
+        try {
+            if (!adaIsi) {
+                // Form bersih (termasuk sesudah sukses) tidak menyisakan
+                // draf kosong yang termuat lagi nanti.
+                window.localStorage.removeItem(kunci);
+                return;
+            }
+            window.localStorage.setItem(
+                kunci,
+                JSON.stringify({
+                    pengguna_id: penggunaId,
+                    data: {
+                        ...isi,
+                        // NIK baru tidak pernah masuk draf lokal.
+                        perubahan_nilai:
+                            isi.perubahan_kolom === 'nik'
+                                ? ''
+                                : isi.perubahan_nilai,
+                    },
+                    keluarga_tujuan: keluargaTujuan,
+                }),
+            );
+        } catch {
+            // Penyimpanan lokal penuh atau tidak tersedia; formulir
+            // tetap dapat dikirim tanpa draf.
+        }
+        // hariIniLokal murni dari tanggal sistem.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [form.data, keluargaTujuan, drafSiap, kunci, penggunaId]);
 
     useEffect(() => {
         if (kataCariKeluarga.trim() === '') {
@@ -231,6 +376,9 @@ export default function Peristiwa() {
                 nomor_kk_masked: string | null;
                 kepala: string | null;
                 alamat: string | null;
+                dusun_id: number | null;
+                rw_id: number | null;
+                rt_id: number | null;
             }>(
                 `/admin/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
             )
@@ -259,29 +407,20 @@ export default function Peristiwa() {
             onSuccess: (page) => {
                 toast.success('Peristiwa berhasil dicatat.');
                 // Form kembali bersih dan netral untuk catatan
-                // berikutnya, dengan versi penduduk terbaru dari
-                // server agar tidak ditolak sebagai data basi.
+                // berikutnya. Data bersih ditulis eksplisit dengan
+                // versi penduduk terbaru dari server (bukan reset ke
+                // defaults lama) agar catatan berikutnya tidak ditolak
+                // sebagai data basi; efek sinkron props menjaga versi
+                // tetap sama sesudahnya.
                 const versiBaru = (
                     page.props.penduduk as { versi?: number } | undefined
                 )?.versi;
-                form.setDefaults({
-                    jenis: '',
-                    tanggal: hariIniLokal(),
-                    keterangan: '',
-                    tujuan: '',
-                    asal: '',
-                    sebab: '',
-                    kepala_pengganti_id: '',
-                    keluarga_id: '',
-                    dusun_id: '',
-                    rw_id: '',
-                    rt_id: '',
-                    alamat: '',
-                    perubahan_kolom: 'nama',
-                    perubahan_nilai: '',
-                    versi: versiBaru ?? penduduk.versi,
-                });
-                form.resetAndClearErrors();
+                const bersih = dataBersih(versiBaru ?? form.data.versi + 1);
+                versiTerakhir.current = bersih.versi;
+                form.setDefaults(bersih);
+                form.setData(bersih);
+                form.clearErrors();
+                window.localStorage.removeItem(kunci);
                 setKataCariKeluarga('');
                 setHasilKeluarga([]);
                 setKeluargaTujuan(null);
@@ -426,10 +565,17 @@ export default function Peristiwa() {
                                                         type="button"
                                                         className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-muted"
                                                         onClick={() => {
-                                                            form.setData(
-                                                                'keluarga_id',
-                                                                String(item.id),
-                                                            );
+                                                            // Wilayah dan alamat
+                                                            // mengikuti KK tujuan
+                                                            // agar tidak timpang.
+                                                            form.setData({
+                                                                ...form.data,
+                                                                keluarga_id: String(item.id),
+                                                                dusun_id: item.dusun_id === null ? form.data.dusun_id : String(item.dusun_id),
+                                                                rw_id: item.rw_id === null ? form.data.rw_id : String(item.rw_id),
+                                                                rt_id: item.rt_id === null ? form.data.rt_id : String(item.rt_id),
+                                                                alamat: item.alamat ?? form.data.alamat,
+                                                            });
                                                             setKeluargaTujuan(
                                                                 `Keluarga ${item.kepala ?? 'tanpa kepala'}${item.alamat ? `, ${item.alamat}` : ''}`,
                                                             );
@@ -707,15 +853,12 @@ export default function Peristiwa() {
                                           onTutup={() => setKoreksiId(null)}
                                       />
                                   ) : (
-                                      <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
+                                      <TombolAksiBaris
+                                          label={`Koreksi peristiwa ${item.label} ${penduduk.nama}`}
+                                          ikon={SquarePenIcon}
                                           className="mt-2"
                                           onClick={() => setKoreksiId(item.id)}
-                                      >
-                                          Koreksi
-                                      </Button>
+                                      />
                                   )
                             : undefined
                     }

@@ -400,6 +400,8 @@ class InventarisPanelTest extends TestCase
             [['kategori' => 'ngawur'], 'kategori'],
             [['kategori' => 'elektronik', 'jumlah' => 3], 'jumlah'],
             [['kategori' => 'kendaraan', 'jumlah' => 2], 'jumlah'],
+            [['kategori' => 'tanah', 'jumlah' => 2, 'satuan' => 'bidang'], 'jumlah'],
+            [['kategori' => 'bangunan', 'jumlah' => 2], 'jumlah'],
             [['kategori' => ''], 'kategori'],
             [['kondisi' => 'hancur'], 'kondisi'],
             [['jumlah' => 0], 'jumlah'],

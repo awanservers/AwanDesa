@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { KontenNav } from '@/components/konten-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -202,29 +204,23 @@ export default function Index() {
                                 >
                                     {item.mendatang ? 'Mendatang' : 'Lampau'}
                                 </Badge>
-                                <span className="flex flex-wrap gap-1">
+                                <AksiBaris className="justify-start">
                                     {izin.ubah && (
-                                        <Link
+                                        <TombolAksiBaris
+                                            label={`Ubah agenda ${item.judul}`}
+                                            ikon={PencilIcon}
                                             href={`/admin/konten/agenda/${item.id}/ubah`}
-                                            className={buttonVariants({
-                                                variant: 'outline',
-                                                size: 'sm',
-                                            })}
-                                        >
-                                            Ubah
-                                        </Link>
+                                        />
                                     )}
                                     {izin.hapus && (
-                                        <Button
-                                            type="button"
+                                        <TombolAksiBaris
+                                            label={`Hapus agenda ${item.judul}`}
+                                            ikon={Trash2Icon}
                                             variant="destructive-outline"
-                                            size="sm"
                                             onClick={() => setTargetHapus(item)}
-                                        >
-                                            Hapus
-                                        </Button>
+                                        />
                                     )}
-                                </span>
+                                </AksiBaris>
                             </li>
                         ))}
                     </ul>

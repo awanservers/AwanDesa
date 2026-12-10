@@ -39,7 +39,7 @@ class PengaturanDesaFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'terpasang_at' => now(),
-            'versi_terpasang' => '0.5.2',
+            'versi_terpasang' => '0.5.3',
         ]);
     }
 }

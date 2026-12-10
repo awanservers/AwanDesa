@@ -1,6 +1,13 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import {
+    BanIcon,
+    CircleCheckIcon,
+    PencilIcon,
+    Trash2Icon,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { TombolAksiBaris } from '@/components/aksi-baris';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -225,7 +232,7 @@ export default function KategoriMaster() {
                                         // kedua dengan kolom yang sama.
                                         className={
                                             izin.ubah
-                                                ? 'grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_5rem_16rem]'
+                                                ? 'grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem]'
                                                 : 'grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 gap-y-2 px-3 py-2'
                                         }
                                     >
@@ -252,70 +259,43 @@ export default function KategoriMaster() {
                                                 : 'Nonaktif'}
                                         </Badge>
                                         {izin.ubah && (
-                                            <span className="col-span-2 grid grid-cols-[4rem_7.25rem_4.25rem] gap-1 sm:col-span-1">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="w-full"
-                                                    onClick={() =>
-                                                        bukaUbah(grup, kategori)
-                                                    }
-                                                >
-                                                    Ubah
-                                                </Button>
+                                            <span className="col-span-2 grid grid-cols-[2.5rem_2.5rem_2.5rem] gap-1 sm:col-span-1">
+                                                <TombolAksiBaris
+                                                    label={`Ubah kategori ${kategori.nama}`}
+                                                    ikon={PencilIcon}
+                                                    onClick={() => bukaUbah(grup, kategori)}
+                                                />
                                                 {kategori.aktif ? (
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="w-full"
+                                                    <TombolAksiBaris
+                                                        label={`Nonaktifkan kategori ${kategori.nama}`}
+                                                        ikon={BanIcon}
                                                         onClick={() =>
-                                                            setTargetKonfirmasi(
-                                                                {
-                                                                    aksi: 'nonaktifkan',
-                                                                    kategori,
-                                                                },
-                                                            )
-                                                        }
-                                                    >
-                                                        Nonaktifkan
-                                                    </Button>
-                                                ) : (
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="w-full"
-                                                        disabled={memproses}
-                                                        onClick={() =>
-                                                            ubahAktif(
+                                                            setTargetKonfirmasi({
+                                                                aksi: 'nonaktifkan',
                                                                 kategori,
-                                                                true,
-                                                            )
+                                                            })
                                                         }
-                                                    >
-                                                        Aktifkan
-                                                    </Button>
+                                                    />
+                                                ) : (
+                                                    <TombolAksiBaris
+                                                        label={`Aktifkan kategori ${kategori.nama}`}
+                                                        ikon={CircleCheckIcon}
+                                                        disabled={memproses}
+                                                        onClick={() => ubahAktif(kategori, true)}
+                                                    />
                                                 )}
-                                                {kategori.jumlah_terpakai ===
-                                                0 ? (
-                                                    <Button
-                                                        type="button"
+                                                {kategori.jumlah_terpakai === 0 ? (
+                                                    <TombolAksiBaris
+                                                        label={`Hapus kategori ${kategori.nama}`}
+                                                        ikon={Trash2Icon}
                                                         variant="destructive-outline"
-                                                        size="sm"
-                                                        className="w-full"
                                                         onClick={() =>
-                                                            setTargetKonfirmasi(
-                                                                {
-                                                                    aksi: 'hapus',
-                                                                    kategori,
-                                                                },
-                                                            )
+                                                            setTargetKonfirmasi({
+                                                                aksi: 'hapus',
+                                                                kategori,
+                                                            })
                                                         }
-                                                    >
-                                                        Hapus
-                                                    </Button>
+                                                    />
                                                 ) : (
                                                     // Slot kosong: tanpa Hapus,
                                                     // kolom lain tidak bergeser.

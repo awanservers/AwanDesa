@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { DialogHapus } from '@/components/dialog-hapus';
 import { Kolom, PilihanWilayah } from '@/components/kolom-form';
 import { Badge } from '@/components/ui/badge';
@@ -255,41 +257,31 @@ export default function Index() {
                                     </TableCell>
                                     <TableCell>{baris.jumlah_anggota} orang</TableCell>
                                     <TableCell>
-                                        <div className="flex flex-wrap justify-end gap-1">
-                                            <Link
+                                        <AksiBaris>
+                                            <TombolAksiBaris
+                                                label={`Detail keluarga ${baris.kepala ?? 'belum ditentukan'}`}
+                                                ikon={EyeIcon}
                                                 href={`/admin/keluarga/${baris.id}`}
-                                                className={buttonVariants({
-                                                    variant: 'outline',
-                                                    size: 'sm',
-                                                })}
-                                            >
-                                                Detail
-                                            </Link>
+                                            />
                                             {izin.ubah && (
-                                                <Link
+                                                <TombolAksiBaris
+                                                    label={`Ubah keluarga ${baris.kepala ?? 'belum ditentukan'}`}
+                                                    ikon={PencilIcon}
                                                     href={`/admin/keluarga/${baris.id}/ubah`}
-                                                    className={buttonVariants({
-                                                        variant: 'outline',
-                                                        size: 'sm',
-                                                    })}
-                                                >
-                                                    Ubah
-                                                </Link>
+                                                />
                                             )}
                                             {izin.hapus && (
-                                                <Button
-                                                    type="button"
+                                                <TombolAksiBaris
+                                                    label={`Hapus keluarga ${baris.kepala ?? 'belum ditentukan'}`}
+                                                    ikon={Trash2Icon}
                                                     variant="destructive-outline"
-                                                    size="sm"
                                                     onClick={() => {
                                                         setGalatHapus(undefined);
                                                         setTargetHapus(baris);
                                                     }}
-                                                >
-                                                    Hapus
-                                                </Button>
+                                                />
                                             )}
-                                        </div>
+                                        </AksiBaris>
                                     </TableCell>
                                 </TableRow>
                             ))}

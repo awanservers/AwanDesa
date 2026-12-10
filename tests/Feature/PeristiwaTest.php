@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Dusun;
 use App\Models\Keluarga;
 use App\Models\Penduduk;
 use App\Models\PeristiwaPenduduk;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Models\User;
 use App\Services\PeristiwaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -96,6 +99,81 @@ class PeristiwaTest extends TestCase
         $this->assertSame($keluarga->id, $segar->keluarga_id);
         $this->assertSame($keluarga->id, $peristiwa->keluarga_id);
         $this->assertSame(2, PeristiwaPenduduk::where('penduduk_id', $p->id)->count());
+    }
+
+    public function test_pindah_datang_rincian_tampil_memuat_selisih_domisili_terbaca(): void
+    {
+        $dusunLama = Dusun::factory()->create(['nama' => 'Krajan Lama']);
+        $rwLama = Rw::factory()->create(['dusun_id' => $dusunLama->id, 'nama' => '001']);
+        $rtLama = Rt::factory()->create(['rw_id' => $rwLama->id, 'nama' => '002']);
+        $dusunBaru = Dusun::factory()->create(['nama' => 'Krajan Baru']);
+        $rwBaru = Rw::factory()->create(['dusun_id' => $dusunBaru->id, 'nama' => '003']);
+        $rtBaru = Rt::factory()->create(['rw_id' => $rwBaru->id, 'nama' => '004']);
+
+        $keluargaLama = Keluarga::factory()->create(['nomor_kk' => '3201010101800001']);
+        $kepalaLama = Penduduk::factory()->create([
+            'keluarga_id' => $keluargaLama->id, 'nama' => 'Kepala Lama',
+        ]);
+        $keluargaLama->update(['kepala_keluarga_id' => $kepalaLama->id]);
+        $keluargaBaru = Keluarga::factory()->create(['nomor_kk' => '3201020202800002']);
+        $kepalaBaru = Penduduk::factory()->create([
+            'keluarga_id' => $keluargaBaru->id, 'nama' => 'Kepala Baru',
+        ]);
+        $keluargaBaru->update(['kepala_keluarga_id' => $kepalaBaru->id]);
+
+        $p = Penduduk::factory()->create([
+            'keluarga_id' => $keluargaLama->id,
+            'dusun_id' => $dusunLama->id, 'rw_id' => $rwLama->id,
+            'rt_id' => $rtLama->id, 'alamat' => 'Jalan Lama 1',
+            'domisili_luar' => true,
+        ]);
+        $this->layanan()->catat($p, 'pindah_keluar', now()->subDays(30), ['tujuan' => 'Kota']);
+        $peristiwa = $this->layanan()->catat($p, 'pindah_datang', now(), [
+            'asal' => 'Kota',
+            'keluarga_id' => $keluargaBaru->id,
+            'dusun_id' => $dusunBaru->id, 'rw_id' => $rwBaru->id,
+            'rt_id' => $rtBaru->id, 'alamat' => 'Jalan Baru 2',
+            'domisili_luar' => false,
+        ]);
+
+        // Selisih terbaca ada di data tampil, bukan hanya data privat.
+        $this->assertSame([
+            'keluarga_id' => [
+                'Keluarga Kepala Lama (KK 320101******0001)',
+                'Keluarga Kepala Baru (KK 320102******0002)',
+            ],
+            'dusun_id' => ['Krajan Lama', 'Krajan Baru'],
+            'rw_id' => ['001', '003'],
+            'rt_id' => ['002', '004'],
+            'alamat' => ['Jalan Lama 1', 'Jalan Baru 2'],
+            'domisili_luar' => [true, false],
+        ], $peristiwa->data['domisili'] ?? null);
+        $tampil = json_encode($peristiwa->ringkas());
+        $this->assertStringNotContainsString('3201010101800001', $tampil);
+        $this->assertStringNotContainsString('3201020202800002', $tampil);
+        // Nilai asli tetap privat untuk pemulihan pembatalan.
+        $this->assertSame($keluargaLama->id, $peristiwa->data_privat['domisili']['lama']['keluarga_id']);
+        $this->assertSame($keluargaBaru->id, $peristiwa->data_privat['domisili']['baru']['keluarga_id']);
+
+        // Hanya kolom yang berubah yang tampil; lepas KK terbaca Tanpa KK.
+        $q = Penduduk::factory()->create([
+            'keluarga_id' => $keluargaBaru->id,
+            'dusun_id' => $dusunBaru->id, 'rw_id' => $rwBaru->id,
+            'rt_id' => $rtBaru->id, 'alamat' => 'Jalan Baru 2',
+            'domisili_luar' => false,
+        ]);
+        $this->layanan()->catat($q, 'pindah_keluar', now()->subDays(10), ['tujuan' => 'Kota']);
+        $lepasKk = $this->layanan()->catat($q, 'pindah_datang', now(), [
+            'keluarga_id' => null,
+            'dusun_id' => $dusunBaru->id, 'rw_id' => $rwBaru->id,
+            'rt_id' => $rtBaru->id, 'alamat' => 'Jalan Baru 2',
+            'domisili_luar' => false,
+        ]);
+        $this->assertSame([
+            'keluarga_id' => [
+                'Keluarga Kepala Baru (KK 320102******0002)', 'Tanpa KK',
+            ],
+        ], $lepasKk->data['domisili'] ?? null);
     }
 
     public function test_pindah_datang_saat_masih_aktif_ditolak(): void
@@ -189,6 +267,41 @@ class PeristiwaTest extends TestCase
         }
         $this->layanan()->catat($p, 'meninggal', now(), ['versi' => $p->versi]);
         $this->assertSame($p->versi + 1, $p->fresh()->versi);
+    }
+
+    public function test_http_peristiwa_berurutan_versi_baru_dan_sudah_lahir(): void
+    {
+        $this->withoutVite();
+        $admin = User::factory()->admin()->create();
+        $p = Penduduk::factory()->create([
+            'tanggal_lahir' => now()->subYears(30)->format('Y-m-d'),
+        ]);
+
+        $this->actingAs($admin)->get("/admin/penduduk/{$p->id}/peristiwa")
+            ->assertInertia(fn ($page) => $page->where('sudah_lahir', false));
+
+        // Catatan pertama menaikkan versi; halaman sesudahnya
+        // mengirim versi baru itu untuk catatan kedua di halaman sama.
+        $this->actingAs($admin)->post("/admin/penduduk/{$p->id}/peristiwa", [
+            'jenis' => 'lahir',
+            'tanggal' => $p->tanggal_lahir->format('Y-m-d'),
+            'versi' => $p->versi,
+        ])->assertSessionHasNoErrors();
+        $versiBaru = $p->fresh()->versi;
+        $this->assertSame($p->versi + 1, $versiBaru);
+
+        $this->actingAs($admin)->get("/admin/penduduk/{$p->id}/peristiwa")
+            ->assertInertia(fn ($page) => $page
+                ->where('sudah_lahir', true)
+                ->where('penduduk.versi', $versiBaru));
+
+        $this->actingAs($admin)->post("/admin/penduduk/{$p->id}/peristiwa", [
+            'jenis' => 'pindah_keluar',
+            'tanggal' => now()->format('Y-m-d'),
+            'tujuan' => 'Kota Sebelah',
+            'versi' => $versiBaru,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('pindah', $p->fresh()->status_aktif);
     }
 
     public function test_riwayat_tidak_bisa_dihapus_dan_koreksi_wajib_alasan(): void
