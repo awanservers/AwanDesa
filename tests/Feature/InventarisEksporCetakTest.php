@@ -82,7 +82,7 @@ class InventarisEksporCetakTest extends TestCase
             'Alasan Penghapusan', 'Tanggal Penghapusan', 'Keterangan',
         ], $baris[0]);
         $this->assertSame([
-            'AST-001', 'Laptop kantor desa', 'Peralatan', '2', 'unit',
+            'AST-001', 'Laptop kantor desa', 'Peralatan & mebel (massal)', '2', 'unit',
             'Rusak ringan', 'Kantor desa', 'Sekretaris Desa', '2024',
             'APBDes', '15000000', 'Aktif', '', '',
             'Untuk pelayanan administrasi.',
@@ -344,7 +344,7 @@ class InventarisEksporCetakTest extends TestCase
                 ->has('aset', 2)
                 ->where('aset.0.kode', 'AST-002')
                 ->where('aset.1.kode', 'AST-001')
-                ->where('aset.1.kategori_label', 'Peralatan')
+                ->where('aset.1.kategori_label', 'Peralatan & mebel (massal)')
                 ->where('aset.1.kondisi_label', 'Baik')
                 ->where('total.jumlah_aset', 2)
                 ->where('total.total_unit', 3)

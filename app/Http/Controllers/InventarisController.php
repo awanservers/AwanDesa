@@ -724,6 +724,12 @@ class InventarisController extends Controller
             'jumlah' => [
                 'required', $bilanganBulat('Jumlah'),
                 'integer', 'min:1', 'max:1000000',
+                function (string $atribut, mixed $nilai, Closure $gagal) use ($input): void {
+                    $kategori = (string) ($input['kategori'] ?? '');
+                    if (AsetDesa::satuan($kategori) && (int) $nilai !== 1) {
+                        $gagal('Peralatan elektronik dan kendaraan dicatat satu data satu barang dengan kode inventaris sendiri, jadi jumlahnya harus 1. Barang massal seperti kursi atau meja pakai kategori Peralatan & mebel.');
+                    }
+                },
             ],
             'satuan' => ['required', 'string', 'max:30'],
             'kondisi' => [

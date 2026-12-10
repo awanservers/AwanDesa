@@ -36,9 +36,23 @@ class AsetDesa extends Model
         'tanah' => 'Tanah',
         'bangunan' => 'Bangunan',
         'kendaraan' => 'Kendaraan',
-        'peralatan' => 'Peralatan',
+        'elektronik' => 'Peralatan elektronik',
+        'peralatan' => 'Peralatan & mebel (massal)',
         'lainnya' => 'Lainnya',
     ];
+
+    /**
+     * Kategori satu data satu barang: tiap barang punya kode
+     * inventaris sendiri (mis. 3 laptop = 3 data), jumlah
+     * terkunci 1. Kategori lain boleh massal (mis. kursi
+     * semerk satu data dengan jumlah banyak).
+     */
+    public const KATEGORI_SATUAN = ['elektronik', 'kendaraan'];
+
+    public static function satuan(string $kategori): bool
+    {
+        return in_array($kategori, self::KATEGORI_SATUAN, true);
+    }
 
     /** Slug kondisi => label tampil. */
     public const KONDISI = [

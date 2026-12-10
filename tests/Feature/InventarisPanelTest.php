@@ -187,10 +187,10 @@ class InventarisPanelTest extends TestCase
                 ->where('ringkasan.total.jumlah_aset', 3)
                 ->where('ringkasan.total.total_unit', 4)
                 ->where('ringkasan.total.total_nilai', 518000000)
-                ->where('ringkasan.kategori.3.nilai', 'peralatan')
-                ->where('ringkasan.kategori.3.jumlah_aset', 2)
-                ->where('ringkasan.kategori.3.total_unit', 3)
-                ->where('ringkasan.kategori.3.total_nilai', 18000000)
+                ->where('ringkasan.kategori.4.nilai', 'peralatan')
+                ->where('ringkasan.kategori.4.jumlah_aset', 2)
+                ->where('ringkasan.kategori.4.total_unit', 3)
+                ->where('ringkasan.kategori.4.total_nilai', 18000000)
                 ->where('ringkasan.kategori.0.nilai', 'tanah')
                 ->where('ringkasan.kategori.0.total_nilai', 500000000)
                 ->where('ringkasan.kondisi.0.nilai', 'baik')
@@ -337,6 +337,27 @@ class InventarisPanelTest extends TestCase
         $this->assertDatabaseHas('aset_desa', ['kode' => '01.03.01/2024']);
     }
 
+    public function test_elektronik_satu_barang_massal_boleh_banyak(): void
+    {
+        $this->withoutVite();
+        $pengelola = $this->pengelola();
+        // 3 laptop = 3 data berkode sendiri, nilai masing-masing.
+        foreach (['LAP-001', 'LAP-002', 'LAP-003'] as $kode) {
+            $this->actingAs($pengelola)->post('/admin/inventaris', $this->muatan([
+                'kode' => $kode, 'nama' => 'Laptop kantor',
+                'kategori' => 'elektronik', 'jumlah' => 1,
+                'nilai_perolehan' => 7000000,
+            ]))->assertSessionHasNoErrors();
+        }
+        // Kursi massal semerk boleh satu data jumlah banyak.
+        $this->actingAs($pengelola)->post('/admin/inventaris', $this->muatan([
+            'kode' => 'KRS-001', 'nama' => 'Kursi plastik',
+            'kategori' => 'peralatan', 'jumlah' => 50, 'satuan' => 'buah',
+            'nilai_perolehan' => 2500000,
+        ]))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('aset_desa', 4);
+    }
+
     public function test_validasi_ketat_form_tambah(): void
     {
         $this->withoutVite();
@@ -344,7 +365,9 @@ class InventarisPanelTest extends TestCase
         $kasus = [
             [['nama' => ''], 'nama'],
             [['nama' => str_repeat('a', 201)], 'nama'],
-            [['kategori' => 'elektronik'], 'kategori'],
+            [['kategori' => 'ngawur'], 'kategori'],
+            [['kategori' => 'elektronik', 'jumlah' => 3], 'jumlah'],
+            [['kategori' => 'kendaraan', 'jumlah' => 2], 'jumlah'],
             [['kategori' => ''], 'kategori'],
             [['kondisi' => 'hancur'], 'kondisi'],
             [['jumlah' => 0], 'jumlah'],
@@ -394,7 +417,7 @@ class InventarisPanelTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Inventaris/Form')
                 ->where('aset', null)
-                ->has('kategori', 5)
+                ->has('kategori', 6)
                 ->has('kondisi', 3));
         $this->actingAs($pengelola)->get("/admin/inventaris/{$aset->id}/ubah")
             ->assertOk()
