@@ -399,18 +399,29 @@ export default function Buat() {
         }
         setMencari(true);
         setGalatCari(false);
+        // Nomor urut permintaan: hasil kata lama yang datang
+        // belakangan tidak boleh menimpa hasil kata terbaru.
+        let masihBerlaku = true;
         const penunda = window.setTimeout(() => {
             cariServer<HasilCari>(
                 `/admin/surat/cari-penduduk?q=${encodeURIComponent(kata)}`,
             )
                 .then((hasil) => {
+                    if (!masihBerlaku) return;
                     setHasilCari(hasil);
                     setSudahCari(true);
                 })
-                .catch(() => setGalatCari(true))
-                .finally(() => setMencari(false));
+                .catch(() => {
+                    if (masihBerlaku) setGalatCari(true);
+                })
+                .finally(() => {
+                    if (masihBerlaku) setMencari(false);
+                });
         }, 300);
-        return () => window.clearTimeout(penunda);
+        return () => {
+            masihBerlaku = false;
+            window.clearTimeout(penunda);
+        };
     }, [kataCari, cobaCari]);
 
     function muatan(): Record<
@@ -621,11 +632,8 @@ export default function Buat() {
                         Buat Surat
                     </h1>
                     <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                        Tanggal surat terkunci hari ini, {tanggal_label}, dan
-                        nomor terbit otomatis saat surat diterbitkan. Isian
-                        tersimpan sebagai draf di perangkat ini paling lama
-                        sehari, kecuali NIK manual, dan dibersihkan setelah
-                        surat terbit.
+                        Tanggal surat hari ini, {tanggal_label}. Nomor
+                        terbit otomatis saat surat diterbitkan.
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -678,23 +686,28 @@ export default function Buat() {
                     const aktif = langkah === nomor;
                     const selesai = langkah > nomor;
                     return (
-                        <li
-                            key={label}
-                            aria-current={aktif ? 'step' : undefined}
-                            className={cn(
-                                'flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium',
-                                aktif
-                                    ? 'border-primary bg-primary text-primary-foreground'
-                                    : 'border-border bg-card text-card-foreground',
-                            )}
-                        >
+                        <li key={label} aria-current={aktif ? 'step' : undefined}>
+                            <button
+                                type="button"
+                                disabled={nomor >= langkah}
+                                onClick={() => setLangkah(nomor)}
+                                className={cn(
+                                    'flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium',
+                                    aktif
+                                        ? 'border-primary bg-primary text-primary-foreground'
+                                        : 'border-border bg-card text-card-foreground',
+                                    nomor < langkah &&
+                                        'hover:bg-accent hover:text-accent-foreground',
+                                )}
+                            >
                             <span
                                 aria-hidden="true"
                                 className="flex size-6 items-center justify-center rounded-full border text-xs font-bold"
                             >
                                 {selesai ? <CheckIcon className="size-4" /> : nomor}
                             </span>
-                            {label}
+                                {label}
+                            </button>
                         </li>
                     );
                 })}
@@ -754,10 +767,7 @@ export default function Buat() {
                                                 {satu.nama}
                                             </span>
                                             <span className="mt-1 block text-sm text-muted-foreground">
-                                                Kode klasifikasi {satu.kode_klasifikasi}
-                                                {satu.field_tambahan.length > 0
-                                                    ? `, ${satu.field_tambahan.length} isian tambahan`
-                                                    : ''}
+                                                Kode {satu.kode_klasifikasi}
                                             </span>
                                         </button>
                                     );
@@ -869,8 +879,8 @@ export default function Buat() {
                                         label="Cari penduduk"
                                         bantuan={
                                             boleh_lihat_penduduk
-                                                ? 'Ketik sebagian nama, atau NIK persis 16 digit.'
-                                                : 'Ketik sebagian nama penduduk.'
+                                                ? 'Ketik minimal 2 huruf nama, atau NIK persis 16 digit.'
+                                                : 'Ketik minimal 2 huruf nama penduduk.'
                                         }
                                     >
                                         <div className="relative">
@@ -919,6 +929,13 @@ export default function Buat() {
                                             keterangan="Periksa ejaan nama, atau gunakan isian manual bila orangnya belum tercatat."
                                             className="mt-4"
                                         />
+                                    )}
+                                    {hasilCari.length >= 20 && (
+                                        <p className="mt-3 text-sm text-muted-foreground">
+                                            Menampilkan 20 hasil pertama.
+                                            Persempit kata kunci bila nama
+                                            yang dicari belum tampil.
+                                        </p>
                                     )}
                                     {hasilCari.length > 0 && (
                                         <ul className="mt-3 flex flex-col gap-2">
