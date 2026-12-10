@@ -1,10 +1,122 @@
 # AwanDesa
 
-Sistem Informasi Desa untuk satu desa: aplikasi web Laravel 12 + Inertia + React + TypeScript + Tailwind CSS (shadcn/ui), dirancang agar dapat dipasang terpisah di desa lain dan berjalan di shared hosting cPanel.
+Sistem Informasi Desa untuk satu desa per instalasi: aplikasi web
+Laravel 12 + Inertia + React + TypeScript + Tailwind CSS
+(shadcn/ui), dirancang dapat dipasang terpisah di desa lain dan
+berjalan di shared hosting cPanel/DirectAdmin maupun VPS, tanpa
+Node, Composer, Redis, atau queue worker di server desa.
 
-Fondasi aplikasi sedang dibangun; fitur layanan dan data desa ditambahkan bertahap.
+Alamat utama domain adalah website publik desa. Panel operator ada
+di `/admin` setelah masuk lewat `/login`; tautan masuk panel tidak
+ditampilkan di website publik.
 
-## Menjalankan secara lokal
+## Fitur
+
+- **Kependudukan**: data penduduk dan keluarga, wilayah
+  dusun/RW/RT, peristiwa penduduk (lahir, meninggal, pindah
+  datang/keluar), import Excel dengan template resmi dan laporan
+  baris gagal, statistik agregat, perangkat desa, foto penduduk
+  privat, peran dan izin per operator.
+- **Layanan surat**: delapan jenis surat baku yang dapat diubah dan
+  ditambah, buat surat dari data penduduk atau isian manual,
+  pratinjau, penomoran otomatis anti-dobel, cetak A4/F4 dari
+  browser (PDF lewat dialog cetak), arsip dengan pembatalan
+  beralasan, dan halaman verifikasi publik dari QR tanpa data
+  pribadi warga. Surat dilayani operator di kantor desa.
+- **Website publik**: beranda dengan sambutan dan foto sampul,
+  profil dan perangkat desa, artikel berkategori, galeri foto,
+  agenda, pengumuman, statistik gabungan (tanpa data per warga),
+  kontak dan jam layanan, breadcrumb dan data terstruktur SEO,
+  navigasi bawah ala aplikasi di HP. Konten dikelola operator
+  lewat menu Konten.
+- **Pengaduan warga**: form publik dengan nama dan nomor HP wajib,
+  kategori, dan foto lampiran opsional. Pengaduan tidak tampil
+  publik; petugas berizin menindaklanjuti dari panel dengan status
+  baru/diproses/selesai, catatan internal, hubungi balik
+  telepon/WhatsApp, dan hapus pengaduan spam. Dilindungi batas
+  kirim per IP, per nomor HP, dan agregat se-situs, honeypot, dan
+  captcha bila diaktifkan.
+- **Captcha Cloudflare Turnstile opsional**: site key dan secret
+  key boleh diisi di installer atau menu Pengaturan Desa, boleh
+  juga dikosongkan. Bila terisi, halaman login dan form pengaduan
+  memakai captcha yang diverifikasi server; secret diperiksa dulu
+  sebelum disimpan agar kunci salah tidak mengunci admin.
+- **Log aktivitas**: catatan tindakan pengguna panel (waktu,
+  pengguna, tindakan, modul, data yang diubah) di menu Pengaturan
+  khusus administrator, dapat dicari dan disaring per pengguna,
+  modul, dan rentang tanggal. Nilai sensitif disamarkan, dan
+  catatan tidak dapat diubah atau dihapus dari panel.
+- **Backup, restore, dan update**: backup terenkripsi kata sandi
+  dari panel, restore, dan update memakai paket bertanda tangan
+  dari rilis resmi; paket tanpa tanda tangan sah ditolak.
+
+## Unduh rilis
+
+Paket siap pasang dan paket update ada di halaman rilis:
+<https://github.com/awanservers/AwanDesa/releases>
+
+- `AwanDesa-vX.Y.Z.zip` untuk pemasangan baru.
+- `AwanDesa-update-vX.Y.Z.zip` untuk update instalasi yang sudah
+  berjalan, diunggah lewat menu **Update Aplikasi** di panel.
+
+## Syarat server
+
+- PHP 8.2 atau lebih baru, dengan ekstensi pdo_mysql, mbstring,
+  xml, curl, zip, gd, intl, bcmath, fileinfo, tokenizer, openssl,
+  ctype, dom, json, dan sodium.
+- Database MySQL atau MariaDB kosong.
+- Domain atau subdomain dengan HTTPS aktif.
+- Batas unggahan PHP disarankan minimal 16 MB dan memori PHP
+  minimal 256 MB.
+- Folder `storage/` dan `bootstrap/cache/` dapat ditulis PHP.
+  Jangan memakai izin 777.
+
+## Cara pasang
+
+Ringkasan; langkah rinci ada di
+[`docs/panduan-instalasi.md`](docs/panduan-instalasi.md).
+
+1. Buat database MySQL/MariaDB kosong beserta penggunanya di panel
+   hosting.
+2. Unggah `AwanDesa-vX.Y.Z.zip` ke folder domain (misalnya
+   `public_html`), ekstrak, lalu hapus berkas zip dan berkas lama
+   bawaan hosting. Pastikan `.htaccess` ikut terekstrak (tampilkan
+   berkas tersembunyi di File Manager).
+3. Bila panel mengizinkan, arahkan document root ke folder
+   `public`. Bila tidak, `.htaccess` di akar mengarahkan permintaan
+   ke `public` dan menolak akses berkas sensitif. Periksa
+   `https://domain-desa.example/.env` harus menjawab 403 atau 404.
+4. Buat berkas `storage/app/token-pemasangan.txt` berisi teks acak
+   minimal 32 karakter lewat File Manager. Token ini membuktikan
+   akses ke hosting dan terhapus otomatis setelah pemasangan.
+5. Buka `https://domain-desa.example/install` dan ikuti installer:
+   token, periksa server, database, identitas desa, akun admin
+   pertama (kata sandi minimal 10 karakter), dan captcha Turnstile
+   opsional. Installer membuat `.env`, menjalankan migrasi dan
+   data awal, lalu mengunci diri; `/install` sesudah itu menjawab
+   403 dan memang harus begitu. Jangan mengedit `.env` manual.
+6. Masuk lewat `/login`, lengkapi Pengaturan Desa dan wilayah,
+   import data penduduk, lalu buat backup pertama dan simpan di
+   luar server sebelum data asli dimasukkan.
+
+## Cara update
+
+1. Unduh `AwanDesa-update-vX.Y.Z.zip` dari halaman rilis di atas.
+2. Masuk panel sebagai admin, buka menu **Update Aplikasi**, dan
+   konfirmasi kata sandi bila diminta (diminta di awal, sebelum
+   unggahan dimulai).
+3. Buat backup pengaman dari halaman yang sama, unggah paket
+   update, pilih backup pengaman, lalu pasang update. Migrasi
+   database berjalan otomatis; berkas lama kembali otomatis bila
+   update gagal di tengah.
+4. Muat ulang panel dan periksa nomor versi di bagian bawah menu
+   samping.
+
+Jangan menimpa folder aplikasi secara manual untuk update; pakai
+paket update bertanda tangan agar migrasi dan pemeriksaan paket
+berjalan benar.
+
+## Menjalankan secara lokal (pengembangan)
 
 Butuh PHP 8.2+ dan Node 24.
 
@@ -19,7 +131,8 @@ npm run build
 php artisan serve
 ```
 
-Untuk pengembangan frontend dengan hot-reload, jalankan `npm run dev` di terminal lain.
+Untuk pengembangan frontend dengan hot-reload, jalankan
+`npm run dev` di terminal lain.
 
 ## Tes dan build
 
@@ -29,12 +142,10 @@ npm run typecheck
 npm run build
 ```
 
-## Deploy ke cPanel (tanpa Node/Composer di server)
+## Dokumentasi
 
-Server cPanel tidak perlu Node maupun Composer: build dilakukan di komputer lokal atau CI, lalu hasilnya diunggah.
-
-1. Di lokal/CI: `composer install --no-dev --optimize-autoloader` dan `npm ci && npm run build`.
-2. Unggah seluruh folder aplikasi (termasuk `vendor/` dan `public/build/`) ke hosting; arahkan document root domain ke folder `public/`.
-3. Salin `.env.example` menjadi `.env` di server, isi konfigurasi database dan `APP_URL`, set `APP_ENV=production` dan `APP_DEBUG=false`, lalu generate `APP_KEY` (misalnya dari lokal dengan `php artisan key:generate --show` dan tempel nilainya).
-4. Pastikan folder `storage/` dan `bootstrap/cache/` dapat ditulis oleh server.
-5. Jalankan migrasi database (lewat Terminal cPanel bila tersedia: `php artisan migrate --force`), atau impor skema yang sudah dibuat.
+- [`docs/panduan-instalasi.md`](docs/panduan-instalasi.md) —
+  pemasangan di cPanel/DirectAdmin dan pemecahan masalah.
+- [`docs/panduan-operator.md`](docs/panduan-operator.md) —
+  pemakaian panel: kependudukan, surat, konten publik, pengaduan,
+  backup, dan update.
