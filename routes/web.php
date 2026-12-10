@@ -454,6 +454,11 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         ->name('inventaris.ekspor');
     Route::get('/inventaris/cetak', [InventarisController::class, 'cetak'])
         ->middleware('can:inventaris.lihat')->name('inventaris.cetak');
+    Route::get('/inventaris/label', [InventarisController::class, 'label'])
+        ->middleware('can:inventaris.lihat')->name('inventaris.label');
+    Route::get('/inventaris/{aset}/label', [InventarisController::class, 'labelSatu'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.lihat')->name('inventaris.label-satu');
     Route::get('/inventaris/tambah', [InventarisController::class, 'create'])
         ->middleware('can:inventaris.tambah')->name('inventaris.create');
     Route::post('/inventaris', [InventarisController::class, 'store'])
