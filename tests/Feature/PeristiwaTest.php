@@ -11,8 +11,10 @@ use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\User;
 use App\Services\PeristiwaService;
+use App\Services\StatistikService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -302,6 +304,35 @@ class PeristiwaTest extends TestCase
             'versi' => $versiBaru,
         ])->assertSessionHasNoErrors();
         $this->assertSame('pindah', $p->fresh()->status_aktif);
+    }
+
+    public function test_statistik_bulan_ini_tidak_menghitung_penduduk_terhapus_lunak(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15'));
+        $meninggal = Penduduk::factory()->meninggal()->create();
+        $terhapus = Penduduk::factory()->create();
+        foreach ([
+            [$meninggal->id, 'meninggal', '2026-12-02', null],
+            [$meninggal->id, 'pindah_keluar', '2026-12-03', now()],
+            [$terhapus->id, 'meninggal', '2026-12-04', null],
+            [$terhapus->id, 'lahir', '2026-12-05', null],
+        ] as [$pendudukId, $jenis, $tanggal, $dibatalkan]) {
+            PeristiwaPenduduk::create([
+                'penduduk_id' => $pendudukId, 'jenis' => $jenis,
+                'tanggal' => $tanggal, 'dibatalkan_pada' => $dibatalkan,
+                'versi' => 1,
+            ]);
+        }
+        $terhapus->delete();
+        $this->assertSoftDeleted($terhapus);
+
+        $peristiwa = collect(
+            app(StatistikService::class)->ringkasan()['peristiwa_bulan_ini'],
+        )->keyBy('jenis');
+
+        $this->assertSame(1, $peristiwa['meninggal']['jumlah']);
+        $this->assertSame(0, $peristiwa['lahir']['jumlah']);
+        $this->assertSame(0, $peristiwa['pindah_keluar']['jumlah']);
     }
 
     public function test_riwayat_tidak_bisa_dihapus_dan_koreksi_wajib_alasan(): void
