@@ -7,6 +7,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ImportPendudukController;
 use App\Http\Controllers\InstallerController;
+use App\Http\Controllers\InventarisController;
 use App\Http\Controllers\JenisSuratController;
 use App\Http\Controllers\KeluargaController;
 use App\Http\Controllers\Konten\AgendaController;
@@ -18,8 +19,8 @@ use App\Http\Controllers\Konten\SambutanController;
 use App\Http\Controllers\PendudukController;
 use App\Http\Controllers\PengaduanController;
 use App\Http\Controllers\Pengaturan\AkunController;
-use App\Http\Controllers\Pengaturan\LogAktivitasController;
 use App\Http\Controllers\Pengaturan\KategoriController;
+use App\Http\Controllers\Pengaturan\LogAktivitasController;
 use App\Http\Controllers\Pengaturan\TemaController;
 use App\Http\Controllers\PengaturanDesaController;
 use App\Http\Controllers\PerangkatDesaController;
@@ -437,6 +438,44 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::delete('/pengaduan/{pengaduan}', [PengaduanController::class, 'destroy'])
         ->whereNumber('pengaduan')
         ->middleware('can:pengaduan.hapus')->name('pengaduan.destroy');
+
+    // Inventaris aset desa (v0.5.0): panel saja, tidak ada rute
+    // publik. Daftar/detail/foto/cetak laporan berizin
+    // inventaris.lihat, tambah berizin tambah, ubah dan
+    // menghapuskan berizin ubah, hapus permanen berizin hapus,
+    // ekspor CSV hasil saring berizin inventaris.ekspor (throttle
+    // pola ekspor penduduk). Rute tambah/ekspor/cetak sebelum
+    // {aset} dan id dibatasi angka. POST ikut diterima pada ubah
+    // untuk unggah foto multipart, sama seperti penduduk/perangkat.
+    Route::get('/inventaris', [InventarisController::class, 'index'])
+        ->middleware('can:inventaris.lihat')->name('inventaris.index');
+    Route::get('/inventaris/ekspor', [InventarisController::class, 'ekspor'])
+        ->middleware(['can:inventaris.ekspor', 'throttle:10,1'])
+        ->name('inventaris.ekspor');
+    Route::get('/inventaris/cetak', [InventarisController::class, 'cetak'])
+        ->middleware('can:inventaris.lihat')->name('inventaris.cetak');
+    Route::get('/inventaris/tambah', [InventarisController::class, 'create'])
+        ->middleware('can:inventaris.tambah')->name('inventaris.create');
+    Route::post('/inventaris', [InventarisController::class, 'store'])
+        ->middleware('can:inventaris.tambah')->name('inventaris.store');
+    Route::get('/inventaris/{aset}', [InventarisController::class, 'show'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.lihat')->name('inventaris.show');
+    Route::get('/inventaris/{aset}/ubah', [InventarisController::class, 'edit'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.ubah')->name('inventaris.edit');
+    Route::match(['post', 'put', 'patch'], '/inventaris/{aset}', [InventarisController::class, 'update'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.ubah')->name('inventaris.update');
+    Route::post('/inventaris/{aset}/hapuskan', [InventarisController::class, 'hapuskan'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.ubah')->name('inventaris.hapuskan');
+    Route::get('/inventaris/{aset}/foto', [InventarisController::class, 'foto'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.lihat')->name('inventaris.foto');
+    Route::delete('/inventaris/{aset}', [InventarisController::class, 'destroy'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.hapus')->name('inventaris.destroy');
 
     // Sambutan + foto sampul beranda: satu halaman pengaturan,
     // menyimpan adalah aksi ubah. POST untuk unggah foto multipart.
