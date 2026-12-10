@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PengaturanDesa;
+use App\Services\TurnstileService;
 use App\Support\Audit;
 use App\Support\PolaNomorSurat;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +39,11 @@ class PengaturanDesaController extends Controller
         return Inertia::render('Pengaturan/Desa', [
             'pengaturan' => [
                 ...$pengaturan->only(self::KOLOM),
+                // Captcha Turnstile: site key boleh tampil kembali,
+                // secret tidak pernah dikirim utuh ke frontend; cukup
+                // penanda sudah terisi atau belum.
+                'turnstile_site_key' => $pengaturan->turnstile_site_key,
+                'turnstile_secret_terisi' => $pengaturan->turnstileSecretTerisi(),
                 'logo_url' => $pengaturan->logo_path === null
                     ? null
                     : Storage::disk('public')->url($pengaturan->logo_path),
@@ -50,7 +56,7 @@ class PengaturanDesaController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request, TurnstileService $turnstile): RedirectResponse
     {
         $validated = $request->validate([
             'nama_desa' => ['required', 'string', 'max:100'],
@@ -96,6 +102,12 @@ class PengaturanDesaController extends Controller
                 'max:2048', 'dimensions:max_width=2000,max_height=2000',
             ],
             'hapus_logo' => ['nullable', 'boolean'],
+            // Captcha Turnstile opsional, berpasangan: keduanya terisi
+            // berarti aktif, site key dikosongkan berarti mati (secret
+            // ikut dibuang). Secret kosong pada form berarti tidak
+            // diubah, karena secret tersimpan tidak pernah ditampilkan.
+            'turnstile_site_key' => ['nullable', 'string', 'max:255'],
+            'turnstile_secret_key' => ['nullable', 'string', 'max:255'],
             // Versi data saat form dibuka; dicek ulang di dalam
             // transaksi terhadap baris terkunci.
             'versi_dasar' => ['required', 'integer', 'min:1'],
@@ -140,6 +152,8 @@ class PengaturanDesaController extends Controller
             $data['pola_nomor_surat'] = PengaturanDesa::POLA_NOMOR_SURAT_BAWAAN;
         }
 
+        $peringatanCaptcha = $this->terapkanTurnstile($request, $validated, $data, $turnstile);
+
         $pengaturan = PengaturanDesa::current();
         $logoBaru = null;
 
@@ -170,6 +184,20 @@ class PengaturanDesaController extends Controller
 
                     $perubahan = [];
                     foreach ($data as $kolom => $nilai) {
+                        if ($kolom === 'turnstile_secret_key') {
+                            // Bandingkan tanpa meledak bila secret lama
+                            // tidak terdekripsi; audit hanya penanda
+                            // terisi/kosong (Audit juga menyamarkan
+                            // kunci bernama secret).
+                            if ($terkunci->turnstileSecret() !== $nilai) {
+                                $perubahan[$kolom] = [
+                                    $terkunci->turnstileSecretTerisi() ? '[terisi]' : '[kosong]',
+                                    $nilai === null ? '[kosong]' : '[terisi]',
+                                ];
+                            }
+
+                            continue;
+                        }
                         if ($terkunci->{$kolom} !== $nilai) {
                             $perubahan[$kolom] = [$terkunci->{$kolom}, $nilai];
                         }
@@ -180,6 +208,17 @@ class PengaturanDesaController extends Controller
                     }
 
                     $logoLama = $terkunci->logo_path;
+                    if (array_key_exists('turnstile_secret_key', $data)
+                        && $terkunci->turnstileSecretTerisi()
+                        && $terkunci->turnstileSecret() === null) {
+                        // Secret lama tidak terdekripsi: cast encrypted
+                        // mendekripsi nilai original saat cek dirty dan
+                        // akan meledak. Netralkan original-nya; nilai
+                        // baru di $data tetap yang disimpan.
+                        $atribut = $terkunci->getAttributes();
+                        $atribut['turnstile_secret_key'] = null;
+                        $terkunci->setRawAttributes($atribut, true);
+                    }
                     $terkunci->forceFill([
                         ...$data,
                         'versi' => (int) $terkunci->versi + 1,
@@ -206,8 +245,120 @@ class PengaturanDesaController extends Controller
             $this->hapusBerkasLogo($logoLama);
         }
 
+        $status = 'Pengaturan desa berhasil disimpan.';
+        if ($peringatanCaptcha !== null) {
+            $status .= ' '.$peringatanCaptcha;
+        }
+
         return redirect()->route('pengaturan.desa.index')
-            ->with('status', 'Pengaturan desa berhasil disimpan.');
+            ->with('status', $status);
+    }
+
+    /**
+     * Terapkan isian Turnstile ke $data bila kolomnya dikirim.
+     * Kolom tidak dikirim = kunci tersimpan tidak disentuh (form lama
+     * dan tes identitas tetap aman). Pasangan tidak lengkap ditolak
+     * agar captcha tidak diam-diam nonaktif padahal admin mengira
+     * aktif.
+     *
+     * Pasangan yang berubah diperiksa dulu ke Cloudflare sebelum
+     * disimpan (token dummy siteverify): secret tidak valid ditolak
+     * agar admin tidak terkunci di luar oleh captcha yang tidak akan
+     * pernah lolos. Bila Cloudflare tidak terjangkau, perubahan
+     * captcha ditahan (kunci lama dipertahankan) tetapi pengaturan
+     * lain tetap disimpan; pesan peringatan dikembalikan untuk
+     * ditampilkan bersama status simpan. Pasangan tidak berubah dan
+     * mematikan captcha tidak butuh jaringan.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  array<string, mixed>  $data
+     * @return string|null peringatan captcha yang ditahan, bila ada
+     */
+    private function terapkanTurnstile(
+        Request $request,
+        array $validated,
+        array &$data,
+        TurnstileService $turnstile,
+    ): ?string {
+        if (! $request->hasAny(['turnstile_site_key', 'turnstile_secret_key'])) {
+            return null;
+        }
+
+        $site = isset($validated['turnstile_site_key'])
+            && trim((string) $validated['turnstile_site_key']) !== ''
+            ? trim((string) $validated['turnstile_site_key'])
+            : null;
+        $secretBaru = isset($validated['turnstile_secret_key'])
+            && trim((string) $validated['turnstile_secret_key']) !== ''
+            ? trim((string) $validated['turnstile_secret_key'])
+            : null;
+
+        if ($site === null && $secretBaru !== null) {
+            throw ValidationException::withMessages([
+                'turnstile_site_key' => 'Site key Turnstile wajib diisi bila secret key diisi. Kosongkan keduanya untuk mematikan captcha.',
+            ]);
+        }
+
+        $tersimpan = PengaturanDesa::current();
+        if ($site !== null && $secretBaru === null
+            && ! $tersimpan->turnstileSecretTerisi()) {
+            throw ValidationException::withMessages([
+                'turnstile_secret_key' => 'Secret key Turnstile wajib diisi bila site key diisi.',
+            ]);
+        }
+
+        if ($site === null) {
+            // Mematikan captcha membuang secret tersimpan sekalian;
+            // selalu boleh, termasuk saat jaringan bermasalah.
+            $data['turnstile_site_key'] = null;
+            $data['turnstile_secret_key'] = null;
+
+            return null;
+        }
+
+        $siteTersimpan = trim((string) $tersimpan->turnstile_site_key);
+        $secretTersimpan = $tersimpan->turnstileSecret();
+        $secretEfektif = $secretBaru ?? $secretTersimpan;
+
+        if ($secretEfektif === null) {
+            // Secret tersimpan ada tetapi tidak dapat dibaca (APP_KEY
+            // berganti). Mengaktifkan/mengubah pasangan tanpa secret
+            // baru akan mengunci login; minta isi ulang. Pasangan
+            // yang sama persis dibiarkan (sudah keadaan lama).
+            if ($site === $siteTersimpan) {
+                $data['turnstile_site_key'] = $site;
+
+                return null;
+            }
+            throw ValidationException::withMessages([
+                'turnstile_secret_key' => 'Secret key Turnstile tersimpan tidak dapat dibaca (kunci aplikasi server berubah). Isi ulang secret key dari dashboard Cloudflare Turnstile, lalu simpan lagi.',
+            ]);
+        }
+
+        $berubah = $site !== $siteTersimpan
+            || ($secretBaru !== null && $secretBaru !== $secretTersimpan);
+        if ($berubah) {
+            $hasil = $turnstile->periksaSecretKunci($secretEfektif);
+            if ($hasil === TurnstileService::KUNCI_TIDAK_VALID) {
+                throw ValidationException::withMessages([
+                    'turnstile_secret_key' => 'Secret key Turnstile tidak valid menurut Cloudflare. Periksa kembali secret key dari dashboard Cloudflare Turnstile (jangan tertukar dengan site key), lalu simpan lagi. Kunci tidak disimpan agar admin tidak terkunci di luar.',
+                ]);
+            }
+            if ($hasil === TurnstileService::KUNCI_TIDAK_TERJANGKAU) {
+                // Jangan simpan kunci yang belum terperiksa, tetapi
+                // jangan blokir pengaturan lain juga.
+                return 'Namun kunci captcha Turnstile tidak diubah karena server tidak dapat menghubungi Cloudflare untuk memeriksanya. Pengaturan lain sudah tersimpan; coba simpan kunci captcha lagi nanti.';
+            }
+        }
+
+        $data['turnstile_site_key'] = $site;
+        if ($secretBaru !== null) {
+            $data['turnstile_secret_key'] = $secretBaru;
+        }
+        // Site terisi + secret form kosong: secret lama dipertahankan
+        // (kolom tidak masuk $data).
+
+        return null;
     }
 
     /**
