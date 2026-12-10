@@ -203,8 +203,8 @@ export default function Detail() {
                         <BarisInfo label="Sumber perolehan">
                             {aset.sumber_perolehan ?? '-'}
                         </BarisInfo>
-                        <BarisInfo label="Nilai perolehan">
-                            <span className="tabular-nums">
+                        <BarisInfo label="Nilai perolehan (harga saat diperoleh, bukan nilai sekarang)">
+                            <span className="text-sm font-normal text-muted-foreground tabular-nums">
                                 {formatRupiah(aset.nilai_perolehan)}
                             </span>
                         </BarisInfo>
