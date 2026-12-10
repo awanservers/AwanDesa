@@ -428,6 +428,9 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::match(['put', 'patch'], '/pengaduan/{pengaduan}', [PengaduanController::class, 'update'])
         ->whereNumber('pengaduan')
         ->middleware('can:pengaduan.ubah')->name('pengaduan.update');
+    Route::delete('/pengaduan/{pengaduan}', [PengaduanController::class, 'destroy'])
+        ->whereNumber('pengaduan')
+        ->middleware('can:pengaduan.hapus')->name('pengaduan.destroy');
 
     // Sambutan + foto sampul beranda: satu halaman pengaturan,
     // menyimpan adalah aksi ubah. POST untuk unggah foto multipart.

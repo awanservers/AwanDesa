@@ -118,7 +118,8 @@ class TurnstileTest extends TestCase
         Http::fake([
             'challenges.cloudflare.com/*' => Http::response([
                 'success' => true,
-                'hostname' => 'desa.example.id',
+                'action' => 'login',
+                'hostname' => 'localhost',
             ]),
         ]);
 

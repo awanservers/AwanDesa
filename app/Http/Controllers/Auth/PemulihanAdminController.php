@@ -40,7 +40,7 @@ class PemulihanAdminController extends Controller
         $validated = $request->validate([
             'username' => ['required', 'string'],
             'token' => ['required', 'string'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::min(10)],
         ], [
             'username.required' => 'Username admin wajib diisi.',
             'token.required' => 'Token pemulihan wajib diisi.',

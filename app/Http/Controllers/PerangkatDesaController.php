@@ -10,6 +10,7 @@ use App\Support\Audit;
 use App\Support\FotoPenduduk;
 use App\Support\PathFoto;
 use App\Support\PelanggaranUnik;
+use App\Support\PolaCari;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -53,10 +54,11 @@ class PerangkatDesaController extends Controller
             $query->where('status', $filter['status']);
         }
         if ($filter['q'] !== '') {
-            $cari = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filter['q']).'%';
-            $query->where(fn (Builder $sub) => $sub
-                ->where('nama', 'like', $cari)
-                ->orWhere('jabatan', 'like', $cari));
+            $cari = $filter['q'];
+            $query->where(function (Builder $sub) use ($cari): void {
+                PolaCari::cocok($sub, 'nama', $cari);
+                PolaCari::cocok($sub, 'jabatan', $cari, 'or');
+            });
         }
 
         $user = $request->user();
@@ -107,10 +109,10 @@ class PerangkatDesaController extends Controller
         $q = trim((string) $request->query('q', ''));
         $query = Penduduk::query()->aktif();
         if ($q !== '') {
-            $cari = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%';
+            $cari = $q;
             $nikPersis = $bolehNik && preg_match('/^\d{16}$/', $q) === 1;
             $query->where(function (Builder $sub) use ($cari, $q, $nikPersis): void {
-                $sub->where('nama', 'like', $cari);
+                PolaCari::cocok($sub, 'nama', $cari);
                 if ($nikPersis) {
                     $sub->orWhere('nik', $q);
                 }

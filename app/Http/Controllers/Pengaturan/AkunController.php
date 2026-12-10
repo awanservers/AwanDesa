@@ -186,7 +186,7 @@ class AkunController extends Controller
             ],
             'password' => [
                 $user === null ? 'required' : 'nullable',
-                'string', Password::min(8),
+                'string', Password::min(10),
             ],
             'peran' => ['required', Rule::in(KatalogIzin::peran())],
             'izin' => ['present', 'array'],

@@ -19,4 +19,9 @@ class PengaduanPolicy
     {
         return $user->punyaIzin('pengaduan.ubah');
     }
+
+    public function hapus(User $user): bool
+    {
+        return $user->punyaIzin('pengaduan.hapus');
+    }
 }

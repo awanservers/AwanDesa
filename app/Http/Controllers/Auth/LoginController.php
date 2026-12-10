@@ -47,6 +47,8 @@ class LoginController extends Controller
         $galatCaptcha = $this->turnstile->periksa(
             $validated['cf-turnstile-response'] ?? null,
             $request->ip(),
+            'login',
+            $request->getHost(),
         );
         if ($galatCaptcha !== null) {
             throw ValidationException::withMessages([

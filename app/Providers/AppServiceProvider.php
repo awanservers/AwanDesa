@@ -136,6 +136,11 @@ class AppServiceProvider extends ServiceProvider
             $batas = [
                 Limit::perHour(15)->by('pengaduan-ip|'.$request->ip())
                     ->response($tolak),
+                // Agregat se-situs: banjir dari banyak IP/nomor
+                // sekaligus tetap tertahan walau tiap sumber di
+                // bawah batasnya sendiri.
+                Limit::perHour(60)->by('pengaduan|agregat')
+                    ->response($tolak),
             ];
             if ($kunciHp !== null) {
                 $batas[] = Limit::perHour(5)->by($kunciHp)->response($tolak);

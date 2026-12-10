@@ -1,6 +1,6 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeftIcon, MessageCircleIcon, PhoneIcon } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import { BadgeStatusPengaduan } from '@/components/badge-status-pengaduan';
 import { Kolom } from '@/components/kolom-form';
@@ -31,7 +31,7 @@ interface DetailPengaduan {
 interface DetailProps {
     pengaduan: DetailPengaduan;
     status: { nilai: string; label: string }[];
-    izin: { ubah: boolean };
+    izin: { ubah: boolean; hapus: boolean };
     [key: string]: unknown;
 }
 
@@ -52,6 +52,16 @@ export default function Detail() {
         status: pengaduan.status,
         catatan_internal: pengaduan.catatan_internal ?? '',
     });
+
+    const [konfirmasiHapus, setKonfirmasiHapus] = useState(false);
+    const [menghapus, setMenghapus] = useState(false);
+
+    function hapus() {
+        router.delete(`/admin/pengaduan/${pengaduan.id}`, {
+            onStart: () => setMenghapus(true),
+            onFinish: () => setMenghapus(false),
+        });
+    }
 
     function simpan(event: FormEvent) {
         event.preventDefault();
@@ -298,6 +308,63 @@ export default function Detail() {
                             </div>
                         )}
                     </section>
+
+                    {izin.hapus && (
+                        <section
+                            aria-labelledby="hapus-pengaduan"
+                            className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+                        >
+                            <h2
+                                id="hapus-pengaduan"
+                                className="text-base font-semibold"
+                            >
+                                Hapus pengaduan
+                            </h2>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                Untuk pengaduan spam atau salah kirim.
+                                Pengaduan dan foto lampirannya dihapus
+                                permanen dan tercatat di audit log.
+                            </p>
+                            {konfirmasiHapus ? (
+                                <div className="mt-3 grid gap-2">
+                                    <p className="text-sm font-medium">
+                                        Yakin hapus pengaduan ini?
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            disabled={menghapus}
+                                            onClick={hapus}
+                                        >
+                                            {menghapus
+                                                ? 'Menghapus…'
+                                                : 'Ya, Hapus Permanen'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={menghapus}
+                                            onClick={() =>
+                                                setKonfirmasiHapus(false)
+                                            }
+                                        >
+                                            Batal
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="mt-3"
+                                    onClick={() => setKonfirmasiHapus(true)}
+                                >
+                                    Hapus Pengaduan Spam
+                                </Button>
+                            )}
+                        </section>
+                    )}
                 </div>
             </div>
         </AdminLayout>

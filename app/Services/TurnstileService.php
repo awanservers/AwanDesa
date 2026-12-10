@@ -56,7 +56,12 @@ class TurnstileService
      * Mengembalikan null bila lulus atau captcha nonaktif, atau pesan
      * galat Bahasa Indonesia yang siap ditampilkan ke pengguna.
      */
-    public function periksa(?string $token, ?string $ip = null): ?string
+    public function periksa(
+        ?string $token,
+        ?string $ip = null,
+        ?string $aksi = null,
+        ?string $hostname = null,
+    ): ?string
     {
         $pengaturan = $this->pengaturan();
         if (! $pengaturan->turnstileAktif()) {
@@ -106,6 +111,24 @@ class TurnstileService
         }
 
         if ($respons->json('success') !== true) {
+            return 'Verifikasi captcha gagal. Muat ulang halaman, selesaikan '
+                .'kotak captcha, lalu coba lagi.';
+        }
+
+        // Token harus diterbitkan untuk aksi dan hostname halaman
+        // ini; token dari form/situs lain yang memakai site key
+        // sama tidak boleh lolos di sini.
+        if ($aksi !== null && $respons->json('action') !== $aksi) {
+            Log::warning('Token Turnstile untuk aksi lain ditolak.');
+
+            return 'Verifikasi captcha gagal. Muat ulang halaman, selesaikan '
+                .'kotak captcha, lalu coba lagi.';
+        }
+        if ($hostname !== null
+            && strtolower((string) $respons->json('hostname'))
+                !== strtolower($hostname)) {
+            Log::warning('Token Turnstile untuk hostname lain ditolak.');
+
             return 'Verifikasi captcha gagal. Muat ulang halaman, selesaikan '
                 .'kotak captcha, lalu coba lagi.';
         }

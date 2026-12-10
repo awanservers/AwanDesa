@@ -13,6 +13,7 @@ use App\Support\KategoriReferensi;
 use App\Support\OpsiWilayah;
 use App\Support\PathFoto;
 use App\Support\PelanggaranUnik;
+use App\Support\PolaCari;
 use App\Support\TautanPerangkat;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -218,11 +219,10 @@ class PendudukController extends Controller
         $q = trim((string) $request->query('q', ''));
         $query = Keluarga::query()->with('kepalaKeluarga:id,nama');
         if ($q !== '') {
-            $cari = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
+            $cari = $q;
             $query->where(function (Builder $sub) use ($q, $cari): void {
-                $sub->where('alamat', 'like', $cari)
-                    ->orWhereHas('kepalaKeluarga', fn (Builder $k) => $k
-                        ->where('nama', 'like', $cari));
+                PolaCari::cocok($sub, 'alamat', $cari);
+                $sub->orWhereHas('kepalaKeluarga', fn (Builder $k) => PolaCari::cocok($k, 'nama', $cari));
                 if (preg_match('/^\d{16}$/', $q) === 1) {
                     $sub->orWhere('nomor_kk', $q);
                 }
@@ -497,10 +497,10 @@ class PendudukController extends Controller
         if ($filter['q'] !== '') {
             // Nama boleh sebagian; NIK hanya cocok persis 16 digit agar
             // pencarian tidak menjadi oracle untuk menebak NIK.
-            $cari = '%'.str_replace(['%', '_'], ['\%', '\_'], $filter['q']).'%';
+            $cari = $filter['q'];
             $nikPersis = preg_match('/^\d{16}$/', $filter['q']) === 1;
             $query->where(function (Builder $q) use ($cari, $filter, $nikPersis): void {
-                $q->where('nama', 'like', $cari);
+                PolaCari::cocok($q, 'nama', $cari);
                 if ($nikPersis) {
                     $q->orWhere('nik', $filter['q']);
                 }
