@@ -247,10 +247,6 @@
             .lembar-lainnya a[aria-current="page"] {
                 background: var(--aksen); color: #ffffff;
             }
-            .lembar-lainnya .masuk-panel { grid-column: 1 / -1; }
-            .lembar-lainnya .masuk-panel a {
-                background: var(--navy); color: #ffffff; justify-content: center;
-            }
         }
 
         /* Galeri modern bersama beranda dan halaman galeri: grid
@@ -565,7 +561,6 @@
                     <li><a href="{{ route('publik.pengumuman') }}">Pengumuman resmi</a></li>
                     <li><a href="{{ route('publik.agenda') }}">Agenda kegiatan</a></li>
                     <li><a href="{{ route('publik.kontak') }}">Kontak dan jam layanan</a></li>
-                    <li><a href="{{ route('beranda') }}">Masuk panel admin</a></li>
                 </ul>
             </nav>
             <div class="kaki-kontak">
@@ -623,9 +618,6 @@
                                 @if ($halaman_aktif === $kunci) aria-current="page" @endif>{{ $navigasi[$kunci][0] }}</a>
                         </li>
                     @endforeach
-                    <li class="masuk-panel">
-                        <a href="{{ route('beranda') }}">Masuk panel</a>
-                    </li>
                 </ul>
             </div>
         </details>
