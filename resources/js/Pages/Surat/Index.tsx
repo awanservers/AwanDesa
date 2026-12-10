@@ -229,7 +229,9 @@ export default function Index() {
                     <option value="terbit">Terbit</option>
                     <option value="dibatalkan">Dibatalkan</option>
                 </FilterPilih>
-                <div className="w-40 shrink-0">
+                <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="text-sm text-muted-foreground">Dari</span>
+                    <div className="w-36">
                     <InputTanggal
                         id="dari"
                         value={cari.dari}
@@ -241,8 +243,11 @@ export default function Index() {
                         className="h-9 min-h-9"
                         onChange={(iso) => ubahTanggal('dari', iso)}
                     />
+                    </div>
                 </div>
-                <div className="w-40 shrink-0">
+                <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="text-sm text-muted-foreground">Sampai</span>
+                    <div className="w-36">
                     <InputTanggal
                         id="sampai"
                         value={cari.sampai}
@@ -254,6 +259,7 @@ export default function Index() {
                         className="h-9 min-h-9"
                         onChange={(iso) => ubahTanggal('sampai', iso)}
                     />
+                    </div>
                 </div>
                 {adaFilter && <FilterReset onClick={aturUlang} />}
             </FilterBar>
@@ -356,14 +362,16 @@ export default function Index() {
                                     <TableCell>
                                         <Badge
                                             variant={
-                                                baris.status === 'dibatalkan'
-                                                    ? 'destructive'
-                                                    : 'sukses'
+                                                baris.status === 'terbit'
+                                                    ? 'sukses'
+                                                    : 'destructive'
                                             }
                                         >
-                                            {baris.status === 'dibatalkan'
-                                                ? 'Dibatalkan'
-                                                : 'Terbit'}
+                                            {baris.status === 'terbit'
+                                                ? 'Terbit'
+                                                : baris.status === 'dibatalkan'
+                                                  ? 'Dibatalkan'
+                                                  : 'Tidak dikenal'}
                                         </Badge>
                                     </TableCell>
                                     <TableCell>
