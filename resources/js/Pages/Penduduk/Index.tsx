@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { DialogHapus } from '@/components/dialog-hapus';
 import { Kolom, PilihanWilayah } from '@/components/kolom-form';
 import { Badge } from '@/components/ui/badge';
@@ -335,41 +337,31 @@ export default function Index() {
                                         </span>
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex flex-wrap justify-end gap-1">
-                                            <Link
+                                        <AksiBaris>
+                                            <TombolAksiBaris
+                                                label={`Detail penduduk ${baris.nama}`}
+                                                ikon={EyeIcon}
                                                 href={`/admin/penduduk/${baris.id}`}
-                                                className={buttonVariants({
-                                                    variant: 'outline',
-                                                    size: 'sm',
-                                                })}
-                                            >
-                                                Detail
-                                            </Link>
+                                            />
                                             {izin.ubah && (
-                                                <Link
+                                                <TombolAksiBaris
+                                                    label={`Ubah penduduk ${baris.nama}`}
+                                                    ikon={PencilIcon}
                                                     href={`/admin/penduduk/${baris.id}/ubah`}
-                                                    className={buttonVariants({
-                                                        variant: 'outline',
-                                                        size: 'sm',
-                                                    })}
-                                                >
-                                                    Ubah
-                                                </Link>
+                                                />
                                             )}
                                             {izin.hapus && (
-                                                <Button
-                                                    type="button"
+                                                <TombolAksiBaris
+                                                    label={`Hapus penduduk ${baris.nama}`}
+                                                    ikon={Trash2Icon}
                                                     variant="destructive-outline"
-                                                    size="sm"
                                                     onClick={() => {
                                                         setGalatHapus(undefined);
                                                         setTargetHapus(baris);
                                                     }}
-                                                >
-                                                    Hapus
-                                                </Button>
+                                                />
                                             )}
-                                        </div>
+                                        </AksiBaris>
                                     </TableCell>
                                 </TableRow>
                             ))}
