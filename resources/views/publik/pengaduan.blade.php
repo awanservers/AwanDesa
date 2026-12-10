@@ -39,7 +39,7 @@
         background: #fdf1f1; border-color: #e5b4b4; color: #7c1d1d;
         font-weight: 600;
     }
-    .isian { margin-bottom: 20px; }
+    .isian { margin-bottom: 20px; scroll-margin-top: var(--ruang-gulir); }
     .isian label {
         display: block; margin-bottom: 7px; font-weight: 700;
         color: var(--navy);
@@ -140,8 +140,11 @@
                 <p class="pengaduan-galat-umum" role="alert">{{ $message }}</p>
             @enderror
 
+            {{-- novalidate: pesan galat wajib tampil sebaris dari
+                 server (Bahasa Indonesia per kolom), bukan gelembung
+                 bawaan peramban yang menghalangi kirim. --}}
             <form method="post" action="{{ route('publik.pengaduan.kirim') }}"
-                enctype="multipart/form-data" id="form-pengaduan">
+                enctype="multipart/form-data" id="form-pengaduan" novalidate>
                 @csrf
 
                 <div class="isian-dua">

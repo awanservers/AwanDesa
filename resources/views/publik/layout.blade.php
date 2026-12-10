@@ -88,9 +88,15 @@
             --bayang: 0 10px 30px rgba(22, 40, 63, .10);
             --bayang-kartu: 0 1px 4px rgba(22, 40, 63, .05);
             --tinggi-kepala: 92px;
+            /* Ruang gulir di bawah header sticky agar judul, label,
+               dan kolom yang difokuskan tidak tertutup header. */
+            --ruang-gulir: 112px;
         }
         * { box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: var(--ruang-gulir);
+        }
         body {
             margin: 0; background: var(--latar); color: var(--tinta);
             display: flex; flex-direction: column; min-height: 100dvh;
@@ -124,7 +130,7 @@
             max-width: 1120px; margin: 0 auto;
             display: flex; flex-wrap: wrap; align-items: center;
             gap: 4px 20px; padding: 10px 18px;
-            background: rgba(255, 255, 255, .94);
+            background: #ffffff;
             -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
             border: 1px solid rgba(216, 222, 216, .9);
             border-radius: 18px; box-shadow: var(--bayang);
@@ -166,7 +172,7 @@
             background: var(--aksen); color: #ffffff;
         }
         @media (max-width: 1080px) {
-            :root { --tinggi-kepala: 140px; }
+            :root { --tinggi-kepala: 140px; --ruang-gulir: 200px; }
             nav.utama { width: 100%; margin-left: 0; }
             nav.utama ul { justify-content: flex-start; }
         }
@@ -174,7 +180,7 @@
            di layar sempit, desktop memakai menu header. */
         .nav-bawah { display: none; }
         @media (max-width: 760px) {
-            :root { --tinggi-kepala: 72px; --tinggi-nav-bawah: 64px; }
+            :root { --tinggi-kepala: 72px; --ruang-gulir: 92px; --tinggi-nav-bawah: 64px; }
             /* Ruang bawah agar bar tidak menutup isi, aman notch.
                Footer disembunyikan di HP (v0.3.6): navigasi bawah
                ala aplikasi sudah menggantikan fungsinya. */
@@ -323,6 +329,7 @@
         @media print { .nav-bawah { display: none !important; } }
 
         main { display: block; flex: 1 0 auto; width: 100%; }
+        main, .kepala-halaman, section.bagian { scroll-margin-top: var(--ruang-gulir); }
 
         /* Breadcrumb halaman dalam: satu baris teks kecil bersih,
            pemisah chevron, halaman saat ini tidak ditautkan.
