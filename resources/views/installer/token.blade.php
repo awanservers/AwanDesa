@@ -72,13 +72,13 @@
     <div class="kartu">
         <h2>Cara membuat berkas token</h2>
         <ol>
-            <li>Masuk cPanel/DirectAdmin, buka <strong>File Manager</strong>, lalu masuk folder aplikasi AwanDesa.</li>
+            <li>Masuk panel hosting cPanel/DirectAdmin/aaPanel, buka <strong>File Manager</strong>, lalu masuk folder aplikasi AwanDesa.</li>
             <li>Buka folder <code>storage/app/</code> dan buat berkas baru bernama <code>token-pemasangan.txt</code>.</li>
             <li>Isi berkas itu dengan satu baris token acak minimal <strong>32 karakter</strong> (campuran huruf dan angka yang tidak mudah ditebak, misalnya hasil generator kata sandi). Jangan memakai kata sandi yang dipakai di tempat lain.</li>
             <li>Simpan berkas, lalu salin token yang sama ke kolom di bawah ini.</li>
         </ol>
 
-        <form method="POST" action="{{ route('installer.token') }}">
+        <form method="POST" action="{{ route('installer.token', [], false) }}">
             @csrf
             <label for="token">Token pemasangan</label>
             <input id="token" name="token" type="password" required autocomplete="off" autofocus>
