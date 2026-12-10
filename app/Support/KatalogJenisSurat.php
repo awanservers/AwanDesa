@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Schema;
  * Placeholder redaksi hanya dari daftar putih RenderSurat (nama, nik,
  * tempat_lahir, tanggal_lahir, umur, jenis_kelamin, agama, pekerjaan,
  * status_perkawinan, alamat, dusun, rw, rt, keperluan, nama_desa,
+ * hari_meninggal dan hari_lahir_bayi (turunan tanggal isian),
  * kecamatan, kabupaten, tanggal_surat, nomor_surat, nama_kepala_desa)
  * ditambah {{isian_<kunci>}} untuk field tambahan jenis itu. Field
  * yang dirujuk redaksi selalu wajib, agar surat tidak tercetak dengan
@@ -89,17 +90,23 @@ class KatalogJenisSurat
                     ['kunci' => 'jenis_kelamin_bayi', 'label' => 'Jenis kelamin bayi', 'tipe' => 'teks', 'wajib' => true],
                     ['kunci' => 'tempat_lahir_bayi', 'label' => 'Tempat lahir bayi', 'tipe' => 'teks', 'wajib' => true],
                     ['kunci' => 'tanggal_lahir_bayi', 'label' => 'Tanggal lahir bayi', 'tipe' => 'tanggal', 'wajib' => true],
+                    ['kunci' => 'jam_lahir_bayi', 'label' => 'Jam lahir bayi (WIB)', 'tipe' => 'jam', 'wajib' => true],
                     ['kunci' => 'nama_ayah', 'label' => 'Nama ayah', 'tipe' => 'teks', 'wajib' => true],
                     ['kunci' => 'nama_ibu', 'label' => 'Nama ibu', 'tipe' => 'teks', 'wajib' => true],
+                    ...self::fieldPelapor('yang lahir'),
                 ],
                 'template_redaksi' => implode("\n\n", [
                     self::pembuka(),
-                    'Pada tanggal {{isian_tanggal_lahir_bayi}} di '
-                    .'{{isian_tempat_lahir_bayi}} telah lahir seorang anak '
-                    .'{{isian_jenis_kelamin_bayi}} bernama {{isian_nama_bayi}}, '
-                    .'anak dari {{isian_nama_ayah}} dan {{isian_nama_ibu}}.',
+                    "Telah lahir seorang anak dengan keterangan sebagai berikut:\n"
+                    ."Nama: {{isian_nama_bayi}}\n"
+                    ."Jenis Kelamin: {{isian_jenis_kelamin_bayi}}\n"
+                    ."Hari/Tanggal Lahir: {{hari_lahir_bayi}}, {{isian_tanggal_lahir_bayi}}\n"
+                    ."Jam Lahir: {{isian_jam_lahir_bayi}} WIB\n"
+                    ."Tempat Lahir: {{isian_tempat_lahir_bayi}}\n"
+                    ."Nama Ayah: {{isian_nama_ayah}}\n"
+                    .'Nama Ibu: {{isian_nama_ibu}}',
                     'Surat keterangan kelahiran ini dibuat berdasarkan '
-                    ."keterangan pelapor berikut:\n".self::blokIdentitas(denganUmur: false),
+                    ."keterangan pelapor berikut:\n".self::blokPelapor(),
                     self::keperluan(),
                     self::penutup(),
                 ]),
@@ -111,15 +118,24 @@ class KatalogJenisSurat
                 'izinkan_nonaktif' => true,
                 'field_tambahan' => [
                     ['kunci' => 'tanggal_meninggal', 'label' => 'Tanggal meninggal', 'tipe' => 'tanggal', 'wajib' => true],
+                    ['kunci' => 'jam_meninggal', 'label' => 'Jam meninggal (WIB)', 'tipe' => 'jam', 'wajib' => true],
                     ['kunci' => 'tempat_meninggal', 'label' => 'Tempat meninggal', 'tipe' => 'teks', 'wajib' => true],
-                    ['kunci' => 'sebab_meninggal', 'label' => 'Sebab meninggal', 'tipe' => 'teks', 'wajib' => false],
+                    ['kunci' => 'sebab_meninggal', 'label' => 'Penyebab kematian', 'tipe' => 'teks', 'wajib' => true],
+                    ...self::fieldPelapor('yang meninggal'),
                 ],
-                'template_redaksi' => self::redaksi(
-                    'adalah benar penduduk Desa {{nama_desa}} yang telah '
-                    .'meninggal dunia pada tanggal {{isian_tanggal_meninggal}} '
-                    .'di {{isian_tempat_meninggal}}.',
-                    denganUmur: false,
-                ),
+                'template_redaksi' => implode("\n\n", [
+                    self::pembuka(),
+                    self::blokIdentitas(denganUmur: false),
+                    "Yang bersangkutan telah meninggal dunia pada:\n"
+                    ."Hari/Tanggal: {{hari_meninggal}}, {{isian_tanggal_meninggal}}\n"
+                    ."Jam: {{isian_jam_meninggal}} WIB\n"
+                    ."Tempat: {{isian_tempat_meninggal}}\n"
+                    .'Penyebab kematian: {{isian_sebab_meninggal}}',
+                    'Surat keterangan kematian ini dibuat berdasarkan '
+                    ."keterangan pelapor berikut:\n".self::blokPelapor(),
+                    self::keperluan(),
+                    self::penutup(),
+                ]),
             ],
             [
                 'kunci_baku' => 'pengantar_pindah',
@@ -227,11 +243,132 @@ class KatalogJenisSurat
             if ($terhapus->has($definisi['kunci_baku'])) {
                 continue;
             }
-            JenisSurat::firstOrCreate(
+            $jenis = JenisSurat::firstOrCreate(
                 ['kunci_baku' => $definisi['kunci_baku']],
                 [...$definisi, 'aktif' => true, 'urutan' => $urutan + 1],
             );
+            self::naikkanTemplateLama($jenis, $definisi);
         }
+    }
+
+    /**
+     * Definisi lama (sebelum v0.8.0) persis seperti yang dulu
+     * dibagikan katalog, untuk mengenali jenis yang belum pernah
+     * diubah desa.
+     *
+     * @return array<string, array{field_tambahan: list<array{kunci: string, label: string, tipe: string, wajib: bool}>, template_redaksi: string}>
+     */
+    private static function definisiLama(): array
+    {
+        return [
+            'kelahiran' => [
+                'field_tambahan' => [
+                    ['kunci' => 'nama_bayi', 'label' => 'Nama bayi', 'tipe' => 'teks', 'wajib' => true],
+                    ['kunci' => 'jenis_kelamin_bayi', 'label' => 'Jenis kelamin bayi', 'tipe' => 'teks', 'wajib' => true],
+                    ['kunci' => 'tempat_lahir_bayi', 'label' => 'Tempat lahir bayi', 'tipe' => 'teks', 'wajib' => true],
+                    ['kunci' => 'tanggal_lahir_bayi', 'label' => 'Tanggal lahir bayi', 'tipe' => 'tanggal', 'wajib' => true],
+                    ['kunci' => 'nama_ayah', 'label' => 'Nama ayah', 'tipe' => 'teks', 'wajib' => true],
+                    ['kunci' => 'nama_ibu', 'label' => 'Nama ibu', 'tipe' => 'teks', 'wajib' => true],
+                ],
+                'template_redaksi' => implode("\n\n", [
+                    self::pembuka(),
+                    'Pada tanggal {{isian_tanggal_lahir_bayi}} di '
+                    .'{{isian_tempat_lahir_bayi}} telah lahir seorang anak '
+                    .'{{isian_jenis_kelamin_bayi}} bernama {{isian_nama_bayi}}, '
+                    .'anak dari {{isian_nama_ayah}} dan {{isian_nama_ibu}}.',
+                    'Surat keterangan kelahiran ini dibuat berdasarkan '
+                    ."keterangan pelapor berikut:\n".self::blokIdentitas(denganUmur: false),
+                    self::keperluan(),
+                    self::penutup(),
+                ]),
+            ],
+            'kematian' => [
+                'field_tambahan' => [
+                    ['kunci' => 'tanggal_meninggal', 'label' => 'Tanggal meninggal', 'tipe' => 'tanggal', 'wajib' => true],
+                    ['kunci' => 'tempat_meninggal', 'label' => 'Tempat meninggal', 'tipe' => 'teks', 'wajib' => true],
+                    ['kunci' => 'sebab_meninggal', 'label' => 'Sebab meninggal', 'tipe' => 'teks', 'wajib' => false],
+                ],
+                'template_redaksi' => self::redaksi(
+                    'adalah benar penduduk Desa {{nama_desa}} yang telah '
+                    .'meninggal dunia pada tanggal {{isian_tanggal_meninggal}} '
+                    .'di {{isian_tempat_meninggal}}.',
+                    denganUmur: false,
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * Naikkan template lama ke definisi lengkap v0.8.0 (jam dan
+     * data pelapor) hanya bila redaksi dan field tambahannya masih
+     * persis bawaan lama. Ubahan desa sekecil apa pun pada salah
+     * satunya membuat jenis itu tidak disentuh; nama, kode, status
+     * aktif, dan urutan tidak pernah ditimpa.
+     *
+     * @param  array{field_tambahan: mixed, template_redaksi: string}  $definisi
+     */
+    private static function naikkanTemplateLama(
+        JenisSurat $jenis,
+        array $definisi,
+    ): void {
+        // Jenis yang baru dibuat sudah memakai definisi lengkap.
+        $lama = self::definisiLama()[$jenis->kunci_baku ?? ''] ?? null;
+        if ($lama === null || $jenis->wasRecentlyCreated) {
+            return;
+        }
+        if ($jenis->template_redaksi !== $lama['template_redaksi']
+            || self::normalisasiField($jenis->field_tambahan)
+                !== self::normalisasiField($lama['field_tambahan'])) {
+            return;
+        }
+        $jenis->update([
+            'field_tambahan' => $definisi['field_tambahan'],
+            'template_redaksi' => $definisi['template_redaksi'],
+        ]);
+    }
+
+    /** @return list<array{kunci: string, label: string, tipe: string, wajib: bool}> */
+    private static function normalisasiField(mixed $field): array
+    {
+        if (! is_array($field)) {
+            return [];
+        }
+
+        return array_values(array_map(fn ($satu): array => [
+            'kunci' => (string) ($satu['kunci'] ?? ''),
+            'label' => (string) ($satu['label'] ?? ''),
+            'tipe' => (string) ($satu['tipe'] ?? ''),
+            'wajib' => (bool) ($satu['wajib'] ?? false),
+        ], $field));
+    }
+
+    /**
+     * Field data pelapor lengkap untuk kelahiran dan kematian.
+     *
+     * @return list<array{kunci: string, label: string, tipe: string, wajib: bool}>
+     */
+    private static function fieldPelapor(string $hubunganDengan): array
+    {
+        return [
+            ['kunci' => 'nama_pelapor', 'label' => 'Nama pelapor', 'tipe' => 'teks', 'wajib' => true],
+            ['kunci' => 'nik_pelapor', 'label' => 'NIK pelapor', 'tipe' => 'teks', 'wajib' => true],
+            ['kunci' => 'tanggal_lahir_pelapor', 'label' => 'Tanggal lahir pelapor', 'tipe' => 'tanggal', 'wajib' => true],
+            ['kunci' => 'pekerjaan_pelapor', 'label' => 'Pekerjaan pelapor', 'tipe' => 'teks', 'wajib' => true],
+            ['kunci' => 'alamat_pelapor', 'label' => 'Alamat pelapor', 'tipe' => 'teks', 'wajib' => true],
+            ['kunci' => 'hubungan_pelapor', 'label' => "Hubungan pelapor dengan {$hubunganDengan}", 'tipe' => 'teks', 'wajib' => true],
+        ];
+    }
+
+    private static function blokPelapor(): string
+    {
+        return implode("\n", [
+            'Nama: {{isian_nama_pelapor}}',
+            'NIK: {{isian_nik_pelapor}}',
+            'Tanggal Lahir: {{isian_tanggal_lahir_pelapor}}',
+            'Pekerjaan: {{isian_pekerjaan_pelapor}}',
+            'Alamat: {{isian_alamat_pelapor}}',
+            'Hubungan: {{isian_hubungan_pelapor}}',
+        ]);
     }
 
     private static function pembuka(): string
