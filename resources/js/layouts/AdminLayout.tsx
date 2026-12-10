@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArchiveRestoreIcon,
+    BellIcon,
     BoxesIcon,
     ChartColumnIcon,
     EllipsisIcon,
@@ -22,7 +23,7 @@ import {
     UsersRoundIcon,
     XIcon,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
 import { bersihkanSemuaDraf } from '@/lib/draf';
@@ -216,23 +217,61 @@ function TombolKeluar({ className }: { className?: string }) {
                 bersihkanSemuaDraf();
                 router.post('/admin/logout');
             }}
+            aria-label="Keluar"
+            title="Keluar"
             className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+                'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md transition-colors',
                 className,
             )}
         >
             <LogOutIcon className="size-5" aria-hidden="true" />
-            <span>Keluar</span>
         </button>
+    );
+}
+
+/**
+ * Blok akun ringkas bawah sidebar dan lembar Lainnya HP:
+ * avatar inisial lingkaran, nama dan username satu baris,
+ * Keluar ikon saja, versi kecil samar di bawahnya.
+ */
+function ProfilAkun() {
+    const { auth, versi_app } = usePage<PropsBersama>().props;
+    if (!auth?.user) return null;
+    const inisial = auth.user.name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((kata) => kata[0]?.toUpperCase() ?? '')
+        .join('');
+    return (
+        <div>
+            <div className="flex items-center gap-2.5">
+                <span
+                    aria-hidden="true"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary/20 text-xs font-bold text-sidebar-primary"
+                >
+                    {inisial}
+                </span>
+                <p className="min-w-0 flex-1 truncate text-sm">
+                    <span className="font-semibold">{auth.user.name}</span>
+                    {auth.user.username && (
+                        <span className="text-sidebar-muted-foreground">
+                            {' · @'}{auth.user.username}
+                        </span>
+                    )}
+                </p>
+                <TombolKeluar className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+            </div>
+            <p className="mt-1.5 text-[11px] text-sidebar-muted-foreground/70">
+                {`AwanDesa versi ${versi_app}`}
+            </p>
+        </div>
     );
 }
 
 function TombolTema({
     className,
-    ringkas = false,
 }: {
     className?: string;
-    ringkas?: boolean;
 }) {
     const { tema, toggleTema } = useTheme();
     const gelap = tema === 'dark';
@@ -244,6 +283,7 @@ function TombolTema({
             aria-label={
                 gelap ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'
             }
+            title={gelap ? 'Tema terang' : 'Tema gelap'}
             className={cn(
                 'inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground active:bg-accent/80',
                 className,
@@ -254,8 +294,99 @@ function TombolTema({
             ) : (
                 <MoonIcon className="size-5" aria-hidden="true" />
             )}
-            {!ringkas && <span>{gelap ? 'Tema terang' : 'Tema gelap'}</span>}
         </button>
+    );
+}
+
+/**
+ * Lonceng notifikasi bar atas: angka total hal yang perlu
+ * ditindaklanjuti (pengaduan baru, aset terlambat, update
+ * tersedia), klik membuka daftar tautan ke menu terkait.
+ * Tanpa isi tampil keadaan kosong jujur, bukan angka hiasan.
+ */
+function LoncengNotifikasi({ className }: { className?: string }) {
+    const { notifikasi } = usePage<PropsBersama>().props;
+    const [terbuka, setTerbuka] = useState(false);
+    const wadah = useRef<HTMLDivElement>(null);
+    const total = notifikasi?.total ?? 0;
+    const items = notifikasi?.items ?? [];
+
+    useEffect(() => {
+        if (!terbuka) return;
+        function klikLuar(event: MouseEvent) {
+            if (!wadah.current?.contains(event.target as Node)) {
+                setTerbuka(false);
+            }
+        }
+        function esc(event: KeyboardEvent) {
+            if (event.key === 'Escape') setTerbuka(false);
+        }
+        document.addEventListener('mousedown', klikLuar);
+        document.addEventListener('keydown', esc);
+        return () => {
+            document.removeEventListener('mousedown', klikLuar);
+            document.removeEventListener('keydown', esc);
+        };
+    }, [terbuka]);
+
+    return (
+        <div ref={wadah} className="relative">
+            <button
+                type="button"
+                onClick={() => setTerbuka((v) => !v)}
+                aria-label={
+                    total > 0
+                        ? `Notifikasi, ${total} perlu ditindaklanjuti`
+                        : 'Notifikasi, tidak ada yang perlu ditindaklanjuti'
+                }
+                aria-expanded={terbuka}
+                title="Notifikasi"
+                className={cn(
+                    'relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-input bg-background text-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
+                    className,
+                )}
+            >
+                <BellIcon className="size-5" aria-hidden="true" />
+                {total > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-bold text-destructive-foreground">
+                        {total > 99 ? '99+' : total}
+                    </span>
+                )}
+            </button>
+            {terbuka && (
+                <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card text-card-foreground shadow-lg">
+                    <p className="border-b border-border px-4 py-3 text-sm font-semibold">
+                        Notifikasi
+                    </p>
+                    {items.length === 0 ? (
+                        <p className="px-4 py-4 text-sm text-muted-foreground">
+                            Tidak ada notifikasi. Pengaduan baru, aset
+                            terlambat kembali, dan update tersedia akan
+                            tampil di sini.
+                        </p>
+                    ) : (
+                        <ul className="divide-y divide-border">
+                            {items.map((item) => (
+                                <li key={item.jenis}>
+                                    <Link
+                                        href={item.href}
+                                        onClick={() => setTerbuka(false)}
+                                        className="block px-4 py-3 transition-colors hover:bg-accent hover:text-accent-foreground"
+                                    >
+                                        <span className="block text-sm font-medium">
+                                            {item.judul}
+                                        </span>
+                                        <span className="mt-0.5 block text-sm text-muted-foreground">
+                                            {item.keterangan}
+                                        </span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -430,20 +561,9 @@ function NavigasiBawah() {
                                 Tidak ada menu tambahan untuk akun ini.
                             </p>
                         )}
-                        {auth?.user && (
-                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-sidebar-border pt-3">
-                                <p className="min-w-0 truncate px-1 text-sm font-semibold">
-                                    {auth.user.name}
-                                    <span className="block truncate font-normal text-sidebar-muted-foreground">
-                                        {auth.user.username}
-                                    </span>
-                                </p>
-                                <TombolKeluar className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
-                            </div>
-                        )}
-                        <p className="mt-2 px-1 text-xs text-sidebar-muted-foreground">
-                            {`AwanDesa versi ${versi_app}`}
-                        </p>
+                        <div className="mt-3 border-t border-sidebar-border px-1 pt-3">
+                            <ProfilAkun />
+                        </div>
                     </div>
                 </>
             )}
@@ -547,8 +667,8 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                     <p className="min-w-0 flex-1 truncate text-right text-sm font-medium text-sidebar-muted-foreground">
                         {judul}
                     </p>
+                    <LoncengNotifikasi className="shrink-0 border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
                     <TombolTema
-                        ringkas
                         className="shrink-0 border-sidebar-border bg-transparent px-2.5 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                     />
                 </div>
@@ -565,26 +685,18 @@ export default function AdminLayout({ judul, children }: AdminLayoutProps) {
                 <div className="flex-1 overflow-y-auto px-3 py-4">
                     <Navigasi />
                 </div>
-                {auth?.user && (
-                    <div className="border-t border-sidebar-border px-5 py-4">
-                        <p className="truncate text-sm font-semibold">
-                            {auth.user.name}
-                        </p>
-                        <p className="truncate text-sm text-sidebar-muted-foreground">
-                            {auth.user.username}
-                        </p>
-                        <TombolKeluar className="-ml-3 mt-1 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
-                        <p className="mt-2 text-xs text-sidebar-muted-foreground">
-                            {`AwanDesa versi ${versi_app}`}
-                        </p>
-                    </div>
-                )}
+                <div className="border-t border-sidebar-border px-5 py-4">
+                    <ProfilAkun />
+                </div>
             </aside>
 
             <div className="lg:pl-64">
                 <header className="sticky top-0 z-30 hidden min-h-16 items-center justify-between gap-4 border-b bg-background px-6 shadow-sm lg:flex">
                     <p className="text-base font-semibold">{judul}</p>
-                    <TombolTema />
+                    <div className="flex items-center gap-2">
+                        <LoncengNotifikasi />
+                        <TombolTema />
+                    </div>
                 </header>
                 <main id="isi" className="mx-auto w-full max-w-[88rem] px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 print:pb-6">
                     {children}
