@@ -13,6 +13,7 @@ import {
     MoonIcon,
     NewspaperIcon,
     PackageOpenIcon,
+    ScrollTextIcon,
     TagsIcon,
     SunIcon,
     UserRoundIcon,
@@ -177,6 +178,14 @@ function useMenu() {
             label: 'Update Aplikasi',
             href: '/admin/pengaturan/update',
             ikon: PackageOpenIcon,
+        });
+        // Log aktivitas sengaja di urutan terakhir kelompok
+        // pengaturan admin, bukan menu utama; di HP masuk lembar
+        // Lainnya.
+        menu.push({
+            label: 'Log Aktivitas',
+            href: '/admin/pengaturan/log-aktivitas',
+            ikon: ScrollTextIcon,
         });
     }
     return menu;
