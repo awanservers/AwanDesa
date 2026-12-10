@@ -51,6 +51,9 @@ class WilayahController extends Controller
         $user = $request->user();
 
         return Inertia::render('Wilayah/Index', [
+            'tab' => in_array($request->query('tab'), ['rw', 'rt'], true)
+                ? $request->query('tab')
+                : 'dusun',
             'dusun' => $dusun,
             'izin' => [
                 'tambah' => $user->can('wilayah.tambah'),
