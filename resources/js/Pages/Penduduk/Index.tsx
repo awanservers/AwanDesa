@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { EyeIcon, PencilIcon, PrinterIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
@@ -159,6 +159,13 @@ export default function Index() {
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                    <Link
+                        href={`/admin/penduduk/cetak${parameterEkspor ? `?${parameterEkspor}` : ''}`}
+                        className={buttonVariants({ variant: 'outline' })}
+                    >
+                        <PrinterIcon aria-hidden="true" />
+                        Cetak
+                    </Link>
                     {izin.ekspor && (
                         <a
                             href={`/admin/penduduk/ekspor${parameterEkspor ? `?${parameterEkspor}` : ''}`}
