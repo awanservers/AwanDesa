@@ -6,6 +6,7 @@ use App\Jobs\ImportPendudukChunk;
 use App\Models\ImportJob;
 use App\Services\ImportPendudukService;
 use App\Support\Audit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -97,13 +98,13 @@ class ImportPendudukController extends Controller
             $job?->delete();
             Storage::disk('privat')->delete([$path, $path.'.json']);
 
-            return back()->withErrors(['berkas' => $e->getMessage()]);
+            return redirect()->route('penduduk.import')->withErrors(['berkas' => $e->getMessage()]);
         } catch (\Throwable $e) {
             $job?->delete();
             Storage::disk('privat')->delete([$path, $path.'.json']);
             report($e);
 
-            return back()->withErrors([
+            return redirect()->route('penduduk.import')->withErrors([
                 'berkas' => 'Berkas gagal diproses. Coba unggah ulang.',
             ]);
         }
@@ -119,7 +120,7 @@ class ImportPendudukController extends Controller
         try {
             $service->mulai($importJob);
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['jalankan' => $e->getMessage()]);
+            return redirect()->route('penduduk.import.show', $importJob)->withErrors(['jalankan' => $e->getMessage()]);
         } catch (\Throwable $e) {
             $service->tandaiGagal($importJob->refresh(), $e->getMessage());
 
@@ -132,13 +133,20 @@ class ImportPendudukController extends Controller
     }
 
     /**
-     * Satu potongan baris, dipanggil berantai oleh UI tanpa queue
-     * worker. Idempoten per indeks dan aman diulang.
+     * Satu potongan baris, dipanggil berantai fetch oleh UI tanpa
+     * queue worker. Idempoten per indeks dan aman diulang.
+     *
+     * Menjawab JSON progres, bukan redirect: pola yang sama dengan
+     * potongan backup. Redirect bergantung skema URL yang terbaca
+     * aplikasi; di belakang Cloudflare Tunnel URL http lama
+     * diblokir browser (mixed content) dan rantai macet diam.
+     * Kegagalan menjawab JSON berpesan jelas + status gagal,
+     * tidak diam di persen yang sama.
      */
     public function potongan(
         Request $request, ImportJob $importJob, int $indeks,
         ImportPendudukService $service,
-    ): RedirectResponse {
+    ): JsonResponse {
         $this->pastikanMilik($request, $importJob);
         if ($indeks < 0 || $indeks >= max(1, $importJob->jumlah_potongan)) {
             abort(404);
@@ -155,17 +163,31 @@ class ImportPendudukController extends Controller
             } catch (\InvalidArgumentException $e) {
                 // Lompat urutan: ditolak jelas, tanpa efek dan tanpa
                 // menandai import gagal.
-                return redirect()->route('penduduk.import.show', $importJob)
-                    ->withErrors(['jalankan' => $e->getMessage()]);
+                return response()->json([
+                    'status' => $importJob->refresh()->status,
+                    'pesan' => $e->getMessage(),
+                ], 422);
             } catch (\Throwable $e) {
                 $service->tandaiGagal($importJob->refresh(), $e->getMessage());
 
-                return redirect()->route('penduduk.import.show', $importJob)
-                    ->withErrors(['jalankan' => 'Import gagal diproses. Periksa laporan hasil.']);
+                return response()->json([
+                    'status' => 'gagal',
+                    'pesan' => 'Import gagal diproses. Periksa laporan hasil.',
+                ], 500);
             }
         }
 
-        return redirect()->route('penduduk.import.show', $importJob);
+        $importJob->refresh();
+        $selesaiPotongan = count($importJob->potongan_selesai ?? []);
+        $totalPotongan = max(1, (int) $importJob->jumlah_potongan);
+
+        return response()->json([
+            'status' => $importJob->status,
+            'potongan_selesai' => $selesaiPotongan,
+            'jumlah_potongan' => $totalPotongan,
+            'persen' => (int) floor($selesaiPotongan / $totalPotongan * 100),
+            'selesai' => ! in_array($importJob->status, ['menunggu', 'berjalan'], true),
+        ]);
     }
 
     public function destroy(
@@ -173,7 +195,7 @@ class ImportPendudukController extends Controller
     ): RedirectResponse {
         $this->pastikanMilik($request, $importJob);
         if (! $service->batalkan($importJob, $request->user())) {
-            return back()->withErrors([
+            return redirect()->route('penduduk.import.show', $importJob)->withErrors([
                 'jalankan' => 'Import ini sudah berakhir dan tidak dapat dibatalkan.',
             ]);
         }
