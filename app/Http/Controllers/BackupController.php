@@ -25,6 +25,9 @@ class BackupController extends Controller
     public function index(Request $request, BackupService $service): Response
     {
         return Inertia::render('Pengaturan/Backup', [
+            // Tab aktif dari query (?tab=restore) agar bisa ditautkan;
+            // selain restore selalu tab Backup.
+            'tab' => $request->query('tab') === 'restore' ? 'restore' : 'backup',
             'daftar' => $service->daftar(),
             'pekerjaan' => $service->pekerjaanAktif($request->user()),
             'retensi' => (int) config('awandesa.backup_retensi', 5),
@@ -99,6 +102,17 @@ class BackupController extends Controller
         ]);
 
         return response()->download($path, $nama);
+    }
+
+    public function hapus(Request $request, string $nama, BackupService $service): RedirectResponse
+    {
+        abort_unless($service->hapus($nama), 404);
+        Audit::catat($request->user(), 'backup.hapus', PengaturanDesa::current(), [
+            'berkas' => [$nama, null],
+        ]);
+
+        return redirect()->route('pengaturan.backup.index')
+            ->with('status', "Backup {$nama} dihapus dari server.");
     }
 
     public function restore(Request $request, BackupService $service): RedirectResponse
