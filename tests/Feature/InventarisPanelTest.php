@@ -358,6 +358,38 @@ class InventarisPanelTest extends TestCase
         $this->assertDatabaseCount('aset_desa', 4);
     }
 
+    public function test_label_qr_berizin_tanpa_nilai_aset(): void
+    {
+        $this->withoutVite();
+        $laptop = AsetDesa::factory()->create([
+            'kode' => 'LAP-001', 'kategori' => 'elektronik',
+            'jumlah' => 1, 'nilai_perolehan' => 7000000,
+        ]);
+        AsetDesa::factory()->create([
+            'kode' => 'KRS-001', 'kategori' => 'peralatan',
+            'jumlah' => 50, 'satuan' => 'buah',
+        ]);
+        $this->get('/admin/inventaris/label')->assertRedirect();
+        $this->actingAs($this->operator(['penduduk.lihat']))
+            ->get('/admin/inventaris/label')->assertForbidden();
+        $this->actingAs($this->operator(['inventaris.lihat']))
+            ->get('/admin/inventaris/label')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Inventaris/Label')
+                ->has('aset', 2)
+                ->where('aset.0.kode', 'KRS-001')
+                ->missing('aset.0.nilai_perolehan'));
+        $this->actingAs($this->operator(['inventaris.lihat']))
+            ->get("/admin/inventaris/{$laptop->id}/label")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Inventaris/Label')
+                ->has('aset', 1)
+                ->where('aset.0.kode', 'LAP-001')
+                ->where('aset.0.url_detail', url("/admin/inventaris/{$laptop->id}")));
+    }
+
     public function test_validasi_ketat_form_tambah(): void
     {
         $this->withoutVite();

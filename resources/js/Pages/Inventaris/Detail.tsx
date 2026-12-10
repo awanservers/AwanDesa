@@ -137,6 +137,15 @@ export default function Detail() {
                             Ubah Aset
                         </Link>
                     )}
+                    <Link
+                        href={`/admin/inventaris/${aset.id}/label`}
+                        className={buttonVariants({
+                            variant: 'outline',
+                            size: 'sm',
+                        })}
+                    >
+                        Label QR
+                    </Link>
                 </div>
             </div>
 

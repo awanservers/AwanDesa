@@ -455,6 +455,44 @@ class InventarisController extends Controller
     }
 
     /**
+     * Label QR banyak aset aktif hasil saring, satu lembar.
+     * QR hanya berisi URL detail panel; membukanya tetap wajib
+     * login berizin inventaris.lihat dan nilai aset tidak ikut.
+     */
+    public function label(Request $request): Response
+    {
+        $filter = $this->filter($request);
+        $filter['status'] = AsetDesa::STATUS_AKTIF;
+
+        return $this->halamanLabel($this->kueri($filter)->get());
+    }
+
+    /** Label QR satu barang (barang massal: label kelompok). */
+    public function labelSatu(AsetDesa $aset): Response
+    {
+        return $this->halamanLabel(collect([$aset]));
+    }
+
+    /** @param  \Illuminate\Support\Collection<int, AsetDesa>  $aset */
+    private function halamanLabel($aset): Response
+    {
+        $pengaturan = PengaturanDesa::current();
+
+        return Inertia::render('Inventaris/Label', [
+            'nama_desa' => 'Desa '.trim((string) $pengaturan->nama_desa),
+            'aset' => $aset->map(fn (AsetDesa $a): array => [
+                'id' => $a->id,
+                'kode' => $a->kode,
+                'nama' => $a->nama,
+                'kategori_label' => $a->labelKategori(),
+                'jumlah' => $a->jumlah,
+                'satuan' => $a->satuan,
+                'url_detail' => route('inventaris.show', $a->id),
+            ])->all(),
+        ]);
+    }
+
+    /**
      * Keterangan saring yang benar-benar diterapkan laporan
      * cetak, untuk dicetak di bawah judul agar kertasnya jujur
      * soal cakupan tabel. Kosong berarti semua aset aktif.

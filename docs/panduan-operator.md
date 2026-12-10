@@ -286,7 +286,7 @@ nilai asetnya; jangan menyalin daftar atau nilai aset ke grup
 chat umum. Menu ini tampil untuk akun berizin inventaris; peran
 **Operator Inventaris** sudah berisi izin lihat, tambah, ubah, dan
 ekspor. Di HP menu ini ada di lembar **Lainnya** navigasi bawah.
-Menghapus aset secara permanen tetap wilayah admin.
+Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak label tempel berisi QR, kode, nama barang, dan nama desa, per barang dari detail atau banyak sekaligus dari daftar hasil saring; memindai QR membuka detail di panel dan tetap wajib login berizin, nilai aset tidak ada di label. Barang massal satu label kelompok.
 
 - Ringkasan di atas daftar menunjukkan total nilai, jumlah aset,
   dan jumlah unit aset aktif, beserta rincian per kategori dan

@@ -230,6 +230,18 @@ export default function Index() {
                             Cetak Laporan
                         </Link>
                     )}
+                    {izin.lihat && (
+                        <Link
+                            href={`/admin/inventaris/label${akhiranSaring}`}
+                            className={buttonVariants({ variant: 'outline' })}
+                        >
+                            <PrinterIcon
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            Label QR
+                        </Link>
+                    )}
                     {izin.tambah && (
                         <Link
                             href="/admin/inventaris/tambah"
