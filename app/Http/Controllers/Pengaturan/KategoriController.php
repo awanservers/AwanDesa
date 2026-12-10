@@ -16,8 +16,8 @@ use Inertia\Response;
 
 /**
  * Kategori master penduduk per jenis (agama, pendidikan, dan
- * seterusnya). Lihat berizin pengaturan.lihat, ubah berizin
- * pengaturan.ubah (admin lolos keduanya). Kategori yang sudah
+ * seterusnya). Lihat berizin kategori.lihat, ubah berizin
+ * kategori.ubah (admin lolos keduanya). Kategori yang sudah
  * dipakai penduduk tidak dapat dihapus permanen; nonaktifkan saja
  * agar statistik dan riwayat lama tetap utuh, sedangkan formulir
  * dan import berhenti menawarkannya.
@@ -51,7 +51,7 @@ class KategoriController extends Controller
                 ? (string) $request->query('tab')
                 : array_key_first(KategoriReferensi::LABEL),
             'jenis' => $jenis,
-            'izin' => ['ubah' => $request->user()->can('pengaturan.ubah')],
+            'izin' => ['ubah' => $request->user()->can('kategori.ubah')],
         ]);
     }
 
