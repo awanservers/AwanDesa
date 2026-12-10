@@ -34,6 +34,14 @@ class UpdateV050Test extends TestCase
     /** Migrasi v0.5.0 untuk digulung balik saat membangun fixture. */
     private const MIGRASI_V050 = 'database/migrations/2026_12_10_070000_create_aset_desa_table.php';
 
+    /**
+     * Migrasi kategori OpenSID v0.6.0: ikut digulung balik lebih
+     * dulu agar catatannya hilang dari tabel migrations dan
+     * jalur update menjalankannya lagi sesudah tabel aset_desa
+     * dibuat ulang (kalau tidak, kolom pencatatan tidak kembali).
+     */
+    private const MIGRASI_V060 = 'database/migrations/2026_12_10_210000_kategori_inventaris_opensid.php';
+
     private User $admin;
 
     private User $operatorSurat;
@@ -88,11 +96,13 @@ class UpdateV050Test extends TestCase
         KatalogJenisSurat::sinkronkan();
         $this->assertSame(8, JenisSurat::count());
 
-        $kode = Artisan::call('migrate:rollback', [
-            '--path' => self::MIGRASI_V050,
-            '--force' => true,
-        ]);
-        $this->assertSame(0, $kode, Artisan::output());
+        foreach ([self::MIGRASI_V060, self::MIGRASI_V050] as $path) {
+            $kode = Artisan::call('migrate:rollback', [
+                '--path' => $path,
+                '--force' => true,
+            ]);
+            $this->assertSame(0, $kode, Artisan::output());
+        }
 
         // Rollback migrasi inventaris tidak menghapus izin/perannya;
         // database v0.4.2 belum mengenal izin inventaris sama sekali.
@@ -126,7 +136,8 @@ class UpdateV050Test extends TestCase
 
         $this->assertTrue(Schema::hasTable('aset_desa'));
         foreach ([
-            'kode', 'nama', 'kategori', 'jumlah', 'satuan', 'kondisi',
+            'kode', 'nama', 'kategori', 'pencatatan', 'jumlah', 'satuan',
+            'kondisi',
             'lokasi', 'penanggung_jawab', 'tahun_perolehan',
             'sumber_perolehan', 'nilai_perolehan', 'foto_path',
             'keterangan', 'status', 'alasan_penghapusan',
@@ -210,7 +221,8 @@ class UpdateV050Test extends TestCase
         $this->actingAs($this->admin)->post('/admin/inventaris', [
             'kode' => 'ast-001',
             'nama' => 'Laptop kantor desa',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
+            'pencatatan' => 'massal',
             'jumlah' => 2,
             'satuan' => 'unit',
             'kondisi' => 'baik',
@@ -241,6 +253,6 @@ class UpdateV050Test extends TestCase
 
     public function test_versi_aplikasi_v050(): void
     {
-        $this->assertSame('0.5.3', config('awandesa.versi'));
+        $this->assertSame('0.6.0', config('awandesa.versi'));
     }
 }
