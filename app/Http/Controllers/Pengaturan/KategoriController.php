@@ -47,6 +47,9 @@ class KategoriController extends Controller
         }
 
         return Inertia::render('Pengaturan/Kategori', [
+            'tab' => array_key_exists((string) $request->query('tab'), KategoriReferensi::LABEL)
+                ? (string) $request->query('tab')
+                : array_key_first(KategoriReferensi::LABEL),
             'jenis' => $jenis,
             'izin' => ['ubah' => $request->user()->can('pengaturan.ubah')],
         ]);
