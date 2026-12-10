@@ -1,8 +1,8 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeftIcon,
-    CheckCircle2Icon,
     CircleHelpIcon,
+    FilePlus2Icon,
     PrinterIcon,
     TriangleAlertIcon,
 } from 'lucide-react';
@@ -13,7 +13,6 @@ import KopSurat, { type Kop } from '@/Components/KopSurat';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { PropsBersama } from '@/types';
 
 interface Props {
     kop: Kop;
@@ -84,7 +83,6 @@ function kertasTersimpan(): Kertas {
  * tetap boleh mengalir ke halaman 2 secara wajar.
  */
 export default function Cetak(props: Props) {
-    const { flash } = usePage<PropsBersama>().props;
     const [kertas, setKertas] = useState<Kertas>(kertasTersimpan);
     const [qrUrl, setQrUrl] = useState<string | null>(null);
     const [qrGagal, setQrGagal] = useState(false);
@@ -218,6 +216,22 @@ export default function Cetak(props: Props) {
                             ? 'Menyiapkan QR...'
                             : 'Cetak / Simpan PDF'}
                     </Button>
+                    {props.boleh_buat && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            asChild
+                        >
+                            <Link
+                                href="/admin/surat/buat"
+                                aria-label="Buat surat lain"
+                                title="Buat surat lain"
+                            >
+                                <FilePlus2Icon aria-hidden="true" />
+                            </Link>
+                        </Button>
+                    )}
                     <Button
                         type="button"
                         variant="ghost"
@@ -248,19 +262,6 @@ export default function Cetak(props: Props) {
             </div>
 
             <div className="mx-auto w-full max-w-[210mm] px-4 print:hidden">
-                {flash.status && (
-                    <p
-                        role="status"
-                        className="mt-3 flex items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
-                    >
-                        <CheckCircle2Icon
-                            aria-hidden="true"
-                            className="mt-0.5 size-4 shrink-0"
-                        />
-                        {flash.status}
-                    </p>
-                )}
-
                 {dibatalkan && (
                     <p
                         role="alert"
