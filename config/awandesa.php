@@ -13,7 +13,7 @@ return [
     ),
 
     /* Versi aplikasi yang dicatat saat instalasi selesai. */
-    'versi' => env('AWANDESA_VERSI', '0.7.6'),
+    'versi' => env('AWANDESA_VERSI', '0.7.7'),
 
     /*
      * Opt-in rentang proxy privat tambahan di luar bawaan sempit
