@@ -121,6 +121,78 @@ class PublikBerandaTest extends TestCase
             ->assertDontSee('Pengumuman Belum Mulai');
     }
 
+    public function test_agenda_pengumuman_berlencana_tanggal_dan_blok_ajakan_layanan(): void
+    {
+        $this->desa(['jam_layanan' => 'Senin-Jumat, 08.00-15.00 WIB']);
+        // Pukul 02.00 UTC = 09.00 WIB hari yang sama; lencana harus
+        // tanggal Jakarta, bukan UTC.
+        $mulaiAgenda = now('UTC')->addDays(7)->setTime(2, 0);
+        $mulaiPengumuman = now('UTC')->subDay()->setTime(2, 0);
+        Agenda::factory()->create([
+            'judul' => 'Musyawarah Desa',
+            'mulai_pada' => $mulaiAgenda,
+            'lokasi' => 'Balai Desa',
+        ]);
+        Pengumuman::factory()->create([
+            'judul' => 'Pembagian Bantuan Pangan',
+            'mulai_tampil_pada' => $mulaiPengumuman,
+        ]);
+        Pengumuman::factory()->create([
+            'judul' => 'Pelayanan Administrasi Desa',
+            'mulai_tampil_pada' => null,
+            'berakhir_tampil_pada' => null,
+        ]);
+
+        $isi = $this->get('/')->assertOk()->getContent();
+
+        // Lencana tanggal ringkas: angka tanggal + bulan singkat.
+        $this->assertStringContainsString('lencana-tanggal', $isi);
+        $bulanSingkat = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+            'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        foreach ([$mulaiAgenda, $mulaiPengumuman] as $waktuUtc) {
+            $jakarta = $waktuUtc->copy()->setTimezone('Asia/Jakarta');
+            $this->assertMatchesRegularExpression(
+                '/lencana-tanggal[^>]*>\s*<span class="lencana-angka">'
+                .$jakarta->format('j').'<\/span>\s*<span class="lencana-bulan">'
+                .$bulanSingkat[$jakarta->month - 1].'<\/span>/',
+                $isi);
+        }
+        // Pengumuman tanpa tanggal tetap tampil, lencananya ikon.
+        $this->assertStringContainsString('Pelayanan Administrasi Desa', $isi);
+        $this->assertStringContainsString('lencana-ikon', $isi);
+
+        // Blok ajakan layanan sebelum footer: jam layanan dan
+        // tombol kontak.
+        $this->assertStringContainsString('Butuh layanan administrasi desa?', $isi);
+        $this->assertStringContainsString('Senin-Jumat, 08.00-15.00 WIB', $isi);
+        $this->assertStringContainsString(
+            'href="'.route('publik.kontak').'"', $isi);
+        $this->assertLessThan(
+            strpos($isi, '<footer'),
+            strpos($isi, 'Butuh layanan administrasi desa?'),
+        );
+    }
+
+    public function test_footer_empat_kolom_kaya(): void
+    {
+        $this->desa(['jam_layanan' => 'Senin-Jumat, 08.00-15.00 WIB']);
+
+        $isi = $this->get('/')->assertOk()->getContent();
+        $footer = substr($isi, strpos($isi, '<footer'));
+
+        foreach (['Desa Sukamaju', 'Tautan Cepat', 'Layanan Desa',
+            'Kontak Kantor Desa', 'Senin-Jumat, 08.00-15.00 WIB',
+            'Portal resmi Pemerintah Desa Sukamaju'] as $teks) {
+            $this->assertStringContainsString($teks, $footer);
+        }
+        foreach (['publik.profil', 'publik.artikel', 'publik.galeri',
+            'publik.agenda', 'publik.pengumuman', 'publik.statistik',
+            'publik.kontak'] as $rute) {
+            $this->assertStringContainsString(
+                'href="'.route($rute).'"', $footer, $rute);
+        }
+    }
+
     public function test_statistik_agregat_tanpa_data_pribadi_warga(): void
     {
         $this->desa();
