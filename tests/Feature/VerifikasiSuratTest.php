@@ -266,6 +266,18 @@ class VerifikasiSuratTest extends TestCase
             ->assertDontSee('Siti Warga');
     }
 
+    public function test_form_kode_manual_mengalihkan_ke_halaman_kode(): void
+    {
+        $kode = str_repeat('a', 32);
+
+        $this->get('/verifikasi')
+            ->assertNotFound()
+            ->assertSee('Periksa surat lain')
+            ->assertSee('name="kode"', false);
+        $this->get('/verifikasi?kode='.$kode)
+            ->assertRedirect('/verifikasi/'.$kode);
+    }
+
     public function test_permintaan_berlebihan_dari_satu_ip_dibatasi(): void
     {
         // Batas longgar 30 per menit per IP: pemindaian QR normal
