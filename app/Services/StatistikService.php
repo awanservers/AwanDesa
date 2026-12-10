@@ -97,7 +97,11 @@ class StatistikService
      */
     public function ringkasan(?Carbon $tanggalAcuan = null): array
     {
-        $acuan = ($tanggalAcuan ?? now())->copy()->startOfDay();
+        // Tanggal acuan bawaan hari kalender Jakarta, bukan UTC
+        // server: pukul 00.30 WIB dashboard tidak boleh masih
+        // menampilkan tanggal kemarin.
+        $acuan = ($tanggalAcuan ?? Carbon::now('Asia/Jakarta'))
+            ->copy()->startOfDay();
 
         if (self::$menungguInvalidasi || DB::transactionLevel() > 0) {
             // Selama transaksi berjalan bacaan selalu hitung segar
