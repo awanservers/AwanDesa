@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Dusun;
 use App\Models\KategoriReferensi as Kategori;
 use App\Models\Keluarga;
 use App\Models\Penduduk;
 use App\Models\PeristiwaPenduduk;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Services\PeristiwaService;
 use App\Support\Audit;
+use App\Support\CetakDaftar;
 use App\Support\FotoPenduduk;
 use App\Support\KategoriReferensi;
 use App\Support\OpsiWilayah;
 use App\Support\PathFoto;
 use App\Support\PelanggaranUnik;
 use App\Support\PolaCari;
+use App\Support\RenderSurat;
 use App\Support\TautanPerangkat;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -478,6 +483,72 @@ class PendudukController extends Controller
                 });
             fclose($keluar);
         }, $namaBerkas, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Cetak daftar penduduk hasil filter yang sama dengan daftar:
+     * kop desa, kertas terang A4/F4. NIK hanya tersamar seperti
+     * daftar; alamat, telepon, dan nama orang tua tidak ikut.
+     */
+    public function cetak(Request $request): Response
+    {
+        $filter = $this->filter($request);
+        $penduduk = $this->kueriDaftar($filter)
+            ->with(['dusun:id,nama', 'rw:id,nama', 'rt:id,nama',
+                'hubunganKeluarga:id,nama', 'statusDomisili:id,nama'])
+            ->orderBy('nama')->orderBy('id')->get();
+        CetakDaftar::audit($request, 'penduduk_dicetak', $penduduk->count(), $filter);
+
+        $saring = [];
+        if ($filter['q'] !== '') {
+            $saring[] = 'Kata cari: '.$filter['q'];
+        }
+        foreach ([
+            ['dusun_id', Dusun::class, 'Dusun'],
+            ['rw_id', Rw::class, 'RW'],
+            ['rt_id', Rt::class, 'RT'],
+            ['status_domisili_id', Kategori::class, 'Domisili'],
+        ] as [$kunci, $model, $label]) {
+            if ($filter[$kunci] !== '' && ctype_digit($filter[$kunci])) {
+                $nama = $model::query()->whereKey((int) $filter[$kunci])->value('nama');
+                if ($nama !== null) {
+                    $saring[] = $label.': '.$nama;
+                }
+            }
+        }
+        if (in_array($filter['status_aktif'], ['aktif', 'meninggal', 'pindah'], true)) {
+            $saring[] = 'Status: '.ucfirst($filter['status_aktif']);
+        }
+
+        return CetakDaftar::halaman([
+            'judul' => 'Daftar Penduduk',
+            'kembali_href' => '/admin/penduduk',
+            'kembali_label' => 'Kembali ke daftar penduduk',
+            'orientasi' => 'mendatar',
+            'saring' => $saring,
+            'keterangan_jumlah' => $penduduk->count().' penduduk',
+            'kolom' => [
+                ['kunci' => 'nama', 'label' => 'Nama'],
+                ['kunci' => 'nik', 'label' => 'NIK (tersamar)'],
+                ['kunci' => 'jenis_kelamin', 'label' => 'L/P', 'rata' => 'tengah'],
+                ['kunci' => 'tanggal_lahir', 'label' => 'Tanggal Lahir'],
+                ['kunci' => 'hubungan', 'label' => 'Hubungan Keluarga'],
+                ['kunci' => 'wilayah', 'label' => 'Dusun / RW / RT'],
+                ['kunci' => 'status', 'label' => 'Status'],
+            ],
+            'baris' => $penduduk->map(fn (Penduduk $p): array => [
+                'nama' => $p->nama,
+                'nik' => $p->nikMasked() ?? '-',
+                'jenis_kelamin' => $p->jenis_kelamin,
+                'tanggal_lahir' => $p->tanggal_lahir === null ? '-'
+                    : RenderSurat::formatTanggalIndonesia($p->tanggal_lahir),
+                'hubungan' => $p->hubunganKeluarga?->nama ?? '-',
+                'wilayah' => collect([$p->dusun?->nama, $p->rw?->nama, $p->rt?->nama])
+                    ->filter()->implode(' / ') ?: '-',
+                'status' => ucfirst($p->status_aktif)
+                    .($p->statusDomisili?->nama ? ' · '.$p->statusDomisili->nama : ''),
+            ])->all(),
+        ]);
     }
 
     /** @return array<string, string> */
