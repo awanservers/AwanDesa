@@ -18,10 +18,10 @@
     .agenda-daftar { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
     .agenda-daftar li {
         background: #ffffff; border: 1px solid var(--garis);
-        border-left: 5px solid var(--aksen); border-radius: 14px;
-        box-shadow: var(--bayang-kartu); padding: 16px 18px;
+        border-radius: 12px;
+        box-shadow: var(--bayang-kartu); padding: 18px 20px;
     }
-    .agenda-lampau li { border-left-color: var(--garis); }
+    .agenda-lampau li { background: transparent; box-shadow: none; }
     .agenda-daftar h3 {
         margin: 4px 0 6px; font-size: 20px; line-height: 1.3;
         color: var(--navy); overflow-wrap: break-word;
