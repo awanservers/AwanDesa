@@ -17,8 +17,8 @@
     .pengumuman-daftar { margin: 28px 0 0; padding: 0; list-style: none; max-width: 820px; display: grid; gap: 14px; }
     .pengumuman-daftar li {
         background: #ffffff; border: 1px solid var(--garis);
-        border-left: 5px solid var(--aksen); border-radius: 14px;
-        box-shadow: var(--bayang-kartu); padding: 20px 22px;
+        border-radius: 12px;
+        box-shadow: var(--bayang-kartu); padding: 22px 24px;
     }
     .pengumuman-daftar h2 {
         margin: 4px 0 8px; font-size: 22px; line-height: 1.3;
