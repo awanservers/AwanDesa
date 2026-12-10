@@ -81,6 +81,28 @@ class WaktuKonten
     }
 
     /**
+     * Lencana tanggal ringkas beranda (v0.3.5): angka tanggal dan
+     * bulan singkat Indonesia dari jam Jakarta, mis. 17 / Des.
+     *
+     * @return array{angka: string, bulan: string}|null
+     */
+    public static function lencana(?DateTimeInterface $waktu): ?array
+    {
+        if ($waktu === null) {
+            return null;
+        }
+
+        $jakarta = WaktuSurat::keJakarta($waktu);
+        $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+            'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        return [
+            'angka' => $jakarta->format('j'),
+            'bulan' => $bulan[(int) $jakarta->format('n') - 1],
+        ];
+    }
+
+    /**
      * Nilai tersimpan (UTC) menjadi teks potret audit: jam dinding
      * Jakarta yang diisi admin, bukan jam UTC kolomnya.
      */
