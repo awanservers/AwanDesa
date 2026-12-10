@@ -326,7 +326,13 @@ class PublikProfilArtikelGaleriTest extends TestCase
         $this->get('/artikel/artikel-utama-dibaca')->assertOk()
             ->assertSee('Artikel Lain Sekategori')
             ->assertSee('/artikel/artikel-lain-sekategori', false)
-            ->assertDontSee('Draf Sekategori Rahasia');
+            ->assertDontSee('Draf Sekategori Rahasia')
+            // Layout dua kolom: sidebar terbaru + kategori, meta baca.
+            ->assertSee('Artikel Terbaru')
+            ->assertSee('Kategori')
+            ->assertSee('Kegiatan Desa')
+            ->assertSee('menit baca')
+            ->assertSee('Artikel Lainnya');
     }
 
     public function test_daftar_artikel_kosong_jujur(): void
