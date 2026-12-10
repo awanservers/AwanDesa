@@ -1,0 +1,449 @@
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { ArrowLeftIcon, PencilIcon } from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+
+import { BadgeKondisiAset, BadgeStatusAset } from '@/components/badge-aset';
+import { Kolom } from '@/components/kolom-form';
+import { buttonVariants, Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import AdminLayout from '@/layouts/AdminLayout';
+import { formatRupiah, formatTanggal } from '@/lib/tipe-data';
+import type { PropsBersama } from '@/types';
+
+interface DetailAset {
+    id: number;
+    kode: string;
+    nama: string;
+    kategori_label: string;
+    jumlah: number;
+    satuan: string;
+    kondisi: string;
+    kondisi_label: string;
+    lokasi: string | null;
+    penanggung_jawab: string | null;
+    tahun_perolehan: number | null;
+    sumber_perolehan: string | null;
+    nilai_perolehan: number;
+    keterangan: string | null;
+    status: string;
+    status_label: string;
+    alasan_penghapusan: string | null;
+    tanggal_penghapusan: string | null;
+    foto_url: string | null;
+}
+
+interface DetailProps {
+    aset: DetailAset;
+    izin: { lihat: boolean; tambah: boolean; ubah: boolean; hapus: boolean };
+    [key: string]: unknown;
+}
+
+const KELAS_TEXTAREA =
+    'w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-60 md:text-sm dark:bg-input/30';
+
+/*
+ * Tanggal hari ini menurut jam lokal perangkat petugas
+ * (YYYY-MM-DD). toISOString() memakai UTC, jadi pagi hari di
+ * Indonesia tanggalnya masih kemarin.
+ */
+function tanggalLokalHariIni(): string {
+    const kini = new Date();
+    const bulan = String(kini.getMonth() + 1).padStart(2, '0');
+    const tanggal = String(kini.getDate()).padStart(2, '0');
+
+    return `${kini.getFullYear()}-${bulan}-${tanggal}`;
+}
+
+function BarisInfo({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="min-w-0">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-medium break-words">{children}</dd>
+        </div>
+    );
+}
+
+/*
+ * Detail aset inventaris: data lengkap dan foto privat, aksi ubah
+ * dan menghapuskan (alasan + tanggal) berizin inventaris.ubah,
+ * hapus permanen berizin inventaris.hapus. Aset yang dihapuskan
+ * catatannya tetap ada untuk audit.
+ */
+export default function Detail() {
+    const { aset, izin, flash } = usePage<PropsBersama & DetailProps>().props;
+
+    const formHapuskan = useForm({
+        alasan_penghapusan: '',
+        tanggal_penghapusan: tanggalLokalHariIni(),
+    });
+    const [tampilHapuskan, setTampilHapuskan] = useState(false);
+    const [konfirmasiHapus, setKonfirmasiHapus] = useState(false);
+    const [menghapus, setMenghapus] = useState(false);
+
+    function hapuskan(event: FormEvent) {
+        event.preventDefault();
+        formHapuskan.post(`/admin/inventaris/${aset.id}/hapuskan`, {
+            preserveScroll: true,
+            onSuccess: () => setTampilHapuskan(false),
+        });
+    }
+
+    function hapusPermanen() {
+        router.delete(`/admin/inventaris/${aset.id}`, {
+            onStart: () => setMenghapus(true),
+            onFinish: () => setMenghapus(false),
+        });
+    }
+
+    const aktif = aset.status === 'aktif';
+
+    return (
+        <AdminLayout judul="Detail Aset">
+            <Head title={`${aset.kode} ${aset.nama}`} />
+
+            <Link
+                href="/admin/inventaris"
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+                <ArrowLeftIcon className="size-4" aria-hidden="true" />
+                Kembali ke daftar aset
+            </Link>
+
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h1 className="text-2xl font-bold tracking-tight break-words sm:text-3xl">
+                        {aset.nama}
+                    </h1>
+                    <p className="mt-2 text-muted-foreground tabular-nums">
+                        Kode {aset.kode} · {aset.kategori_label} ·{' '}
+                        {aset.jumlah} {aset.satuan}
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <BadgeKondisiAset
+                        kondisi={aset.kondisi}
+                        label={aset.kondisi_label}
+                    />
+                    <BadgeStatusAset
+                        status={aset.status}
+                        label={aset.status_label}
+                    />
+                    {izin.ubah && (
+                        <Link
+                            href={`/admin/inventaris/${aset.id}/ubah`}
+                            className={buttonVariants({ size: 'sm' })}
+                        >
+                            <PencilIcon className="size-4" aria-hidden="true" />
+                            Ubah Aset
+                        </Link>
+                    )}
+                </div>
+            </div>
+
+            {flash.status && (
+                <p
+                    role="status"
+                    className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm"
+                >
+                    {flash.status}
+                </p>
+            )}
+
+            {!aktif && (
+                <section
+                    aria-labelledby="penghapusan-aset"
+                    className="mt-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+                >
+                    <h2
+                        id="penghapusan-aset"
+                        className="text-base font-semibold"
+                    >
+                        Aset sudah dihapuskan
+                    </h2>
+                    <p className="mt-2 leading-relaxed">
+                        {aset.alasan_penghapusan ?? '-'}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Tanggal penghapusan:{' '}
+                        {formatTanggal(aset.tanggal_penghapusan)}. Catatan
+                        aset tetap disimpan untuk audit dan tidak masuk
+                        ringkasan aset aktif.
+                    </p>
+                </section>
+            )}
+
+            <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <section
+                    aria-labelledby="data-aset"
+                    className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+                >
+                    <h2 id="data-aset" className="text-base font-semibold">
+                        Data aset
+                    </h2>
+                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                        <BarisInfo label="Kode aset">{aset.kode}</BarisInfo>
+                        <BarisInfo label="Kategori">
+                            {aset.kategori_label}
+                        </BarisInfo>
+                        <BarisInfo label="Jumlah">
+                            {aset.jumlah} {aset.satuan}
+                        </BarisInfo>
+                        <BarisInfo label="Kondisi">
+                            {aset.kondisi_label}
+                        </BarisInfo>
+                        <BarisInfo label="Lokasi">
+                            {aset.lokasi ?? '-'}
+                        </BarisInfo>
+                        <BarisInfo label="Penanggung jawab">
+                            {aset.penanggung_jawab ?? '-'}
+                        </BarisInfo>
+                        <BarisInfo label="Tahun perolehan">
+                            {aset.tahun_perolehan ?? '-'}
+                        </BarisInfo>
+                        <BarisInfo label="Sumber perolehan">
+                            {aset.sumber_perolehan ?? '-'}
+                        </BarisInfo>
+                        <BarisInfo label="Nilai perolehan">
+                            <span className="tabular-nums">
+                                {formatRupiah(aset.nilai_perolehan)}
+                            </span>
+                        </BarisInfo>
+                        <BarisInfo label="Status">
+                            {aset.status_label}
+                        </BarisInfo>
+                    </dl>
+                    {aset.keterangan && (
+                        <div className="mt-4 border-t border-border pt-4">
+                            <h3 className="text-sm font-semibold">
+                                Keterangan
+                            </h3>
+                            <p className="mt-2 leading-relaxed whitespace-pre-wrap break-words">
+                                {aset.keterangan}
+                            </p>
+                        </div>
+                    )}
+
+                    {aset.foto_url && (
+                        <figure className="mt-5">
+                            <a
+                                href={aset.foto_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block overflow-hidden rounded-lg border border-border"
+                                aria-label="Buka foto aset ukuran penuh"
+                            >
+                                <img
+                                    src={aset.foto_url}
+                                    alt={`Foto aset ${aset.nama}`}
+                                    width={1200}
+                                    height={900}
+                                    className="aspect-[4/3] w-full object-cover"
+                                />
+                            </a>
+                            <figcaption className="mt-2 text-sm text-muted-foreground">
+                                Foto aset disimpan privat, hanya petugas
+                                berizin yang dapat membukanya. Ketuk untuk
+                                ukuran penuh.
+                            </figcaption>
+                        </figure>
+                    )}
+                </section>
+
+                <div className="grid gap-4">
+                    {izin.ubah && aktif && (
+                        <section
+                            aria-labelledby="hapuskan-aset"
+                            className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+                        >
+                            <h2
+                                id="hapuskan-aset"
+                                className="text-base font-semibold"
+                            >
+                                Hapuskan aset
+                            </h2>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                Untuk aset rusak berat, hilang, atau sudah
+                                tidak dipakai. Aset keluar dari daftar dan
+                                ringkasan aktif, catatannya tetap ada
+                                untuk audit.
+                            </p>
+                            {tampilHapuskan ? (
+                                <form
+                                    onSubmit={hapuskan}
+                                    className="mt-3 grid gap-4"
+                                >
+                                    <Kolom
+                                        id="alasan_penghapusan"
+                                        label="Alasan penghapusan"
+                                        galat={
+                                            formHapuskan.errors
+                                                .alasan_penghapusan
+                                        }
+                                    >
+                                        <textarea
+                                            id="alasan_penghapusan"
+                                            rows={3}
+                                            maxLength={1000}
+                                            value={
+                                                formHapuskan.data
+                                                    .alasan_penghapusan
+                                            }
+                                            aria-invalid={Boolean(
+                                                formHapuskan.errors
+                                                    .alasan_penghapusan,
+                                            )}
+                                            aria-describedby={
+                                                formHapuskan.errors
+                                                    .alasan_penghapusan
+                                                    ? 'galat-alasan_penghapusan'
+                                                    : undefined
+                                            }
+                                            onChange={(e) =>
+                                                formHapuskan.setData(
+                                                    'alasan_penghapusan',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Misalnya rusak berat dan tidak dapat diperbaiki."
+                                            className={KELAS_TEXTAREA}
+                                        />
+                                    </Kolom>
+                                    <Kolom
+                                        id="tanggal_penghapusan"
+                                        label="Tanggal penghapusan"
+                                        galat={
+                                            formHapuskan.errors
+                                                .tanggal_penghapusan
+                                        }
+                                    >
+                                        <Input
+                                            id="tanggal_penghapusan"
+                                            type="date"
+                                            // Tidak sebelum tahun
+                                            // perolehan (server juga
+                                            // menolaknya).
+                                            min={
+                                                aset.tahun_perolehan
+                                                    ? `${aset.tahun_perolehan}-01-01`
+                                                    : undefined
+                                            }
+                                            max={tanggalLokalHariIni()}
+                                            value={
+                                                formHapuskan.data
+                                                    .tanggal_penghapusan
+                                            }
+                                            aria-invalid={Boolean(
+                                                formHapuskan.errors
+                                                    .tanggal_penghapusan,
+                                            )}
+                                            aria-describedby={
+                                                formHapuskan.errors
+                                                    .tanggal_penghapusan
+                                                    ? 'galat-tanggal_penghapusan'
+                                                    : undefined
+                                            }
+                                            onChange={(e) =>
+                                                formHapuskan.setData(
+                                                    'tanggal_penghapusan',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Kolom>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="submit"
+                                            variant="destructive"
+                                            disabled={formHapuskan.processing}
+                                        >
+                                            {formHapuskan.processing
+                                                ? 'Menghapuskan…'
+                                                : 'Ya, Hapuskan Aset'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={formHapuskan.processing}
+                                            onClick={() =>
+                                                setTampilHapuskan(false)
+                                            }
+                                        >
+                                            Batal
+                                        </Button>
+                                    </div>
+                                </form>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="mt-3"
+                                    onClick={() => setTampilHapuskan(true)}
+                                >
+                                    Hapuskan Aset
+                                </Button>
+                            )}
+                        </section>
+                    )}
+
+                    {izin.hapus && (
+                        <section
+                            aria-labelledby="hapus-permanen-aset"
+                            className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+                        >
+                            <h2
+                                id="hapus-permanen-aset"
+                                className="text-base font-semibold"
+                            >
+                                Hapus permanen
+                            </h2>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                Hanya bila catatan memang salah dibuat.
+                                Aset dan fotonya dihapus permanen dan
+                                tercatat di audit log. Untuk aset yang
+                                sudah tidak dipakai, gunakan hapuskan.
+                            </p>
+                            {konfirmasiHapus ? (
+                                <div className="mt-3 grid gap-2">
+                                    <p className="text-sm font-medium">
+                                        Yakin hapus permanen aset {aset.kode}?
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            disabled={menghapus}
+                                            onClick={hapusPermanen}
+                                        >
+                                            {menghapus
+                                                ? 'Menghapus…'
+                                                : 'Ya, Hapus Permanen'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={menghapus}
+                                            onClick={() =>
+                                                setKonfirmasiHapus(false)
+                                            }
+                                        >
+                                            Batal
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="mt-3"
+                                    onClick={() => setKonfirmasiHapus(true)}
+                                >
+                                    Hapus Permanen
+                                </Button>
+                            )}
+                        </section>
+                    )}
+                </div>
+            </div>
+        </AdminLayout>
+    );
+}
