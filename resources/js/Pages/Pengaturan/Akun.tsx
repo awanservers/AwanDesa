@@ -3,6 +3,7 @@ import { PencilIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
+import { TabMenu, tulisTabKeUrl } from '@/components/tab-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,6 +62,7 @@ interface Paket {
 }
 
 interface AkunProps {
+    tab: 'daftar' | 'peran';
     akun: Akun[];
     katalog: GrupIzin[];
     paket: Paket[];
@@ -89,8 +91,9 @@ const formKosong: DataForm = {
 };
 
 export default function Akun() {
-    const { akun, katalog, paket, peran, flash } =
+    const { tab: tabAwal, akun, katalog, paket, peran, flash } =
         usePage<PropsBersama & AkunProps>().props;
+    const [tab, setTab] = useState<'daftar' | 'peran'>(tabAwal);
     const [dialogTerbuka, setDialogTerbuka] = useState(false);
     const [sedangDiubah, setSedangDiubah] = useState<Akun | null>(null);
     const form = useForm<DataForm>(formKosong);
@@ -147,6 +150,30 @@ export default function Akun() {
     }
 
     const paketTerpilih = paket.find((item) => item.nama === form.data.peran);
+    // Izin paket dikelompokkan per modul agar tidak tampil
+    // "Lihat, Tambah, Lihat, Lihat" tanpa konteks.
+    function ringkasIzin(namaIzin: string[]): string {
+        return katalog
+            .map((grup) => {
+                const terpilih = grup.izin.filter((izin) =>
+                    namaIzin.includes(izin.nama),
+                );
+                return terpilih.length === 0
+                    ? null
+                    : `${grup.label} (${terpilih.map((izin) => izin.label).join(', ')})`;
+            })
+            .filter(Boolean)
+            .join(' · ');
+    }
+    const jumlahPerPeran = new Map<string, number>();
+    for (const item of akun) {
+        if (item.peran) {
+            jumlahPerPeran.set(
+                item.peran,
+                (jumlahPerPeran.get(item.peran) ?? 0) + 1,
+            );
+        }
+    }
     const galat = form.errors as Partial<Record<string, string>>;
 
     return (
@@ -164,9 +191,11 @@ export default function Akun() {
                         perubahan tercatat di audit log.
                     </p>
                 </div>
-                <Button type="button" onClick={bukaTambah}>
-                    Tambah Akun
-                </Button>
+                {tab === 'daftar' && (
+                    <Button type="button" onClick={bukaTambah}>
+                        Tambah Akun
+                    </Button>
+                )}
             </div>
 
             {flash.status && (
@@ -178,6 +207,91 @@ export default function Akun() {
                 </p>
             )}
 
+            <TabMenu
+                label="Bagian akun pengguna"
+                aktif={tab}
+                onPilih={(tujuan) => {
+                    setTab(tujuan as 'daftar' | 'peran');
+                    tulisTabKeUrl(tujuan, 'daftar');
+                }}
+                items={[
+                    { nilai: 'daftar', label: 'Daftar Akun', jumlah: akun.length },
+                    { nilai: 'peran', label: 'Peran & Izin' },
+                ]}
+            />
+
+            {tab === 'peran' ? (
+                <div className="mt-6 flex flex-col gap-6">
+                    <section aria-label="Paket peran">
+                        <h2 className="text-lg font-bold">Paket peran</h2>
+                        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                            Setiap akun memegang satu peran. Paket peran memberi
+                            izin bawaan; izin tambahan per akun dipilih saat
+                            mengubah akun di tab Daftar Akun. Admin memegang
+                            semua izin.
+                        </p>
+                        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                            {peran.map((item) => {
+                                const paketItem = paket.find(
+                                    (p) => p.nama === item.nama,
+                                );
+                                return (
+                                    <li
+                                        key={item.nama}
+                                        className="rounded-lg border border-border bg-card p-4 text-card-foreground"
+                                    >
+                                        <p className="font-semibold">
+                                            {item.label}
+                                            <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                                {jumlahPerPeran.get(item.nama) ?? 0}{' '}
+                                                akun
+                                            </span>
+                                        </p>
+                                        <p className="mt-1 text-sm text-muted-foreground">
+                                            {item.nama === 'admin'
+                                                ? 'Semua izin, termasuk akun, backup, update, dan log aktivitas.'
+                                                : paketItem &&
+                                                    paketItem.izin.length > 0
+                                                  ? ringkasIzin(paketItem.izin)
+                                                  : 'Tanpa izin bawaan; izin dipilih satu per satu per akun.'}
+                                        </p>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
+                    <section aria-label="Katalog izin">
+                        <h2 className="text-lg font-bold">Katalog izin</h2>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                            {katalog.map((grup) => (
+                                <div
+                                    key={grup.modul}
+                                    className="rounded-lg border border-border bg-card p-4 text-card-foreground"
+                                >
+                                    <p className="font-semibold">
+                                        {grup.label}
+                                        {grup.khusus_admin && (
+                                            <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                                khusus admin
+                                            </span>
+                                        )}
+                                        {grup.belum_aktif && (
+                                            <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                                belum aktif
+                                            </span>
+                                        )}
+                                    </p>
+                                    <p className="mt-1 text-sm text-muted-foreground">
+                                        {grup.izin
+                                            .map((izin) => izin.label)
+                                            .join(', ')}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                </div>
+            ) : (
             <div className="mt-6 overflow-x-auto rounded-lg border border-border">
                 <Table>
                     <TableHeader>
@@ -227,6 +341,7 @@ export default function Akun() {
                     </TableBody>
                 </Table>
             </div>
+            )}
 
             <Dialog open={dialogTerbuka} onOpenChange={setDialogTerbuka}>
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
