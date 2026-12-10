@@ -20,7 +20,30 @@ class AsetDesaFactory extends Factory
                 'Lemari arsip',
             ]),
             'kategori' => fake()->randomElement(array_keys(AsetDesa::KATEGORI)),
-            'jumlah' => fake()->numberBetween(1, 20),
+            // Pencatatan konsisten dengan kategori dan jumlah:
+            // kategori terkunci selalu satuan, massal hanya
+            // peralatan_mesin/aset_tetap_lainnya, dan jumlah
+            // lebih dari 1 hanya pada pencatatan massal.
+            'pencatatan' => function (array $atribut): string {
+                if (in_array(
+                    $atribut['kategori'] ?? '',
+                    AsetDesa::KATEGORI_TERKUNCI_SATUAN,
+                    true,
+                )) {
+                    return AsetDesa::PENCATATAN_SATUAN;
+                }
+                if (is_int($atribut['jumlah'] ?? null)
+                    && $atribut['jumlah'] > 1) {
+                    return AsetDesa::PENCATATAN_MASSAL;
+                }
+
+                return fake()->randomElement(
+                    array_keys(AsetDesa::PENCATATAN),
+                );
+            },
+            'jumlah' => fn (array $atribut): int => ($atribut['pencatatan'] ?? null)
+                === AsetDesa::PENCATATAN_MASSAL
+                ? fake()->numberBetween(2, 50) : 1,
             'satuan' => fake()->randomElement(['unit', 'set', 'bidang', 'buah']),
             'kondisi' => fake()->randomElement(array_keys(AsetDesa::KONDISI)),
             'lokasi' => fake()->randomElement([
