@@ -1098,7 +1098,13 @@ export default function Buat() {
                             >
                                 <Input
                                     id={`isian_${field.kunci}`}
-                                    type={field.tipe === 'tanggal' ? 'date' : 'text'}
+                                    type={
+                                        field.tipe === 'tanggal'
+                                            ? 'date'
+                                            : field.tipe === 'jam'
+                                              ? 'time'
+                                              : 'text'
+                                    }
                                     inputMode={
                                         field.tipe === 'angka' ? 'decimal' : undefined
                                     }
