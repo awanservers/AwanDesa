@@ -377,7 +377,15 @@ class SuratControllerTest extends TestCase
             'jenis_surat_id' => $this->jenis('kematian')->id,
             'isian_tambahan' => [
                 'tanggal_meninggal' => '2026-12-08',
+                'jam_meninggal' => '08:30',
                 'tempat_meninggal' => 'Rumah sakit',
+                'sebab_meninggal' => 'sakit',
+                'nama_pelapor' => 'Budi Pelapor',
+                'nik_pelapor' => '3201010101900001',
+                'tanggal_lahir_pelapor' => '1990-01-01',
+                'pekerjaan_pelapor' => 'Petani',
+                'alamat_pelapor' => 'Jl. Kenanga No. 2',
+                'hubungan_pelapor' => 'Anak kandung',
             ],
         ]))->assertSessionHasNoErrors();
         $this->assertSame(1, Surat::count());
