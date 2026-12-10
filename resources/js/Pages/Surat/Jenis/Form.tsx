@@ -126,9 +126,15 @@ export default function Form() {
         if (!field) {
             return;
         }
-        // Kunci mengikuti label selama belum diubah manual.
+        // Kunci field yang sudah tersimpan tidak ikut berubah
+        // saat label diganti, agar placeholder di redaksi tidak
+        // yatim. Field baru kuncinya mengikuti label.
+        const kunciLama = (jenis?.field_tambahan ?? []).some(
+            (lama) => lama.kunci !== '' && lama.kunci === field.kunci,
+        );
         const kunciOtomatis =
-            field.kunci === '' || field.kunci === kunciDariLabel(field.label);
+            !kunciLama &&
+            (field.kunci === '' || field.kunci === kunciDariLabel(field.label));
         ubahField(indeks, {
             label,
             kunci: kunciOtomatis ? kunciDariLabel(label) : field.kunci,
@@ -306,6 +312,12 @@ export default function Form() {
                             type="button"
                             variant="outline"
                             size="sm"
+                            disabled={form.data.field_tambahan.length >= 20}
+                            title={
+                                form.data.field_tambahan.length >= 20
+                                    ? 'Maksimal 20 isian tambahan'
+                                    : undefined
+                            }
                             onClick={() =>
                                 form.setData('field_tambahan', [
                                     ...form.data.field_tambahan,
