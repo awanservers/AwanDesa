@@ -19,6 +19,10 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    RingkasanModulBeranda,
+    type RingkasanModul,
+} from '@/components/ringkasan-modul-beranda';
 import { DataState } from '@/components/ui/data-state';
 import AdminLayout from '@/layouts/AdminLayout';
 
@@ -29,12 +33,14 @@ interface DashboardProps {
         keluarga_lihat: boolean;
         penduduk_lihat: boolean;
     };
+    modul?: RingkasanModul | null;
 }
 
 export default function Dashboard({
     ringkasan,
     nama_desa,
     izin,
+    modul,
 }: DashboardProps) {
     const kosong =
         ringkasan.total_aktif === 0 && ringkasan.total_keluarga === 0;
@@ -76,6 +82,8 @@ export default function Dashboard({
             </div>
 
             <AksiCepatBeranda izin={izin} />
+
+            <RingkasanModulBeranda modul={modul} />
 
             {kosong ? (
                 <Card className="mt-6">
