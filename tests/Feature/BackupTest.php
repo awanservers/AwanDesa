@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Artikel;
+use App\Models\AsetDesa;
 use App\Models\AuditLog;
 use App\Models\Galeri;
 use App\Models\JenisSurat;
@@ -349,6 +350,120 @@ class BackupTest extends TestCase
         );
     }
 
+    public function test_backup_dan_restore_memuat_inventaris_dan_foto_privatnya(): void
+    {
+        // Inventaris aset desa v0.5.0: baris tabel aset_desa dan
+        // foto privat prefix inventaris/foto wajib ikut backup dan
+        // pulih utuh sesudah restore. Berkas di luar daftar putih
+        // ekstensi (php, htaccess, dotfile) di folder yang sama
+        // tidak boleh ikut terbackup.
+        File::ensureDirectoryExists("{$this->akar}/privat/inventaris/foto");
+        File::put(
+            "{$this->akar}/privat/inventaris/foto/foto-aset-acak.jpg",
+            'foto-aset-asli'
+        );
+        File::put("{$this->akar}/privat/inventaris/foto/jahat.php", '<?php jahat');
+        File::put("{$this->akar}/privat/inventaris/foto/.htaccess", 'jahat');
+        File::put("{$this->akar}/privat/inventaris/foto/.tersembunyi.jpg", 'jahat');
+        $aset = AsetDesa::factory()->create([
+            'kode' => 'AST-001',
+            'nama' => 'Laptop kantor desa',
+            'kategori' => 'peralatan',
+            'jumlah' => 2,
+            'satuan' => 'unit',
+            'kondisi' => AsetDesa::KONDISI_BAIK,
+            'lokasi' => 'Kantor desa',
+            'nilai_perolehan' => 15000000,
+            'foto_path' => 'inventaris/foto/foto-aset-acak.jpg',
+            'status' => AsetDesa::STATUS_AKTIF,
+        ]);
+        $dihapuskan = AsetDesa::factory()->dihapuskan()->create([
+            'kode' => 'AST-002',
+            'nama' => 'Printer lama',
+        ]);
+        $admin = User::factory()->admin()->create();
+        $nama = $this->buatBackup();
+
+        // Paket memuat tabel aset_desa dan foto privatnya,
+        // terenkripsi, tanpa berkas berbahaya.
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open("{$this->akar}/backup/{$nama}"));
+        $entri = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            $entri[] = $stat['name'];
+            $this->assertNotSame(
+                0,
+                $stat['encryption_method'],
+                "Entri {$stat['name']} tidak terenkripsi"
+            );
+        }
+        $zip->setPassword('sandi-rahasia-123');
+        $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+        $zip->close();
+        $this->assertContains('database/aset_desa.json', $entri);
+        $this->assertContains('aset_desa', $manifest['tabel']);
+        $this->assertContains(
+            'berkas/privat/inventaris/foto/foto-aset-acak.jpg',
+            $entri
+        );
+        foreach ([
+            'berkas/privat/inventaris/foto/jahat.php',
+            'berkas/privat/inventaris/foto/.htaccess',
+            'berkas/privat/inventaris/foto/.tersembunyi.jpg',
+        ] as $berbahaya) {
+            $this->assertNotContains($berbahaya, $entri);
+        }
+
+        // Rusak keadaan: baris terhapus, foto hilang, lalu ada aset
+        // lain yang tidak ada di paket.
+        AsetDesa::query()->delete();
+        File::delete("{$this->akar}/privat/inventaris/foto/foto-aset-acak.jpg");
+        AsetDesa::factory()->create([
+            'kode' => 'AST-999',
+            'nama' => 'Aset sesudah backup',
+        ]);
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('aset_desa', 2);
+        $this->assertDatabaseHas('aset_desa', [
+            'id' => $aset->id,
+            'kode' => 'AST-001',
+            'nama' => 'Laptop kantor desa',
+            'nilai_perolehan' => 15000000,
+            'foto_path' => 'inventaris/foto/foto-aset-acak.jpg',
+            'status' => AsetDesa::STATUS_AKTIF,
+        ]);
+        // Catatan aset dihapuskan ikut pulih untuk audit.
+        $this->assertDatabaseHas('aset_desa', [
+            'id' => $dihapuskan->id,
+            'kode' => 'AST-002',
+            'status' => AsetDesa::STATUS_DIHAPUSKAN,
+        ]);
+        $this->assertSame(
+            'foto-aset-asli',
+            File::get("{$this->akar}/privat/inventaris/foto/foto-aset-acak.jpg")
+        );
+        // Foto inventaris tetap privat: tidak muncul di disk publik,
+        // dan berkas berbahaya tidak ikut pulih.
+        $this->assertFileDoesNotExist(
+            "{$this->akar}/publik/inventaris/foto/foto-aset-acak.jpg"
+        );
+        $this->assertFileDoesNotExist(
+            "{$this->akar}/privat/inventaris/foto/jahat.php"
+        );
+        $this->assertFileDoesNotExist(
+            "{$this->akar}/privat/inventaris/foto/.htaccess"
+        );
+    }
+
     public function test_restore_ditolak_tanpa_konfirmasi_kuat_atau_backup_pengaman(): void
     {
         $admin = User::factory()->admin()->create();
@@ -509,6 +624,10 @@ class BackupTest extends TestCase
             'berkas/publik/logo/.tersembunyi.png', 'berkas/privat/jahat.php',
             'berkas/privat/foto-penduduk/.htaccess', 'berkas/publik/arsip.zip',
             'berkas/privat//ganda.jpg',
+            // Foto inventaris privat pun hanya ekstensi daftar putih.
+            'berkas/privat/inventaris/foto/jahat.php',
+            'berkas/privat/inventaris/foto/.htaccess',
+            'berkas/privat/inventaris/foto/.tersembunyi.jpg',
         ] as $entri) {
             $path = "{$this->akar}/berbahaya.zip";
             copy("{$this->akar}/backup/{$asli}", $path);
