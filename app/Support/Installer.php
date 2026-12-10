@@ -242,7 +242,13 @@ class Installer
             throw new InstallerGagalException($tes['pesan']);
         }
 
-        $this->tulisEnv($this->isiEnv($data, $appUrl));
+        $isiEnv = $this->isiEnv($data, $appUrl);
+        $this->tulisEnv($isiEnv);
+        // APP_KEY final .env dipakai sejak sekarang: secret Turnstile
+        // yang dienkripsi saat identitas disimpan harus terbaca dengan
+        // kunci yang sama setelah pemasangan selesai.
+        config(['app.key' => $isiEnv['APP_KEY']]);
+        app()->forgetInstance('encrypter');
         $this->hapusCacheKonfigurasi();
         $this->siapkanKoneksiTujuan($data);
         $this->migrasiDanSeed();
@@ -674,6 +680,9 @@ class Installer
                 'email' => $data['email_desa'] ?? null,
                 'website' => $data['website'] ?? null,
                 'nama_kepala_desa' => $data['nama_kepala_desa'] ?? null,
+                'turnstile_site_key' => $this->teksOpsional($data['turnstile_site_key'] ?? null),
+                // Cast model mengenkripsi secret dengan APP_KEY final.
+                'turnstile_secret_key' => $this->teksOpsional($data['turnstile_secret_key'] ?? null),
                 'terpasang_at' => now(),
                 'versi_terpasang' => VersiApp::terpasang(),
             ])->save();
@@ -758,12 +767,17 @@ class Installer
         }
     }
 
+    private function teksOpsional(mixed $nilai): ?string
+    {
+        return is_string($nilai) && trim($nilai) !== '' ? trim($nilai) : null;
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
     private function bersihkanRahasia(string $pesan, array $data): string
     {
-        foreach (['db_password', 'admin_password'] as $kunci) {
+        foreach (['db_password', 'admin_password', 'turnstile_secret_key'] as $kunci) {
             $rahasia = (string) ($data[$kunci] ?? '');
             if ($rahasia !== '') {
                 $pesan = str_replace($rahasia, '[disembunyikan]', $pesan);
