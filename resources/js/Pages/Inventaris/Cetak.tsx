@@ -13,6 +13,7 @@ interface BarisLaporan {
     kode: string;
     nama: string;
     kategori_label: string;
+    pencatatan_label?: string | null;
     jumlah: number;
     satuan: string;
     kondisi_label: string;
@@ -244,6 +245,11 @@ export default function Cetak() {
                                         </td>
                                         <td className={KELAS_SEL}>
                                             {baris.kategori_label}
+                                            {baris.pencatatan_label && (
+                                                <span className="block text-[9pt] text-neutral-600">
+                                                    {baris.pencatatan_label}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className={cn(KELAS_SEL, 'text-center whitespace-nowrap tabular-nums')}>
                                             {`${baris.jumlah} ${baris.satuan}`}

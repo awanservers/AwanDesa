@@ -43,7 +43,7 @@ class InventarisController extends Controller
 {
     /** Kolom isian form tambah/ubah (status diatur hapuskan). */
     private const KOLOM = [
-        'kode', 'nama', 'kategori', 'jumlah', 'satuan', 'kondisi',
+        'kode', 'nama', 'kategori', 'pencatatan', 'jumlah', 'satuan', 'kondisi',
         'lokasi', 'penanggung_jawab', 'tahun_perolehan',
         'sumber_perolehan', 'nilai_perolehan', 'keterangan',
     ];
@@ -97,6 +97,7 @@ class InventarisController extends Controller
         return Inertia::render('Inventaris/Form', [
             'aset' => null,
             'kategori' => $this->pilihan(AsetDesa::KATEGORI),
+            'pencatatan' => $this->pilihan(AsetDesa::PENCATATAN),
             'kondisi' => $this->pilihan(AsetDesa::KONDISI),
             'izin' => $this->izin($request),
         ]);
@@ -150,6 +151,7 @@ class InventarisController extends Controller
         return Inertia::render('Inventaris/Form', [
             'aset' => $detail,
             'kategori' => $this->pilihan(AsetDesa::KATEGORI),
+            'pencatatan' => $this->pilihan(AsetDesa::PENCATATAN),
             'kondisi' => $this->pilihan(AsetDesa::KONDISI),
             'izin' => $this->izin($request),
         ]);
@@ -358,7 +360,7 @@ class InventarisController extends Controller
             $keluar = fopen('php://output', 'w');
             fwrite($keluar, "\xEF\xBB\xBF");
             fputcsv($keluar, [
-                'Kode', 'Nama', 'Kategori', 'Jumlah', 'Satuan',
+                'Kode', 'Nama', 'Kategori', 'Pencatatan', 'Jumlah', 'Satuan',
                 'Kondisi', 'Lokasi', 'Penanggung Jawab',
                 'Tahun Perolehan', 'Sumber Perolehan',
                 'Nilai Perolehan', 'Status', 'Alasan Penghapusan',
@@ -377,6 +379,7 @@ class InventarisController extends Controller
                                 $a->kode,
                                 $a->nama,
                                 $a->labelKategori(),
+                                $a->labelPencatatan(),
                                 $a->jumlah,
                                 $a->satuan,
                                 $a->labelKondisi(),
@@ -427,6 +430,8 @@ class InventarisController extends Controller
                 'kode' => $a->kode,
                 'nama' => $a->nama,
                 'kategori_label' => $a->labelKategori(),
+                'pencatatan' => $a->pencatatan,
+                'pencatatan_label' => $a->labelPencatatan(),
                 'jumlah' => $a->jumlah,
                 'satuan' => $a->satuan,
                 'kondisi_label' => $a->labelKondisi(),
@@ -486,6 +491,8 @@ class InventarisController extends Controller
                 'kode' => $a->kode,
                 'nama' => $a->nama,
                 'kategori_label' => $a->labelKategori(),
+                'pencatatan' => $a->pencatatan,
+                'pencatatan_label' => $a->labelPencatatan(),
                 'jumlah' => $a->jumlah,
                 'satuan' => $a->satuan,
                 'url_detail' => route('inventaris.show', $a->id),
@@ -738,6 +745,17 @@ class InventarisController extends Controller
             || ($input['nilai_perolehan'] ?? null) === null) {
             $input['nilai_perolehan'] = 0;
         }
+        // Kategori terkunci satuan (tanah, gedung dan bangunan,
+        // jalan/irigasi/jaringan, konstruksi dalam pengerjaan)
+        // tidak pernah massal: normalisasi diam-diam agar ubah
+        // sebagian data lama tetap ramah, bukan ditolak.
+        if (in_array(
+            (string) ($input['kategori'] ?? ''),
+            AsetDesa::KATEGORI_TERKUNCI_SATUAN,
+            true,
+        )) {
+            $input['pencatatan'] = AsetDesa::PENCATATAN_SATUAN;
+        }
 
         $bilanganBulat = function (string $label): Closure {
             return function (string $atribut, mixed $nilai, Closure $gagal) use ($label): void {
@@ -760,13 +778,18 @@ class InventarisController extends Controller
             'kategori' => [
                 'required', Rule::in(array_keys(AsetDesa::KATEGORI)),
             ],
+            'pencatatan' => [
+                'required', Rule::in(array_keys(AsetDesa::PENCATATAN)),
+            ],
             'jumlah' => [
                 'required', $bilanganBulat('Jumlah'),
                 'integer', 'min:1', 'max:1000000',
                 function (string $atribut, mixed $nilai, Closure $gagal) use ($input): void {
                     $kategori = (string) ($input['kategori'] ?? '');
-                    if (AsetDesa::satuan($kategori) && (int) $nilai !== 1) {
-                        $gagal('Peralatan elektronik, kendaraan, tanah, dan bangunan dicatat satu data satu barang/bidang/gedung dengan kode inventaris sendiri, jadi jumlahnya harus 1. Barang massal seperti kursi atau meja pakai kategori Peralatan & mebel.');
+                    $pencatatan = (string) ($input['pencatatan'] ?? '');
+                    if (AsetDesa::satuan($kategori, $pencatatan)
+                        && (int) $nilai !== 1) {
+                        $gagal('Pencatatan satuan berarti satu data satu barang dengan kode inventaris sendiri, jadi jumlahnya harus 1: elektronik, kendaraan, dan mesin bernomor seri selalu satuan, begitu juga tanah, gedung dan bangunan, jalan/irigasi/jaringan, dan konstruksi dalam pengerjaan. Pencatatan massal hanya untuk barang semerk tanpa nomor seri seperti kursi atau meja.');
                     }
                 },
             ],
@@ -795,6 +818,8 @@ class InventarisController extends Controller
             'nama.max' => 'Nama aset paling banyak 200 karakter.',
             'kategori.required' => 'Kategori aset wajib dipilih.',
             'kategori.in' => 'Kategori aset tidak dikenal.',
+            'pencatatan.required' => 'Pencatatan aset wajib dipilih: satuan atau massal.',
+            'pencatatan.in' => 'Pencatatan aset tidak dikenal, pilih satuan atau massal.',
             'jumlah.required' => 'Jumlah aset wajib diisi.',
             'jumlah.min' => 'Jumlah aset minimal 1.',
             'jumlah.max' => 'Jumlah aset terlalu besar.',
@@ -815,6 +840,7 @@ class InventarisController extends Controller
             'kode' => $data['kode'],
             'nama' => $data['nama'],
             'kategori' => $data['kategori'],
+            'pencatatan' => $data['pencatatan'],
             'jumlah' => (int) $data['jumlah'],
             'satuan' => $data['satuan'],
             'kondisi' => $data['kondisi'],
@@ -895,6 +921,8 @@ class InventarisController extends Controller
             'nama' => $aset->nama,
             'kategori' => $aset->kategori,
             'kategori_label' => $aset->labelKategori(),
+            'pencatatan' => $aset->pencatatan,
+            'pencatatan_label' => $aset->labelPencatatan(),
             'jumlah' => $aset->jumlah,
             'satuan' => $aset->satuan,
             'kondisi' => $aset->kondisi,
@@ -906,6 +934,11 @@ class InventarisController extends Controller
             'ada_foto' => PathFoto::sah(
                 $aset->foto_path, self::DIREKTORI_FOTO.'/',
             ),
+            // Thumbnail daftar memakai rute foto berizin yang
+            // sama dengan detail; null bila tanpa foto/path rusak.
+            'foto_url' => PathFoto::sah(
+                $aset->foto_path, self::DIREKTORI_FOTO.'/',
+            ) ? "/admin/inventaris/{$aset->id}/foto" : null,
         ];
     }
 
@@ -921,9 +954,6 @@ class InventarisController extends Controller
             'alasan_penghapusan' => $aset->alasan_penghapusan,
             'tanggal_penghapusan' => $aset->tanggal_penghapusan
                 ?->format('Y-m-d'),
-            'foto_url' => PathFoto::sah(
-                $aset->foto_path, self::DIREKTORI_FOTO.'/',
-            ) ? "/admin/inventaris/{$aset->id}/foto" : null,
             'created_at' => $aset->created_at?->toIso8601String(),
             'updated_at' => $aset->updated_at?->toIso8601String(),
         ];
@@ -943,6 +973,7 @@ class InventarisController extends Controller
             'kode' => $aset->kode,
             'nama' => $aset->nama,
             'kategori' => $aset->kategori,
+            'pencatatan' => $aset->pencatatan,
             'jumlah' => $aset->jumlah,
             'satuan' => $aset->satuan,
             'kondisi' => $aset->kondisi,

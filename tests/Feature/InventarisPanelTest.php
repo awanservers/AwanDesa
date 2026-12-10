@@ -42,7 +42,8 @@ class InventarisPanelTest extends TestCase
         return array_merge([
             'kode' => 'ast-001',
             'nama' => 'Laptop kantor desa',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
+            'pencatatan' => 'massal',
             'jumlah' => 2,
             'satuan' => 'unit',
             'kondisi' => 'baik',
@@ -154,13 +155,13 @@ class InventarisPanelTest extends TestCase
         $this->withoutVite();
         AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop kantor',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'jumlah' => 2, 'nilai_perolehan' => 15000000,
             'lokasi' => 'Kantor desa',
         ]);
         AsetDesa::factory()->create([
             'kode' => 'AST-002', 'nama' => 'Printer kantor',
-            'kategori' => 'peralatan', 'kondisi' => 'rusak_ringan',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'rusak_ringan',
             'jumlah' => 1, 'nilai_perolehan' => 3000000,
             'lokasi' => 'Kantor desa',
         ]);
@@ -173,7 +174,7 @@ class InventarisPanelTest extends TestCase
         // Dihapuskan tidak masuk daftar default dan tidak masuk ringkasan.
         AsetDesa::factory()->dihapuskan()->create([
             'kode' => 'AST-099', 'nama' => 'Komputer lama',
-            'kategori' => 'peralatan', 'kondisi' => 'rusak_berat',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'rusak_berat',
             'jumlah' => 5, 'nilai_perolehan' => 999000000,
         ]);
 
@@ -187,10 +188,10 @@ class InventarisPanelTest extends TestCase
                 ->where('ringkasan.total.jumlah_aset', 3)
                 ->where('ringkasan.total.total_unit', 4)
                 ->where('ringkasan.total.total_nilai', 518000000)
-                ->where('ringkasan.kategori.4.nilai', 'peralatan')
-                ->where('ringkasan.kategori.4.jumlah_aset', 2)
-                ->where('ringkasan.kategori.4.total_unit', 3)
-                ->where('ringkasan.kategori.4.total_nilai', 18000000)
+                ->where('ringkasan.kategori.1.nilai', 'peralatan_mesin')
+                ->where('ringkasan.kategori.1.jumlah_aset', 2)
+                ->where('ringkasan.kategori.1.total_unit', 3)
+                ->where('ringkasan.kategori.1.total_nilai', 18000000)
                 ->where('ringkasan.kategori.0.nilai', 'tanah')
                 ->where('ringkasan.kategori.0.total_nilai', 500000000)
                 ->where('ringkasan.kondisi.0.nilai', 'baik')
@@ -209,17 +210,18 @@ class InventarisPanelTest extends TestCase
         $this->withoutVite();
         AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop kantor',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa',
         ]);
         AsetDesa::factory()->create([
             'kode' => 'KND-001', 'nama' => 'Motor dinas',
-            'kategori' => 'kendaraan', 'kondisi' => 'rusak_ringan',
+            'kategori' => 'peralatan_mesin', 'pencatatan' => 'satuan',
+            'kondisi' => 'rusak_ringan',
             'lokasi' => 'Garasi desa',
         ]);
         AsetDesa::factory()->dihapuskan()->create([
             'kode' => 'AST-099', 'nama' => 'Laptop lama',
-            'kategori' => 'peralatan', 'kondisi' => 'rusak_berat',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'rusak_berat',
             'lokasi' => 'Gudang desa',
         ]);
         $operator = $this->operator(['inventaris.lihat']);
@@ -238,7 +240,7 @@ class InventarisPanelTest extends TestCase
                 ->where('aset.total', 0));
 
         $this->actingAs($operator)
-            ->get('/admin/inventaris?kategori=kendaraan&kondisi=rusak_ringan&lokasi=Garasi%20desa')
+            ->get('/admin/inventaris?kategori=peralatan_mesin&kondisi=rusak_ringan&lokasi=Garasi%20desa')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('aset.total', 1)
                 ->where('aset.data.0.kode', 'KND-001')
@@ -345,14 +347,16 @@ class InventarisPanelTest extends TestCase
         foreach (['LAP-001', 'LAP-002', 'LAP-003'] as $kode) {
             $this->actingAs($pengelola)->post('/admin/inventaris', $this->muatan([
                 'kode' => $kode, 'nama' => 'Laptop kantor',
-                'kategori' => 'elektronik', 'jumlah' => 1,
+                'kategori' => 'peralatan_mesin', 'pencatatan' => 'satuan',
+                'jumlah' => 1,
                 'nilai_perolehan' => 7000000,
             ]))->assertSessionHasNoErrors();
         }
         // Kursi massal semerk boleh satu data jumlah banyak.
         $this->actingAs($pengelola)->post('/admin/inventaris', $this->muatan([
             'kode' => 'KRS-001', 'nama' => 'Kursi plastik',
-            'kategori' => 'peralatan', 'jumlah' => 50, 'satuan' => 'buah',
+            'kategori' => 'peralatan_mesin', 'pencatatan' => 'massal',
+            'jumlah' => 50, 'satuan' => 'buah',
             'nilai_perolehan' => 2500000,
         ]))->assertSessionHasNoErrors();
         $this->assertDatabaseCount('aset_desa', 4);
@@ -362,11 +366,13 @@ class InventarisPanelTest extends TestCase
     {
         $this->withoutVite();
         $laptop = AsetDesa::factory()->create([
-            'kode' => 'LAP-001', 'kategori' => 'elektronik',
+            'kode' => 'LAP-001', 'kategori' => 'peralatan_mesin',
+            'pencatatan' => 'satuan',
             'jumlah' => 1, 'nilai_perolehan' => 7000000,
         ]);
         AsetDesa::factory()->create([
-            'kode' => 'KRS-001', 'kategori' => 'peralatan',
+            'kode' => 'KRS-001', 'kategori' => 'peralatan_mesin',
+            'pencatatan' => 'massal',
             'jumlah' => 50, 'satuan' => 'buah',
         ]);
         $this->get('/admin/inventaris/label')->assertRedirect();
@@ -398,10 +404,16 @@ class InventarisPanelTest extends TestCase
             [['nama' => ''], 'nama'],
             [['nama' => str_repeat('a', 201)], 'nama'],
             [['kategori' => 'ngawur'], 'kategori'],
-            [['kategori' => 'elektronik', 'jumlah' => 3], 'jumlah'],
-            [['kategori' => 'kendaraan', 'jumlah' => 2], 'jumlah'],
+            [['kategori' => 'peralatan_mesin', 'pencatatan' => 'satuan', 'jumlah' => 3], 'jumlah'],
+            [['kategori' => 'aset_tetap_lainnya', 'pencatatan' => 'satuan', 'jumlah' => 2], 'jumlah'],
             [['kategori' => 'tanah', 'jumlah' => 2, 'satuan' => 'bidang'], 'jumlah'],
-            [['kategori' => 'bangunan', 'jumlah' => 2], 'jumlah'],
+            [['kategori' => 'gedung_bangunan', 'jumlah' => 2], 'jumlah'],
+            [['kategori' => 'jalan_irigasi_jaringan', 'jumlah' => 2], 'jumlah'],
+            [['kategori' => 'konstruksi_dalam_pengerjaan', 'jumlah' => 2], 'jumlah'],
+            // Kategori terkunci memaksa satuan walau dikirim massal.
+            [['kategori' => 'tanah', 'pencatatan' => 'massal', 'jumlah' => 2], 'jumlah'],
+            [['pencatatan' => 'ngawur'], 'pencatatan'],
+            [['pencatatan' => ''], 'pencatatan'],
             [['kategori' => ''], 'kategori'],
             [['kondisi' => 'hancur'], 'kondisi'],
             [['jumlah' => 0], 'jumlah'],
@@ -452,6 +464,9 @@ class InventarisPanelTest extends TestCase
                 ->component('Inventaris/Form')
                 ->where('aset', null)
                 ->has('kategori', 6)
+                ->has('pencatatan', 2)
+                ->where('pencatatan.0.nilai', 'satuan')
+                ->where('pencatatan.1.nilai', 'massal')
                 ->has('kondisi', 3));
         $this->actingAs($pengelola)->get("/admin/inventaris/{$aset->id}/ubah")
             ->assertOk()
@@ -497,7 +512,9 @@ class InventarisPanelTest extends TestCase
         $this->actingAs($pengelola)
             ->put("/admin/inventaris/{$aset->id}", $this->muatan([
                 'kode' => 'AST-001', 'nama' => 'Laptop pelayanan',
-                'kategori' => $aset->kategori, 'jumlah' => $aset->jumlah,
+                'kategori' => $aset->kategori,
+                'pencatatan' => $aset->pencatatan,
+                'jumlah' => $aset->jumlah,
                 'satuan' => $aset->satuan, 'kondisi' => $aset->kondisi,
                 'lokasi' => $aset->lokasi,
                 'penanggung_jawab' => $aset->penanggung_jawab,
@@ -517,7 +534,8 @@ class InventarisPanelTest extends TestCase
         $this->withoutVite();
         $aset = AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop kantor',
-            'kategori' => 'peralatan', 'jumlah' => 2, 'satuan' => 'unit',
+            'kategori' => 'peralatan_mesin', 'pencatatan' => 'massal',
+            'jumlah' => 2, 'satuan' => 'unit',
             'kondisi' => 'baik', 'lokasi' => 'Kantor desa',
             'penanggung_jawab' => 'Sekretaris Desa',
             'tahun_perolehan' => 2024, 'sumber_perolehan' => 'APBDes',

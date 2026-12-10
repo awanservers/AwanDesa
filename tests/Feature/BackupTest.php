@@ -443,7 +443,8 @@ class BackupTest extends TestCase
         $aset = AsetDesa::factory()->create([
             'kode' => 'AST-001',
             'nama' => 'Laptop kantor desa',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
+            'pencatatan' => 'massal',
             'jumlah' => 2,
             'satuan' => 'unit',
             'kondisi' => AsetDesa::KONDISI_BAIK,
@@ -537,6 +538,57 @@ class BackupTest extends TestCase
         $this->assertFileDoesNotExist(
             "{$this->akar}/privat/inventaris/foto/.htaccess"
         );
+    }
+
+    public function test_restore_backup_slug_kategori_lama_dipetakan_ke_kategori_resmi(): void
+    {
+        // Backup v0.5.x memuat slug kategori lama (elektronik,
+        // peralatan, bangunan, lainnya) tanpa pencatatan yang
+        // bermakna. Restore ke skema v0.6.0 wajib memetakannya
+        // ke kategori resmi + pencatatan, data tidak hilang.
+        $lama = [
+            ['LAP-001', 'Laptop kantor', 'elektronik', 1, 7000000],
+            ['KRS-001', 'Kursi plastik', 'peralatan', 50, 2500000],
+            ['BLI-001', 'Balai desa', 'bangunan', 1, 800000000],
+            ['TND-001', 'Tenda kerucut', 'lainnya', 4, 12000000],
+            ['MSN-001', 'Mesin potong rumput', 'lainnya', 1, 3500000],
+        ];
+        foreach ($lama as [$kode, $nama, $kategori, $jumlah, $nilai]) {
+            DB::table('aset_desa')->insert([
+                'kode' => $kode, 'nama' => $nama,
+                'kategori' => $kategori, 'pencatatan' => 'satuan',
+                'jumlah' => $jumlah, 'satuan' => 'unit',
+                'kondisi' => 'baik', 'nilai_perolehan' => $nilai,
+                'status' => 'aktif',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $admin = User::factory()->admin()->create();
+        $nama = $this->buatBackup();
+        AsetDesa::query()->delete();
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('aset_desa', 5);
+        foreach ([
+            ['LAP-001', 'peralatan_mesin', 'satuan', 1, 7000000],
+            ['KRS-001', 'peralatan_mesin', 'massal', 50, 2500000],
+            ['BLI-001', 'gedung_bangunan', 'satuan', 1, 800000000],
+            ['TND-001', 'peralatan_mesin', 'massal', 4, 12000000],
+            ['MSN-001', 'peralatan_mesin', 'satuan', 1, 3500000],
+        ] as [$kode, $kategori, $pencatatan, $jumlah, $nilai]) {
+            $this->assertDatabaseHas('aset_desa', [
+                'kode' => $kode, 'kategori' => $kategori,
+                'pencatatan' => $pencatatan, 'jumlah' => $jumlah,
+                'nilai_perolehan' => $nilai,
+            ]);
+        }
     }
 
     public function test_restore_ditolak_tanpa_konfirmasi_kuat_atau_backup_pengaman(): void

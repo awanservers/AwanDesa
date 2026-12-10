@@ -41,9 +41,14 @@ ditampilkan di website publik.
   juga dikosongkan. Bila terisi, halaman login dan form pengaduan
   memakai captcha yang diverifikasi server; secret diperiksa dulu
   sebelum disimpan agar kunci salah tidak mengunci admin.
-- **Inventaris aset desa**: catatan aset panel saja (tanah,
-  bangunan, kendaraan, peralatan, lainnya) dengan kode unik,
-  jumlah dan satuan, kondisi, lokasi, penanggung jawab, tahun
+- **Inventaris aset desa**: catatan aset panel saja dengan
+  kategori golongan aset tetap resmi (Tanah, Peralatan dan
+  Mesin, Gedung dan Bangunan, Jalan/Irigasi dan Jaringan, Aset
+  Tetap Lainnya, Konstruksi dalam Pengerjaan) dan pencatatan
+  satuan (satu data satu barang, untuk elektronik, kendaraan,
+  dan mesin bernomor seri) atau massal (barang semerk tanpa
+  nomor seri seperti kursi/meja), kode unik, jumlah dan satuan,
+  kondisi, lokasi, penanggung jawab, tahun
   dan sumber perolehan, nilai perolehan, dan foto privat.
   Ringkasan jumlah dan nilai per kategori/kondisi, cari dan
   saring, ekspor CSV hasil saring, cetak laporan berkop desa,

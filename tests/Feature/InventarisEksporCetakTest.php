@@ -52,7 +52,7 @@ class InventarisEksporCetakTest extends TestCase
         $aset = AsetDesa::factory()->create([
             'kode' => 'AST-001',
             'nama' => 'Laptop kantor desa',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
             'jumlah' => 2,
             'satuan' => 'unit',
             'kondisi' => 'rusak_ringan',
@@ -76,13 +76,15 @@ class InventarisEksporCetakTest extends TestCase
 
         $baris = $this->uraiCsv($respons->streamedContent());
         $this->assertSame([
-            'Kode', 'Nama', 'Kategori', 'Jumlah', 'Satuan', 'Kondisi',
+            'Kode', 'Nama', 'Kategori', 'Pencatatan', 'Jumlah', 'Satuan',
+            'Kondisi',
             'Lokasi', 'Penanggung Jawab', 'Tahun Perolehan',
             'Sumber Perolehan', 'Nilai Perolehan', 'Status',
             'Alasan Penghapusan', 'Tanggal Penghapusan', 'Keterangan',
         ], $baris[0]);
         $this->assertSame([
-            'AST-001', 'Laptop kantor desa', 'Peralatan & mebel (massal)', '2', 'unit',
+            'AST-001', 'Laptop kantor desa', 'Peralatan dan Mesin',
+            'Massal', '2', 'unit',
             'Rusak ringan', 'Kantor desa', 'Sekretaris Desa', '2024',
             'APBDes', '15000000', 'Aktif', '', '',
             'Untuk pelayanan administrasi.',
@@ -103,22 +105,22 @@ class InventarisEksporCetakTest extends TestCase
     {
         AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop pelayanan',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa',
         ]);
         AsetDesa::factory()->create([
             'kode' => 'AST-002', 'nama' => 'Laptop gudang',
-            'kategori' => 'peralatan', 'kondisi' => 'rusak_berat',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'rusak_berat',
             'lokasi' => 'Gudang desa',
         ]);
         AsetDesa::factory()->create([
             'kode' => 'AST-003', 'nama' => 'Motor dinas',
-            'kategori' => 'kendaraan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'pencatatan' => 'satuan', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa',
         ]);
         AsetDesa::factory()->dihapuskan()->create([
             'kode' => 'AST-004', 'nama' => 'Laptop lama',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa',
         ]);
         $pengekspor = $this->operator(['inventaris.ekspor']);
@@ -133,7 +135,7 @@ class InventarisEksporCetakTest extends TestCase
 
         // Saring gabungan q + kategori + kondisi + lokasi + urut.
         $baris = $this->uraiCsv($this->actingAs($pengekspor)
-            ->get('/admin/inventaris/ekspor?q=laptop&kategori=peralatan'
+            ->get('/admin/inventaris/ekspor?q=laptop&kategori=peralatan_mesin'
                 .'&kondisi=baik&lokasi='.urlencode('Kantor desa').'&urut=kode')
             ->assertOk()->streamedContent());
         $this->assertCount(2, $baris);
@@ -146,9 +148,9 @@ class InventarisEksporCetakTest extends TestCase
             ->assertOk()->streamedContent());
         $this->assertCount(2, $baris);
         $this->assertSame('AST-004', $baris[1][0]);
-        $this->assertSame('Dihapuskan', $baris[1][11]);
-        $this->assertNotSame('', $baris[1][12]);
+        $this->assertSame('Dihapuskan', $baris[1][12]);
         $this->assertNotSame('', $baris[1][13]);
+        $this->assertNotSame('', $baris[1][14]);
 
         $baris = $this->uraiCsv($this->actingAs($pengekspor)
             ->get('/admin/inventaris/ekspor?status=semua&urut=kode')
@@ -224,7 +226,7 @@ class InventarisEksporCetakTest extends TestCase
         // Nilai berbahaya dinetralkan dengan apostrof di depan,
         // isinya tetap terbaca petugas.
         $this->assertSame("'=2+2", $baris[1][1]);
-        $this->assertSame("'@SUM(1+1)", $baris[1][6]);
+        $this->assertSame("'@SUM(1+1)", $baris[1][7]);
         $this->assertSame($payload, $baris[2][1]);
     }
 
@@ -317,7 +319,7 @@ class InventarisEksporCetakTest extends TestCase
         ]);
         AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop kantor',
-            'kategori' => 'peralatan', 'jumlah' => 2, 'satuan' => 'unit',
+            'kategori' => 'peralatan_mesin', 'jumlah' => 2, 'satuan' => 'unit',
             'kondisi' => 'baik', 'lokasi' => 'Kantor desa',
             'tahun_perolehan' => 2024, 'nilai_perolehan' => 15000000,
         ]);
@@ -344,7 +346,8 @@ class InventarisEksporCetakTest extends TestCase
                 ->has('aset', 2)
                 ->where('aset.0.kode', 'AST-002')
                 ->where('aset.1.kode', 'AST-001')
-                ->where('aset.1.kategori_label', 'Peralatan & mebel (massal)')
+                ->where('aset.1.kategori_label', 'Peralatan dan Mesin')
+                ->where('aset.1.pencatatan_label', 'Massal')
                 ->where('aset.1.kondisi_label', 'Baik')
                 ->where('total.jumlah_aset', 2)
                 ->where('total.total_unit', 3)
@@ -361,17 +364,18 @@ class InventarisEksporCetakTest extends TestCase
         PengaturanDesa::factory()->create();
         AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop kantor',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa', 'nilai_perolehan' => 10000000,
         ]);
         AsetDesa::factory()->create([
-            'kode' => 'AST-002', 'nama' => 'Motor dinas',
-            'kategori' => 'kendaraan', 'kondisi' => 'baik',
+            'kode' => 'AST-002', 'nama' => 'Balai desa',
+            'kategori' => 'gedung_bangunan', 'pencatatan' => 'satuan',
+            'jumlah' => 1, 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa', 'nilai_perolehan' => 20000000,
         ]);
         AsetDesa::factory()->dihapuskan()->create([
             'kode' => 'AST-003', 'nama' => 'Laptop lama',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa', 'nilai_perolehan' => 30000000,
         ]);
         $pelihat = $this->operator(['inventaris.lihat']);
@@ -379,7 +383,7 @@ class InventarisEksporCetakTest extends TestCase
         // Status apa pun di query, laporan cetak selalu aset aktif
         // hasil saring lain (q/kategori/kondisi/lokasi/urut).
         $this->actingAs($pelihat)
-            ->get('/admin/inventaris/cetak?status=semua&kategori=peralatan'
+            ->get('/admin/inventaris/cetak?status=semua&kategori=peralatan_mesin'
                 .'&kondisi=baik&lokasi='.urlencode('Kantor desa').'&urut=kode')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -405,19 +409,19 @@ class InventarisEksporCetakTest extends TestCase
         PengaturanDesa::factory()->create();
         AsetDesa::factory()->create([
             'kode' => 'AST-001', 'nama' => 'Laptop kantor',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa', 'nilai_perolehan' => 15000000,
         ]);
         AsetDesa::factory()->dihapuskan()->create([
             'kode' => 'AST-002', 'nama' => 'Laptop lama',
-            'kategori' => 'peralatan', 'kondisi' => 'baik',
+            'kategori' => 'peralatan_mesin', 'kondisi' => 'baik',
             'lokasi' => 'Kantor desa', 'nilai_perolehan' => 30000000,
         ]);
         $pencetak = $this->operator(['inventaris.lihat']);
 
         $this->actingAs($pencetak)
             ->get('/admin/inventaris/cetak?status=semua'
-                .'&kategori=peralatan&kondisi=baik'
+                .'&kategori=peralatan_mesin&kondisi=baik'
                 .'&lokasi='.urlencode('Kantor desa').'&urut=kode')
             ->assertOk();
 
@@ -430,7 +434,7 @@ class InventarisEksporCetakTest extends TestCase
             'aktif', $audit->perubahan['filter'][1]['status'],
         );
         $this->assertSame(
-            'peralatan', $audit->perubahan['filter'][1]['kategori'],
+            'peralatan_mesin', $audit->perubahan['filter'][1]['kategori'],
         );
         $this->assertStringNotContainsString(
             '15000000', json_encode($audit->perubahan),
