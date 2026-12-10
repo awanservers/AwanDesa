@@ -97,7 +97,7 @@
 <div class="wadah">
     <div class="merek"><span class="logo">A</span></div>
     <h1 style="text-align:center">Pasang AwanDesa</h1>
-    <p class="subjudul">Sistem Informasi Desa &mdash; pemasangan sekali jalan untuk hosting cPanel/DirectAdmin.</p>
+    <p class="subjudul">Sistem Informasi Desa &mdash; pemasangan sekali jalan untuk hosting cPanel/DirectAdmin/aaPanel.</p>
 
     <ol class="langkah" id="navigasi-langkah">
         <li data-nav="1" class="aktif">1. Periksa server</li>
@@ -118,7 +118,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('installer.store') }}" id="form-installer" novalidate>
+    <form method="POST" action="{{ route('installer.store', [], false) }}" id="form-installer" novalidate>
         @csrf
 
         {{-- Langkah 1: periksa server --}}
@@ -170,7 +170,8 @@
         <section class="kartu panel" data-panel="2">
             <h2>Database</h2>
             <p class="keterangan">
-                Buat database dan user database di cPanel (menu MySQL Databases),
+                Buat database dan user database di panel hosting
+                (cPanel/DirectAdmin/aaPanel, menu database MySQL/MariaDB),
                 tambahkan user ke database dengan hak <strong>All Privileges</strong>,
                 lalu isi datanya di sini. Kata sandi database tidak pernah ditampilkan kembali.
             </p>
@@ -396,7 +397,7 @@
         });
         data.append('_token', document.querySelector('input[name="_token"]').value);
 
-        fetch(@json(route('installer.tes-database')), {
+        fetch(@json(route('installer.tes-database', [], false)), {
             method: 'POST',
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: data
@@ -415,7 +416,7 @@
             hasil.textContent = pesan || 'Tes koneksi gagal. Periksa kembali isian database.';
         }).catch(function () {
             hasil.className = 'hasil-tes tampil kotak-salah';
-            hasil.textContent = 'Tes koneksi gagal karena jaringan. Periksa koneksi internet lalu coba lagi.';
+            hasil.textContent = 'Tes koneksi tidak sampai ke server aplikasi. Periksa koneksi internet Anda lalu coba lagi; isian database belum tentu salah.';
         }).finally(function () {
             tombol.disabled = false;
             tombol.textContent = 'Tes koneksi';
