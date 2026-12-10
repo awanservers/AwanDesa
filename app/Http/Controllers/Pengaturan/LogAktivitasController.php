@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pengaturan;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\User;
 use App\Support\PolaCari;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,20 +38,13 @@ class LogAktivitasController extends Controller
                     ->map(fn (AuditLog $log): array => [
                         'id' => $log->id,
                         'waktu' => $log->created_at?->toIso8601String(),
-                        'pengguna' => $log->username ?? '-',
-                        'aksi' => $log->aksi,
-                        'aksi_label' => $this->labelAksi($log->aksi),
-                        'modul' => $this->modulDariAksi($log->aksi),
-                        'modul_label' => $this->labelModul(
-                            $this->modulDariAksi($log->aksi),
-                        ),
-                        'data' => $this->labelData($log),
-                        'bidang' => array_keys(
+                        // Satu kalimat bahasa manusia untuk daftar;
+                        // rincian teknis hanya di detail yang dibuka.
+                        'ringkasan' => $this->ringkasan($log),
+                        'perubahan' => $this->labelBidang($this->samarkan(
                             is_array($log->perubahan) ? $log->perubahan : [],
-                        ),
-                        'perubahan' => $this->samarkan(
-                            is_array($log->perubahan) ? $log->perubahan : [],
-                        ),
+                        )),
+                        'teknis' => $this->labelData($log),
                         'ip' => $log->ip,
                     ])->all(),
                 'links' => $halaman->linkCollection()->all(),
@@ -160,6 +154,178 @@ class LogAktivitasController extends Controller
             'update' => 'Update Aplikasi',
             default => ucwords(str_replace('_', ' ', $modul)),
         };
+    }
+
+    /**
+     * Kalimat ringkas bahasa manusia, mis. "Andrew mengembalikan
+     * Genset Balai Desa". Tanpa nama model, kolom teknis, atau
+     * pengulangan tindakan dan modul.
+     */
+    private function ringkasan(AuditLog $log): string
+    {
+        $siapa = $this->namaPengguna($log);
+        $objek = $this->namaObjek($log);
+        $perubahan = is_array($log->perubahan) ? $log->perubahan : [];
+        $nilaiBaru = fn (string $kunci): ?string => isset($perubahan[$kunci]) && is_array($perubahan[$kunci])
+            && is_string($perubahan[$kunci][1] ?? null)
+                ? $perubahan[$kunci][1] : null;
+
+        $khusus = match ($log->aksi) {
+            'inventaris_dipinjamkan' => 'meminjamkan '.($objek ?? 'aset')
+                .($nilaiBaru('nama_peminjam')
+                    ? ' kepada '.$nilaiBaru('nama_peminjam') : ''),
+            'inventaris_dikembalikan' => 'mengembalikan '.($objek ?? 'aset'),
+            'inventaris_dihapuskan' => 'menghapuskan '.($objek ?? 'aset'),
+            'inventaris_dihapus_permanen' => 'menghapus permanen '.($objek ?? 'aset'),
+            'inventaris_diekspor' => 'mengekspor daftar inventaris',
+            'inventaris_dicetak' => 'mencetak laporan inventaris',
+            'backup.buat' => 'membuat backup',
+            'backup.unduh' => 'mengunduh berkas backup',
+            'backup.hapus' => 'menghapus berkas backup',
+            'backup.pulihkan', 'backup.restore' => 'memulihkan backup',
+            'update.terpasang' => 'memasang update aplikasi',
+            'pengaturan_desa_diubah' => 'mengubah pengaturan desa',
+            'sambutan_diubah' => 'mengubah sambutan kepala desa',
+            'pengaduan_status_diubah' => 'mengubah status pengaduan'.($objek ? " {$objek}" : ''),
+            'pengaduan_catatan_diubah' => 'menambah catatan pengaduan'.($objek ? " {$objek}" : ''),
+            'penduduk_pindah_keluarga' => 'memindahkan '.($objek ?? 'penduduk').' ke keluarga lain',
+            'penduduk_diimport' => 'mengimpor data penduduk',
+            'penduduk_import_diunggah' => 'mengunggah berkas import penduduk',
+            'penduduk_import_dibatalkan' => 'membatalkan import penduduk',
+            'penduduk_import_gagal' => 'import penduduknya gagal',
+            'penduduk_diekspor' => 'mengekspor data penduduk',
+            'peristiwa_dicatat' => 'mencatat peristiwa penduduk'
+                .($objek ? " {$objek}" : ''),
+            'peristiwa_dikoreksi' => 'mengoreksi peristiwa penduduk'
+                .($objek ? " {$objek}" : ''),
+            'peristiwa_disesuaikan' => 'menyesuaikan peristiwa penduduk'
+                .($objek ? " {$objek}" : ''),
+            'surat_diterbitkan' => 'menerbitkan surat'.($objek ? " {$objek}" : ''),
+            'surat_dibatalkan' => 'membatalkan surat'.($objek ? " {$objek}" : ''),
+            'surat_diekspor' => 'mengekspor arsip surat',
+            'pemulihan_admin' => 'memulihkan akun admin',
+            default => null,
+        };
+        if ($khusus !== null) {
+            return "{$siapa} {$khusus}";
+        }
+
+        // Pola umum <benda>_<kerja>: penduduk_dibuat, artikel_diubah.
+        $bagian = explode('_', $log->aksi);
+        $kerja = array_pop($bagian);
+        $benda = implode('_', $bagian);
+        $kataKerja = match ($kerja) {
+            'dibuat' => 'menambah',
+            'diubah' => 'mengubah',
+            'dihapus' => 'menghapus',
+            'dilihat' => 'melihat',
+            default => str_replace('_', ' ', $log->aksi),
+        };
+        $namaBenda = match ($benda) {
+            'penduduk' => 'data penduduk',
+            'keluarga' => 'data keluarga',
+            'perangkat' => 'perangkat desa',
+            'jenis_surat' => 'jenis surat',
+            'kategori_artikel' => 'kategori artikel',
+            'kategori' => 'kategori',
+            'inventaris' => 'aset',
+            'akun' => 'akun pengguna',
+            'dusun' => 'dusun',
+            'rw' => 'RW',
+            'rt' => 'RT',
+            default => str_replace('_', ' ', $benda),
+        };
+
+        return $objek !== null
+            ? "{$siapa} {$kataKerja} {$objek}"
+            : "{$siapa} {$kataKerja} {$namaBenda}";
+    }
+
+    private function namaPengguna(AuditLog $log): string
+    {
+        static $peta = [];
+        $kunci = $log->user_id ?? $log->username ?? '-';
+        if (! array_key_exists($kunci, $peta)) {
+            $pengguna = $log->user_id !== null
+                ? User::query()->find($log->user_id)
+                : User::query()->where('username', $log->username)->first();
+            $nama = $pengguna?->name;
+            $peta[$kunci] = is_string($nama) && trim($nama) !== ''
+                ? trim($nama)
+                : ucfirst((string) ($log->username ?? 'Pengguna'));
+        }
+
+        return $peta[$kunci];
+    }
+
+    /**
+     * Nama manusiawi objek dari catatan perubahan atau modelnya;
+     * null bila tidak dikenal (kalimat memakai nama bendanya).
+     */
+    private function namaObjek(AuditLog $log): ?string
+    {
+        $perubahan = is_array($log->perubahan) ? $log->perubahan : [];
+        foreach (['nama', 'judul'] as $kunci) {
+            $nilai = $perubahan[$kunci] ?? null;
+            if (is_array($nilai)) {
+                foreach ([$nilai[1] ?? null, $nilai[0] ?? null] as $calon) {
+                    if (is_string($calon) && trim($calon) !== ''
+                        && $calon !== '[terisi]') {
+                        return trim($calon);
+                    }
+                }
+            }
+        }
+        $kelas = $log->model_type;
+        if (is_string($kelas) && $log->model_id !== null
+            && str_starts_with($kelas, 'App\\Models\\')
+            && class_exists($kelas)) {
+            try {
+                $kueri = $kelas::query();
+                if (method_exists($kelas, 'bootSoftDeletes')) {
+                    $kueri->withTrashed();
+                }
+                $model = $kueri->find($log->model_id);
+                foreach (['nama', 'judul'] as $atribut) {
+                    $nilai = $model?->getAttribute($atribut);
+                    if (is_string($nilai) && trim($nilai) !== '') {
+                        return trim($nilai);
+                    }
+                }
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Label bidang detail dalam bahasa manusia; nilai lama-baru
+     * tetap apa adanya (sudah disamarkan).
+     *
+     * @param  array<string, mixed>  $perubahan
+     * @return array<string, mixed>
+     */
+    private function labelBidang(array $perubahan): array
+    {
+        $hasil = [];
+        foreach ($perubahan as $kunci => $nilai) {
+            $label = match ((string) $kunci) {
+                'nama_peminjam' => 'Nama peminjam',
+                'jumlah_dipinjam' => 'Jumlah dipinjam',
+                'tanggal_pinjam' => 'Tanggal pinjam',
+                'tanggal_rencana_kembali' => 'Rencana kembali',
+                'tanggal_kembali' => 'Tanggal kembali',
+                'kondisi_kembali' => 'Kondisi saat kembali',
+                'kode' => 'Kode aset',
+                'peminjaman_id' => 'Nomor peminjaman',
+                default => ucfirst(str_replace('_', ' ', (string) $kunci)),
+            };
+            $hasil[$label] = $nilai;
+        }
+
+        return $hasil;
     }
 
     private function labelAksi(string $aksi): string
