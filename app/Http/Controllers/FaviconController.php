@@ -53,18 +53,27 @@ class FaviconController extends Controller
             $gambar = imagecreatefrompng(public_path('favicon-512.png'));
         }
 
-        $lebar = imagesx($gambar);
-        $tinggi = imagesy($gambar);
-        $sisi = min($lebar, $tinggi);
+        // Pangkas tepi putih/transparan logo (logo desa berlatar
+        // putih dengan margin lebar jadi putih polos di tab), lalu
+        // letakkan di atas latar navy agar kelihatan di tab terang
+        // maupun gelap.
+        [$x0, $y0, $x1, $y1] = $this->kotakIsi($gambar);
+        $lebarIsi = max(1, $x1 - $x0 + 1);
+        $tinggiIsi = max(1, $y1 - $y0 + 1);
+        $sisi = max($lebarIsi, $tinggiIsi);
         $kanvas = imagecreatetruecolor($ukuran, $ukuran);
-        imagealphablending($kanvas, false);
+        imagealphablending($kanvas, true);
         imagesavealpha($kanvas, true);
-        $transparan = imagecolorallocatealpha($kanvas, 0, 0, 0, 127);
-        imagefilledrectangle($kanvas, 0, 0, $ukuran, $ukuran, $transparan);
+        $navy = imagecolorallocate($kanvas, 18, 38, 63);
+        imagefilledrectangle($kanvas, 0, 0, $ukuran, $ukuran, $navy);
+        $skala = $ukuran / $sisi;
+        $lebarTujuan = max(1, (int) round($lebarIsi * $skala));
+        $tinggiTujuan = max(1, (int) round($tinggiIsi * $skala));
         imagecopyresampled(
-            $kanvas, $gambar, 0, 0,
-            (int) (($lebar - $sisi) / 2), (int) (($tinggi - $sisi) / 2),
-            $ukuran, $ukuran, $sisi, $sisi,
+            $kanvas, $gambar,
+            (int) (($ukuran - $lebarTujuan) / 2),
+            (int) (($ukuran - $tinggiTujuan) / 2),
+            $x0, $y0, $lebarTujuan, $tinggiTujuan, $lebarIsi, $tinggiIsi,
         );
 
         ob_start();
@@ -74,6 +83,43 @@ class FaviconController extends Controller
         imagedestroy($kanvas);
 
         return $png;
+    }
+
+    /**
+     * Kotak isi gambar: piksel yang bukan putih nyaris murni dan
+     * bukan transparan. Dicicipi per langkah agar logo besar
+     * tidak lambat. Gambar polos putih/transparan utuh dikembalikan
+     * apa adanya (latar navy tetap membuatnya kelihatan).
+     *
+     * @return array{int, int, int, int}
+     */
+    private function kotakIsi(\GdImage $gambar): array
+    {
+        $lebar = imagesx($gambar);
+        $tinggi = imagesy($gambar);
+        $langkah = max(1, intdiv(max($lebar, $tinggi), 256));
+        $x0 = $lebar;
+        $y0 = $tinggi;
+        $x1 = -1;
+        $y1 = -1;
+        for ($y = 0; $y < $tinggi; $y += $langkah) {
+            for ($x = 0; $x < $lebar; $x += $langkah) {
+                $warna = imagecolorsforindex($gambar, imagecolorat($gambar, $x, $y));
+                $putih = $warna['red'] > 245 && $warna['green'] > 245 && $warna['blue'] > 245;
+                if ($warna['alpha'] > 110 || $putih) {
+                    continue;
+                }
+                $x0 = min($x0, $x);
+                $y0 = min($y0, $y);
+                $x1 = max($x1, $x);
+                $y1 = max($y1, $y);
+            }
+        }
+        if ($x1 < 0) {
+            return [0, 0, $lebar - 1, $tinggi - 1];
+        }
+
+        return [$x0, $y0, min($lebar - 1, $x1 + $langkah), min($tinggi - 1, $y1 + $langkah)];
     }
 
     /** Path logo desa di disk publik, null bila belum ada/rusak. */
