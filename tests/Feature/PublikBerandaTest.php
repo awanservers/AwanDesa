@@ -192,6 +192,20 @@ class PublikBerandaTest extends TestCase
             $this->assertStringContainsString(
                 'href="'.route($rute).'"', $footer, $rute);
         }
+        // Kolom identitas tidak mengulang alamat/telepon/email;
+        // alamat hanya sekali di kolom Kontak.
+        $this->assertSame(1, substr_count($footer, 'Jl. Raya Sukamaju No. 1'));
+        $identitas = substr($footer, 0, strpos($footer, 'Tautan Cepat'));
+        $this->assertStringNotContainsString('Jl. Raya Sukamaju', $identitas);
+        $this->assertStringNotContainsString('0263-123456', $identitas);
+        $this->assertStringNotContainsString('pemdes@sukamaju.desa.id', $identitas);
+        $this->assertStringContainsString(
+            'Kecamatan Cianjur, Kabupaten Cianjur', $footer);
+        $this->assertStringContainsString(
+            'Portal informasi dan layanan resmi pemerintah desa untuk warga.',
+            $footer);
+        $this->assertStringContainsString(
+            'informasi layanan warga dalam satu tempat.', $footer);
     }
 
     public function test_statistik_agregat_tanpa_data_pribadi_warga(): void

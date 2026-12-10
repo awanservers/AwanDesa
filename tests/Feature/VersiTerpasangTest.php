@@ -86,17 +86,17 @@ class VersiTerpasangTest extends TestCase
     {
         // Berkas diganti zip instalasi baru, kolom database tertinggal.
         PengaturanDesa::current()->update(['versi_terpasang' => '0.1.0']);
-        config(['awandesa.versi' => '0.3.6']);
+        config(['awandesa.versi' => '0.3.7']);
 
-        $this->assertSame('0.3.6', VersiApp::terpasang());
+        $this->assertSame('0.3.7', VersiApp::terpasang());
     }
 
     public function test_versi_database_lebih_baru_menang_atas_config(): void
     {
-        PengaturanDesa::current()->update(['versi_terpasang' => '0.3.6']);
+        PengaturanDesa::current()->update(['versi_terpasang' => '0.3.7']);
         config(['awandesa.versi' => '0.2.0']);
 
-        $this->assertSame('0.3.6', VersiApp::terpasang());
+        $this->assertSame('0.3.7', VersiApp::terpasang());
     }
 
     public function test_versi_tidak_pernah_tidak_diketahui_bila_config_dan_database_rusak(): void
