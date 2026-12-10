@@ -6,6 +6,7 @@ use App\Models\Pengaduan;
 use App\Support\Audit;
 use App\Support\FotoPenduduk;
 use App\Support\PathFoto;
+use App\Support\PolaCari;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -105,6 +106,7 @@ class PengaduanController extends Controller
             'status' => $this->pilihan(Pengaduan::STATUS),
             'izin' => [
                 'ubah' => $request->user()->can('pengaduan.ubah'),
+                'hapus' => $request->user()->can('pengaduan.hapus'),
             ],
         ]);
     }
@@ -196,6 +198,30 @@ class PengaduanController extends Controller
     }
 
     /**
+     * Hapus pengaduan (mis. spam) beserta foto lampirannya.
+     * Berizin pengaduan.hapus dan tercatat di audit log tanpa
+     * menyalin nama, HP, atau isi pengaduan ke log.
+     */
+    public function destroy(
+        Request $request,
+        Pengaduan $pengaduan,
+    ): RedirectResponse {
+        Audit::catat($request->user(), 'pengaduan_dihapus', $pengaduan, [
+            'kategori' => [$pengaduan->kategori, null],
+            'status' => [$pengaduan->status, null],
+            'ada_foto' => [$pengaduan->foto_path !== null, null],
+        ]);
+
+        if (PathFoto::sah($pengaduan->foto_path, 'pengaduan/foto/')) {
+            FotoPenduduk::hapus($pengaduan->foto_path);
+        }
+        $pengaduan->delete();
+
+        return redirect()->route('pengaduan.index')
+            ->with('status', 'Pengaduan berhasil dihapus.');
+    }
+
+    /**
      * Filter daftar dari query string. Nilai status/kategori yang
      * tidak dikenal dibuang menjadi kosong, bukan error.
      *
@@ -244,14 +270,12 @@ class PengaduanController extends Controller
             $query->where('kategori', $filter['kategori']);
         }
         if ($filter['q'] !== '') {
-            $cari = '%'.str_replace(
-                ['%', '_'], ['\\%', '\\_'], $filter['q'],
-            ).'%';
+            $cari = $filter['q'];
             $query->where(function (Builder $dalam) use ($cari): void {
-                $dalam->where('nama', 'like', $cari)
-                    ->orWhere('judul', 'like', $cari)
-                    ->orWhere('isi', 'like', $cari)
-                    ->orWhere('hp', 'like', $cari);
+                PolaCari::cocok($dalam, 'nama', $cari);
+                PolaCari::cocok($dalam, 'judul', $cari, 'or');
+                PolaCari::cocok($dalam, 'isi', $cari, 'or');
+                PolaCari::cocok($dalam, 'hp', $cari, 'or');
             });
         }
 
