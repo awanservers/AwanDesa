@@ -41,6 +41,11 @@ export const LABEL_STATUS_AKTIF: Record<string, string> = {
     pindah: 'Pindah',
 };
 
+/** Rupiah bulat Indonesia, mis. "Rp15.000.000". */
+export function formatRupiah(nilai: number): string {
+    return `Rp${new Intl.NumberFormat('id-ID').format(nilai)}`;
+}
+
 export function formatTanggal(iso: string | null): string {
     if (!iso) {
         return '-';

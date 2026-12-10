@@ -3,7 +3,7 @@
 Sistem Informasi Desa untuk satu desa per instalasi: aplikasi web
 Laravel 12 + Inertia + React + TypeScript + Tailwind CSS
 (shadcn/ui), dirancang dapat dipasang terpisah di desa lain dan
-berjalan di shared hosting cPanel/DirectAdmin maupun VPS, tanpa
+berjalan di shared hosting cPanel/DirectAdmin, aaPanel, maupun VPS, tanpa
 Node, Composer, Redis, atau queue worker di server desa.
 
 Alamat utama domain adalah website publik desa. Panel operator ada
@@ -41,6 +41,15 @@ ditampilkan di website publik.
   juga dikosongkan. Bila terisi, halaman login dan form pengaduan
   memakai captcha yang diverifikasi server; secret diperiksa dulu
   sebelum disimpan agar kunci salah tidak mengunci admin.
+- **Inventaris aset desa**: catatan aset panel saja (tanah,
+  bangunan, kendaraan, peralatan, lainnya) dengan kode unik,
+  jumlah dan satuan, kondisi, lokasi, penanggung jawab, tahun
+  dan sumber perolehan, nilai perolehan, dan foto privat.
+  Ringkasan jumlah dan nilai per kategori/kondisi, cari dan
+  saring, ekspor CSV hasil saring, cetak laporan berkop desa,
+  penghapusan beralasan yang catatannya tetap tersimpan untuk
+  audit. Inventaris dan nilai aset tidak tampil di website
+  publik; akses lewat peran Operator Inventaris.
 - **Log aktivitas**: catatan tindakan pengguna panel (waktu,
   pengguna, tindakan, modul, data yang diubah) di menu Pengaturan
   khusus administrator, dapat dicari dan disaring per pengguna,
@@ -145,7 +154,8 @@ npm run build
 ## Dokumentasi
 
 - [`docs/panduan-instalasi.md`](docs/panduan-instalasi.md) —
-  pemasangan di cPanel/DirectAdmin dan pemecahan masalah.
+  pemasangan di cPanel/DirectAdmin/aaPanel (termasuk Nginx +
+Cloudflare Tunnel) dan pemecahan masalah.
 - [`docs/panduan-operator.md`](docs/panduan-operator.md) —
   pemakaian panel: kependudukan, surat, konten publik, pengaduan,
-  backup, dan update.
+  inventaris aset desa, backup, dan update.

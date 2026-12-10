@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PengaturanDesa;
 use App\Models\User;
+use App\Support\Installer;
 use App\Support\KatalogIzin;
 use App\Support\ServerCheck;
 use Dotenv\Dotenv;
@@ -629,13 +630,19 @@ class InstallerTest extends TestCase
     {
         $this->flushSession();
 
+        // Redirect token wajib relatif persis '/install', bukan
+        // absolut dari skema/host permintaan: di belakang tunnel
+        // HTTPS browser tidak boleh diarahkan turun ke http.
         $this->from('/install')->post('/install/token', [
             'token' => 'token-salah-yang-panjang-sekali-123456',
-        ])->assertRedirect('/install')->assertSessionHasErrors('token');
+        ])->assertRedirect('/install')
+            ->assertHeader('Location', '/install')
+            ->assertSessionHasErrors('token');
         $this->get('/install')->assertForbidden();
 
         $this->from('/install')->post('/install/token', ['token' => self::TOKEN])
-            ->assertRedirect('/install');
+            ->assertRedirect('/install')
+            ->assertHeader('Location', '/install');
         $this->get('/install')->assertOk()->assertSee('Periksa server');
     }
 
@@ -803,5 +810,102 @@ class InstallerTest extends TestCase
         ]))->assertRedirect('/install')->assertSessionHasErrors('app_url');
 
         $this->assertFileDoesNotExist($this->envPath);
+    }
+
+    public function test_app_url_awal_https_di_belakang_proxy_privat_tunnel(): void
+    {
+        // QA aaPanel: cloudflared (172.17.0.2) meneruskan HTTPS ke
+        // Nginx lokal; APP_URL awal installer wajib https dan alamat
+        // tes koneksi relatif agar fetch tidak diblokir mixed content
+        // (gagal palsu "karena jaringan").
+        // URI penuh menentukan header Host asal seperti diteruskan
+        // Nginx; X-Forwarded-Host jahat tidak boleh mengalahkannya.
+        $respons = $this->call('GET', 'http://qa.awandesa.biz.id/install', [], [], [], [
+            'REMOTE_ADDR' => '172.17.0.2',
+            'HTTP_HOST' => 'qa.awandesa.biz.id',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'jahat.example',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.9',
+        ]);
+
+        $respons->assertOk()
+            ->assertSee('value="https://qa.awandesa.biz.id"', false)
+            ->assertSee('\/install\/tes-database', false)
+            ->assertDontSee('http://qa.awandesa.biz.id', false);
+    }
+
+    public function test_ekstensi_sodium_wajib_dicek_installer(): void
+    {
+        // UpdateService memakai sodium_crypto_sign_verify_detached
+        // untuk tanda tangan paket update; tanpa ekstensi itu update
+        // fatal, jadi installer wajib memeriksanya sejak awal.
+        $this->assertContains('sodium', ServerCheck::EKSTENSI_WAJIB);
+
+        $cek = new ServerCheck(
+            versiPhp: '8.3.0',
+            ekstensi: array_merge(
+                array_fill_keys(ServerCheck::EKSTENSI_WAJIB, true),
+                ['sodium' => false]
+            ),
+            ini: ['upload_max_filesize' => '32M', 'post_max_size' => '32M', 'memory_limit' => '512M'],
+            folder: ['storage' => $this->dir.'/storage', 'bootstrap_cache' => $this->dir.'/cache'],
+            envPath: $this->envPath,
+        );
+        $item = collect($cek->periksa())->keyBy('nama');
+        $this->assertSame('gagal', $item['Ekstensi sodium']['status']);
+        $this->assertTrue($item['Ekstensi sodium']['kritis']);
+    }
+
+    public function test_tes_koneksi_bedakan_kredensial_dan_jaringan(): void
+    {
+        // Host/port tidak terjangkau: pesan jaringan, bukan kredensial.
+        $respons = $this->postJson('/install/tes-database', [
+            'db_host' => '127.0.0.1',
+            'db_port' => 1,
+            'db_nama' => 'desa_db',
+            'db_username' => 'desa_user',
+            'db_password' => 'sandi-db-rahasia',
+        ]);
+        $respons->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertDontSee('sandi-db-rahasia');
+        $pesanJaringan = (string) $respons->json('pesan');
+        $this->assertStringContainsString('tidak dapat dihubungi', $pesanJaringan);
+        $this->assertStringNotContainsString('kata sandi', $pesanJaringan);
+
+        // Kredensial ditolak server (1045), database tidak ada
+        // (1049), dan host pengguna database tidak diizinkan
+        // menyambung (1130): pesan kredensial/database/hak akses,
+        // bukan jaringan.
+        foreach ([1045, 1049, 1044, 1130] as $kode) {
+            $galat = new \PDOException('SQLSTATE[HY000] [1045] Access denied');
+            $galat->errorInfo = ['HY000', $kode, 'Access denied for user'];
+            $pesan = Installer::pesanGalatKoneksi($galat);
+            $this->assertStringContainsString('ditolak', $pesan, "kode {$kode}");
+            $this->assertStringNotContainsString('tidak dapat dihubungi', $pesan);
+            $this->assertStringNotContainsString('Access denied', $pesan);
+        }
+
+        // Host tidak dikenal (2005) dan koneksi ditolak (2002/2003):
+        // pesan jaringan/host.
+        foreach ([2002, 2003, 2005] as $kode) {
+            $galat = new \PDOException('SQLSTATE[HY000] [2002] Connection refused');
+            $galat->errorInfo = ['HY000', $kode, 'Connection refused'];
+            $pesan = Installer::pesanGalatKoneksi($galat);
+            $this->assertStringContainsString('tidak dapat dihubungi', $pesan, "kode {$kode}");
+        }
+    }
+
+    public function test_teks_installer_netral_panel(): void
+    {
+        $respons = $this->get('/install');
+
+        $respons->assertOk()
+            ->assertSee('cPanel/DirectAdmin/aaPanel')
+            ->assertDontSee('di cPanel (menu MySQL Databases)');
+
+        $this->flushSession();
+        $this->get('/install')->assertForbidden()
+            ->assertSee('cPanel/DirectAdmin/aaPanel');
     }
 }

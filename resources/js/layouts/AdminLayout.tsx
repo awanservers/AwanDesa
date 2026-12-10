@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArchiveRestoreIcon,
+    BoxesIcon,
     ChartColumnIcon,
     EllipsisIcon,
     FileTextIcon,
@@ -139,6 +140,16 @@ function useMenu() {
             ikon: MessageSquareWarningIcon,
             badge: pengaduan_baru ?? 0,
             badgeLabel: `${pengaduan_baru ?? 0} pengaduan baru`,
+        });
+    }
+    // Inventaris aset desa: menu berizin inventaris.lihat. Di HP
+    // masuk lembar Lainnya (bukan menu utama bawah), sama seperti
+    // pengaduan.
+    if (izin.includes('inventaris.lihat')) {
+        menu.push({
+            label: 'Inventaris',
+            href: '/admin/inventaris',
+            ikon: BoxesIcon,
         });
     }
     if (izin.includes('statistik.lihat')) {

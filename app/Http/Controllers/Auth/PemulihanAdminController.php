@@ -19,7 +19,7 @@ use Inertia\Response;
  * Pemulihan admin terkunci tanpa bergantung email server.
  *
  * Rute hanya aktif bila berkas token ada di storage/app/pemulihan-admin.txt
- * (dibuat manual lewat File Manager cPanel, berisi token acak minimal 32
+ * (dibuat manual lewat File Manager panel hosting (cPanel/DirectAdmin/aaPanel), berisi token acak minimal 32
  * karakter). Token dibandingkan dengan hash_equals, berkas dihapus setelah
  * berhasil dipakai (sekali pakai), dan pemulihan tercatat di audit log.
  * Tanpa berkas, rute menjawab 404 seolah tidak ada.

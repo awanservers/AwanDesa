@@ -159,7 +159,8 @@ class FotoPenduduk
     }
 
     /**
-     * Hapus foto privat (penduduk/perangkat/pengaduan) dari kedua
+     * Hapus foto privat (penduduk/perangkat/pengaduan/inventaris)
+     * dari kedua
      * disk. Path di luar direktori itu — termasuk traversal seperti
      * perangkat/foto/../../penduduk/foto/... dari data rusak atau
      * hasil import — tidak pernah dihapus lewat jalur ini.
@@ -168,6 +169,7 @@ class FotoPenduduk
     {
         if (! PathFoto::sah($path, [
             'penduduk/foto/', 'perangkat/foto/', 'pengaduan/foto/',
+            'inventaris/foto/',
         ])) {
             return;
         }

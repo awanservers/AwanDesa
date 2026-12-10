@@ -4,7 +4,8 @@ namespace App\Support;
 
 /**
  * Token sekali pakai dari berkas yang dibuat manual lewat File Manager
- * cPanel (pemulihan admin dan pemasangan). Berkas berisi token acak
+ * panel hosting cPanel/DirectAdmin/aaPanel (pemulihan admin dan
+ * pemasangan). Berkas berisi token acak
  * minimal 32 karakter dengan entropi cukup; token dibandingkan dengan
  * hash_equals dan berkas dimusnahkan secara atomik setelah dipakai.
  */

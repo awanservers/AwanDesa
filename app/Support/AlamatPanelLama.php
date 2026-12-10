@@ -43,4 +43,22 @@ class AlamatPanelLama
 
         return '/admin'.$path;
     }
+
+    /**
+     * Naikkan skema tujuan tersimpan (url.intended) ke https bila
+     * APP_URL resmi https. Sesi lama dari masa aplikasi membaca
+     * permintaan tunnel sebagai http dapat menyimpan tujuan
+     * http://; mengarahkan browser https ke sana adalah downgrade
+     * yang dapat diblokir/terdampar. Alamat relatif dan tujuan
+     * https tidak diubah; instalasi http lokal tidak terpengaruh.
+     */
+    public static function skemaSesuaiAppUrl(string $url): string
+    {
+        if (str_starts_with(strtolower((string) config('app.url')), 'https://')
+            && str_starts_with(strtolower($url), 'http://')) {
+            return 'https://'.substr($url, strlen('http://'));
+        }
+
+        return $url;
+    }
 }

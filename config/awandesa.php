@@ -13,7 +13,18 @@ return [
     ),
 
     /* Versi aplikasi yang dicatat saat instalasi selesai. */
-    'versi' => env('AWANDESA_VERSI', '0.4.2'),
+    'versi' => env('AWANDESA_VERSI', '0.5.0'),
+
+    /*
+     * Opt-in rentang proxy privat tambahan di luar bawaan sempit
+     * (loopback, bridge Docker 172.16.0.0/12, Cloudflare; lihat
+     * App\Http\Middleware\ProxyTepercaya). Isi .env hanya bila
+     * proxy/tunnel operator memang berada di rentang privat lain,
+     * misalnya AWANDESA_PROXY_PRIVAT_TAMBAHAN=192.168.0.0/16.
+     * Daftar CIDR dipisah koma; nilai publik/'*'/meluber keluar
+     * rentang privat diabaikan middleware.
+     */
+    'proxy_privat_tambahan' => env('AWANDESA_PROXY_PRIVAT_TAMBAHAN'),
 
     /*
      * Backup, restore, dan update manual (admin saja). Paket backup

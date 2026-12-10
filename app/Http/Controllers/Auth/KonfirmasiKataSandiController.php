@@ -69,7 +69,10 @@ class KonfirmasiKataSandiController extends Controller
             '/pengaturan/update' => '/admin/pengaturan/update',
         ];
 
-        // Alamat panel lama lain dinormalisasi ke padanan /admin-nya.
-        return redirect($peta[$path] ?? AlamatPanelLama::padanan($path) ?? $tujuan);
+        // Alamat panel lama lain dinormalisasi ke padanan /admin-nya;
+        // tujuan tersimpan http dinaikkan ke https mengikuti APP_URL.
+        return redirect(AlamatPanelLama::skemaSesuaiAppUrl(
+            $peta[$path] ?? AlamatPanelLama::padanan($path) ?? $tujuan
+        ));
     }
 }

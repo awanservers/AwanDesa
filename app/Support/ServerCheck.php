@@ -3,7 +3,8 @@
 namespace App\Support;
 
 /**
- * Pemeriksaan syarat server untuk installer cPanel/DirectAdmin.
+ * Pemeriksaan syarat server untuk installer panel hosting
+ * (cPanel/DirectAdmin/aaPanel).
  *
  * Setiap item menghasilkan status lulus/peringatan/gagal, nilai saat ini,
  * syaratnya, dan cara memperbaikinya dalam Bahasa Indonesia. Item kritis
@@ -21,6 +22,9 @@ class ServerCheck
         'pdo_mysql', 'mbstring', 'xml', 'curl', 'zip',
         'gd', 'intl', 'bcmath', 'fileinfo', 'tokenizer',
         'openssl', 'ctype', 'dom', 'json',
+        // sodium wajib: verifikasi tanda tangan paket update
+        // (UpdateService) fatal tanpa ekstensi ini.
+        'sodium',
     ];
 
     public const PHP_MINIMUM = '8.2.0';
@@ -84,8 +88,10 @@ class ServerCheck
             $phpLulus ? 'lulus' : 'gagal',
             $this->versiPhp,
             'PHP '.self::PHP_MINIMUM.' atau lebih baru',
-            'Di cPanel buka menu Select PHP Version (atau MultiPHP Manager), '
-                .'pilih PHP 8.2 atau lebih baru untuk domain ini, lalu muat ulang halaman ini.',
+            'Di panel hosting pilih PHP 8.2 atau lebih baru untuk domain ini '
+                .'(cPanel: Select PHP Version/MultiPHP Manager; DirectAdmin: '
+                .'Select PHP version; aaPanel: pengaturan PHP situs), '
+                .'lalu muat ulang halaman ini.',
             kritis: true,
         );
 
@@ -96,8 +102,10 @@ class ServerCheck
                 $terpasang ? 'lulus' : 'gagal',
                 $terpasang ? 'terpasang' : 'tidak ada',
                 "Ekstensi {$nama} aktif",
-                'Di cPanel buka Select PHP Version, masuk tab Extensions, '
-                    ."centang {$nama}, lalu muat ulang halaman ini. "
+                'Di panel hosting aktifkan ekstensi ini '
+                    .'(cPanel: Select PHP Version > Extensions; DirectAdmin: '
+                    .'Select PHP version; aaPanel: App Store > PHP > '
+                    .'Install extensions), lalu muat ulang halaman ini. '
                     .'Bila menu itu tidak ada, minta penyedia hosting mengaktifkannya.',
                 kritis: true,
             );
@@ -124,7 +132,7 @@ class ServerCheck
             $envDapatDitulis ? 'lulus' : 'gagal',
             $envDapatDitulis ? 'dapat ditulis' : 'tidak dapat ditulis',
             'Berkas .env dapat dibuat/ditulis installer',
-            'Lewat File Manager cPanel pastikan folder aplikasi dapat ditulis '
+            'Lewat File Manager panel hosting pastikan folder aplikasi dapat ditulis '
                 .'(izin 755) dan berkas .env bila sudah ada dapat ditulis pemiliknya. '
                 .'Setelah instalasi selesai berkas .env berizin 600; jangan memberi izin 777.',
             kritis: true,
@@ -134,21 +142,23 @@ class ServerCheck
             'upload_max_filesize',
             $this->ini['upload_max_filesize'] ?? '',
             self::UNGGAH_MINIMUM_MB,
-            'Di cPanel buka MultiPHP INI Editor, naikkan upload_max_filesize '
-                .'dan post_max_size menjadi minimal 16M, lalu muat ulang halaman ini.',
+            'Di pengaturan PHP panel hosting (cPanel: MultiPHP INI Editor; '
+                .'DirectAdmin/aaPanel: pengaturan PHP situs) naikkan '
+                .'upload_max_filesize dan post_max_size menjadi minimal 16M, '
+                .'lalu muat ulang halaman ini.',
         );
         $item[] = $this->itemUkuran(
             'post_max_size',
             $this->ini['post_max_size'] ?? '',
             self::UNGGAH_MINIMUM_MB,
-            'Di cPanel buka MultiPHP INI Editor, naikkan post_max_size '
+            'Di pengaturan PHP panel hosting naikkan post_max_size '
                 .'menjadi minimal 16M (sama atau lebih besar dari upload_max_filesize).',
         );
         $item[] = $this->itemUkuran(
             'memory_limit',
             $this->ini['memory_limit'] ?? '',
             self::MEMORI_MINIMUM_MB,
-            'Di cPanel buka MultiPHP INI Editor, naikkan memory_limit '
+            'Di pengaturan PHP panel hosting naikkan memory_limit '
                 .'menjadi minimal 256M. Bila hosting membatasinya lebih rendah, '
                 .'instalasi tetap dapat dilanjutkan tetapi impor data besar bisa gagal.',
         );
@@ -216,7 +226,7 @@ class ServerCheck
             $dapatDitulis ? 'lulus' : 'gagal',
             $dapatDitulis ? 'dapat ditulis' : 'tidak dapat ditulis',
             $syarat,
-            'Lewat File Manager cPanel ubah izin folder tersebut menjadi 755 '
+            'Lewat File Manager panel hosting ubah izin folder tersebut menjadi 755 '
                 .'(atau 775 bila server memintanya). Jangan memberi izin 777.',
             kritis: true,
         );

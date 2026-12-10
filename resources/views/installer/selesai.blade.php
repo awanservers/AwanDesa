@@ -63,7 +63,8 @@
     </ol>
 
     <div class="kartu">
-        <p>Masuk dengan username admin <code>{{ $username }}</code> dan kata sandi yang baru dibuat.</p>
+        <p>Username admin: <code>{{ $username }}</code></p>
+        <p>Masuk dengan username tersebut dan kata sandi yang baru dibuat. Catat username ini; halaman ini tidak tampil lagi.</p>
         @if (!empty($peringatanCaptcha))
             <p class="peringatan-captcha" role="alert">{{ $peringatanCaptcha }}</p>
         @endif
@@ -72,7 +73,7 @@
             <code>storage/app/terpasang.lock</code> jangan dihapus &mdash; berkas itu
             menjaga installer tetap terkunci. Simpan kata sandi admin di tempat aman.
         </p>
-        <a class="tombol" href="{{ url('/login') }}">Masuk ke AwanDesa</a>
+        <a class="tombol" href="{{ route('login', [], false) }}">Masuk ke AwanDesa</a>
     </div>
 </div>
 </body>
