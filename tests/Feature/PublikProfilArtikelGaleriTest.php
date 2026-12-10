@@ -208,7 +208,12 @@ class PublikProfilArtikelGaleriTest extends TestCase
             ->assertSee('Gotong Royong Minggu Ini')
             ->assertSee('Jadwal Layanan KTP')
             ->assertDontSee('Kategori Masih Draf')
-            ->assertDontSee('Draf Di Kategori Kosong');
+            ->assertDontSee('Draf Di Kategori Kosong')
+            // Chip saringan tanpa angka jumlah yang membingungkan,
+            // satu baris geser samping agar tidak bertumpuk di HP.
+            ->assertDontSee('class="jumlah"', false)
+            ->assertSee('flex-wrap: nowrap', false)
+            ->assertSee('overflow-x: auto', false);
 
         $this->get('/artikel?kategori=kegiatan-desa')->assertOk()
             ->assertSee('Gotong Royong Minggu Ini')
