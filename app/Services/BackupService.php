@@ -50,7 +50,9 @@ class BackupService
      * Tabel ephemeral yang tidak dibackup dan tidak direstore.
      * Selain ini semua tabel skema ikut backup/restore (daftarTabel),
      * termasuk tabel surat fase 2 (jenis_surat, surat,
-     * penghitung_nomor_surat, jenis_surat_baku_terhapus).
+     * penghitung_nomor_surat, jenis_surat_baku_terhapus), tabel
+     * konten fase 3, dan tabel pengaduan v0.4.0 beserta foto
+     * privatnya di prefix pengaduan/foto (berkas privat generik).
      */
     private const TABEL_DILEWATI = [
         'sessions', 'cache', 'cache_locks', 'jobs', 'job_batches',
