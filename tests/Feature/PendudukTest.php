@@ -186,6 +186,49 @@ class PendudukTest extends TestCase
         ]);
     }
 
+    public function test_ubah_keluarga_alamat_wilayah_tercatat_riwayat_dan_audit(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $keluargaLama = Keluarga::factory()->create();
+        $kepalaBaru = Penduduk::factory()->create(['nama' => 'Kepala Baru']);
+        $keluargaBaru = Keluarga::factory()->create([
+            'kepala_keluarga_id' => $kepalaBaru->id,
+            'alamat' => 'Jalan KK Baru 9',
+            'dusun_id' => $kepalaBaru->dusun_id,
+            'rw_id' => $kepalaBaru->rw_id,
+            'rt_id' => $kepalaBaru->rt_id,
+        ]);
+        $penduduk = Penduduk::factory()->create([
+            'keluarga_id' => $keluargaLama->id,
+            'alamat' => 'Alamat Lama',
+            'dusun_id' => $kepalaBaru->dusun_id,
+            'rw_id' => $kepalaBaru->rw_id,
+            'rt_id' => $kepalaBaru->rt_id,
+        ]);
+
+        $this->actingAs($admin)->patch("/admin/penduduk/{$penduduk->id}", [
+            'keluarga_id' => $keluargaBaru->id,
+            'alamat' => 'Jalan KK Baru 9',
+            'versi' => $penduduk->versi,
+        ])->assertRedirect('/admin/penduduk')->assertSessionHasNoErrors();
+
+        $riwayat = $penduduk->peristiwa()->latest('id')->firstOrFail();
+        $this->assertSame('perubahan_data', $riwayat->jenis);
+        $this->assertSame($keluargaBaru->id, $riwayat->keluarga_id);
+        $perubahan = $riwayat->data['perubahan'];
+        $this->assertStringContainsString('Kepala Baru', $perubahan['keluarga_id'][1]);
+        $this->assertStringNotContainsString(
+            $keluargaBaru->nomor_kk, json_encode($riwayat->data),
+        );
+        $this->assertSame(
+            ['Alamat Lama', 'Jalan KK Baru 9'], $perubahan['alamat'],
+        );
+        $audit = AuditLog::where('aksi', 'penduduk_diubah')
+            ->where('model_id', $penduduk->id)->latest('id')->firstOrFail();
+        $this->assertSame($riwayat->id, $audit->perubahan['riwayat_peristiwa_id'][1]);
+        $this->assertSame($keluargaBaru->id, $audit->perubahan['keluarga_id'][1]);
+    }
+
     public function test_hapus_lunak_wajib_alasan(): void
     {
         $admin = User::factory()->admin()->create();
@@ -432,7 +475,12 @@ class PendudukTest extends TestCase
         $respons = $this->actingAs($berizin)
             ->get('/admin/penduduk/cari-keluarga?q=Autocomplete');
         $respons->assertOk()->assertJsonCount(1)
-            ->assertJsonPath('0.nomor_kk_masked', Penduduk::samarkan($keluarga->nomor_kk));
+            ->assertJsonPath('0.nomor_kk_masked', Penduduk::samarkan($keluarga->nomor_kk))
+            // Wilayah KK ikut dikirim agar form mengisi otomatis.
+            ->assertJsonPath('0.dusun_id', $keluarga->dusun_id)
+            ->assertJsonPath('0.rw_id', $keluarga->rw_id)
+            ->assertJsonPath('0.rt_id', $keluarga->rt_id)
+            ->assertJsonPath('0.alamat', 'Jalan Autocomplete 1');
         $respons->assertDontSee($keluarga->nomor_kk);
 
         // Nomor KK sebagian tidak menemukan apa pun.
