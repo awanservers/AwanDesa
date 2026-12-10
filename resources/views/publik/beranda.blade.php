@@ -2,9 +2,9 @@
     Beranda publik: sampul, sambutan, statistik gabungan, artikel
     terbaru, agenda terdekat, pengumuman aktif, galeri pilihan.
     Komposisi sengaja bervariasi (RHYTHM 2): hero dua kolom,
-    sambutan serif, pita angka hijau, artikel utama besar lalu
+    sambutan serif, kartu angka ringkas, artikel utama besar lalu
     daftar baris, agenda dan pengumuman berdampingan, galeri
-    dengan foto pertama lebih lebar. Keadaan kosong jujur di tiap
+    grid seragam. Keadaan kosong jujur di tiap
     bagian. Tautan judul artikel menuju detail per slug.
 --}}
 @extends('publik.layout')
@@ -30,7 +30,7 @@
     /* Hero sampul penuh: foto memenuhi latar, teks di atasnya,
        header floating melayang di atas hero (margin negatif
        sebesar tinggi header). Tanpa foto: latar hijau desa
-       bertekstur lingkaran halus, tinggi lebih ringkas, bukan
+       polos hijau desa, tinggi lebih ringkas, bukan
        kotak placeholder raksasa pucat. */
     .sampul {
         position: relative; overflow: hidden; isolation: isolate;
@@ -45,12 +45,7 @@
         content: ""; position: absolute; inset: 0; z-index: -1;
         background: linear-gradient(100deg, rgba(10, 38, 22, .88) 0%, rgba(10, 38, 22, .62) 52%, rgba(10, 38, 22, .18) 100%);
     }
-    .sampul.tanpa-foto::after {
-        background:
-            radial-gradient(circle at 88% 18%, rgba(255,255,255,.14) 0 130px, transparent 131px),
-            radial-gradient(circle at 78% 88%, rgba(255,255,255,.10) 0 190px, transparent 191px),
-            linear-gradient(115deg, #0d3d20 0%, var(--aksen-gelap) 55%, var(--aksen) 130%);
-    }
+    .sampul.tanpa-foto::after { background: var(--aksen-gelap); }
     .sampul-isi {
         display: flex; flex-direction: column; justify-content: flex-end;
         min-height: clamp(430px, 62vh, 580px);
@@ -74,7 +69,7 @@
     .sampul-aksi { display: flex; flex-wrap: wrap; gap: 12px; }
     .tombol {
         display: inline-flex; align-items: center; min-height: 50px;
-        padding: 11px 22px; border-radius: 999px; font-weight: 700;
+        padding: 11px 22px; border-radius: 10px; font-weight: 700;
         text-decoration: none; border: 2px solid transparent;
     }
     .tombol-utama { background: #ffffff; color: var(--aksen-gelap); }
@@ -88,11 +83,6 @@
         border-radius: 18px; box-shadow: var(--bayang-kartu);
         padding: 30px 34px; position: relative; overflow: hidden;
     }
-    .sambutan-kartu::before {
-        content: "\201C"; position: absolute; top: -18px; right: 22px;
-        font-family: Georgia, serif; font-size: 130px; line-height: 1;
-        color: var(--aksen-muda); pointer-events: none;
-    }
     .sambutan-isi { display: grid; grid-template-columns: 220px 1fr; gap: 32px; position: relative; }
     .sambutan-isi h2 { margin: 0; font-size: 25px; color: var(--navy); line-height: 1.3; }
     .sambutan-teks {
@@ -102,27 +92,31 @@
     .sambutan-nama { margin: 16px 0 0; font-weight: 700; color: var(--aksen-gelap); }
     .sambutan-jabatan { margin: 0; color: var(--tinta-lembut); font-size: 14px; }
 
-    .pita-angka { margin-top: 48px; background: var(--aksen-gelap); color: #ffffff; }
-    .pita-angka-isi {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;
-        padding-top: 32px; padding-bottom: 32px;
+    /* Statistik ringkas: kartu angka putih kecil menyatu halaman
+       terang, bukan blok warna penuh selebar layar. */
+    .statistik-kisi {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    }
+    .angka-satu {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 12px; box-shadow: var(--bayang-kartu);
+        padding: 20px 22px;
     }
     .angka-satu .nilai {
-        display: block; font-size: clamp(30px, 4vw, 42px); font-weight: 800;
-        line-height: 1.1; font-variant-numeric: tabular-nums;
+        display: block; font-size: clamp(28px, 3.5vw, 38px); font-weight: 800;
+        line-height: 1.1; color: var(--aksen-gelap);
+        font-variant-numeric: tabular-nums;
     }
-    .angka-satu .label { display: block; margin-top: 4px; color: #d9ead9; font-weight: 600; }
-    .angka-satu .rincian { display: block; color: #d9ead9; font-size: 14px; }
-    .pita-angka h2 {
-        grid-column: 1 / -1; margin: 0; font-size: 26px; color: #ffffff;
+    .angka-satu .label {
+        display: block; margin-top: 6px; color: var(--navy); font-weight: 700;
     }
-    .pita-angka .catatan {
-        grid-column: 1 / -1; margin: 0; color: #d9ead9; font-size: 14px;
+    .angka-satu .rincian {
+        display: block; margin-top: 2px; color: var(--tinta-lembut); font-size: 14px;
     }
-    .pita-angka .catatan a { color: #ffffff; font-weight: 700; }
-    /* Garis fokus global hijau gelap tidak terlihat di atas pita
-       hijau gelap; di sini putih seperti footer. */
-    .pita-angka a:focus-visible { outline-color: #ffffff; }
+    .statistik-catatan {
+        margin: 14px 0 0; color: var(--tinta-lembut); font-size: 14px;
+    }
+    .statistik-catatan a { font-weight: 700; }
 
     .artikel-utama {
         display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px;
@@ -162,44 +156,24 @@
     .daftar { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
     .daftar li {
         background: #ffffff; border: 1px solid var(--garis);
-        border-left: 5px solid var(--aksen); border-radius: 14px;
-        box-shadow: var(--bayang-kartu); padding: 16px 18px;
+        border-radius: 12px;
+        box-shadow: var(--bayang-kartu); padding: 18px 20px;
     }
     .daftar h3 { margin: 2px 0 6px; font-size: 19px; line-height: 1.35; color: var(--navy); }
     .daftar p { margin: 0; color: var(--tinta-lembut); }
     .daftar .lokasi { font-weight: 600; color: var(--tinta); }
 
-    .galeri-isi {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
-    }
-    .galeri-isi figure {
-        margin: 0; background: #ffffff; border: 1px solid var(--garis);
-        border-radius: 14px; box-shadow: var(--bayang-kartu);
-        padding: 8px 8px 4px;
-    }
-    .galeri-isi figure:first-child { grid-column: span 2; grid-row: span 2; }
-    .galeri-isi img {
-        display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
-        object-fit: cover; border-radius: 10px;
-    }
-    .galeri-isi figcaption {
-        margin: 8px 4px 6px; font-size: 14px; color: var(--tinta-lembut);
-    }
-
     @media (max-width: 820px) {
         .sampul-isi { padding-bottom: 38px; }
         .sambutan-kartu { padding: 24px 22px; }
         .sambutan-isi { grid-template-columns: 1fr; gap: 14px; }
-        .pita-angka-isi { grid-template-columns: repeat(2, 1fr); }
+        .statistik-kisi { grid-template-columns: repeat(2, 1fr); }
         .artikel-utama { grid-template-columns: 1fr; }
         .artikel-baris { grid-template-columns: 120px 1fr; gap: 14px; }
         .dua-kolom { grid-template-columns: 1fr; gap: 8px; }
-        .galeri-isi { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 420px) {
         .artikel-baris { grid-template-columns: 1fr; }
-        .galeri-isi { grid-template-columns: 1fr; }
-        .galeri-isi figure:first-child { grid-column: auto; grid-row: auto; }
     }
 </style>
 @endpush
@@ -247,30 +221,35 @@
         </div>
     </section>
 
-    <section class="pita-angka" aria-labelledby="judul-statistik">
-        <div class="wadah pita-angka-isi">
-            <h2 id="judul-statistik">Statistik Ringkas</h2>
-            <div class="angka-satu">
-                <span class="nilai">{{ $angka($statistik['total_penduduk']) }}</span>
-                <span class="label">Total penduduk</span>
-                <span class="rincian">Laki-laki {{ $angka($statistik['laki_laki']) }}, perempuan {{ $angka($statistik['perempuan']) }}</span>
+    <section class="bagian" aria-labelledby="judul-statistik">
+        <div class="wadah">
+            <div class="kepala-bagian">
+                <h2 id="judul-statistik">Statistik Ringkas</h2>
+                <a class="tautan-semua" href="{{ route('publik.statistik') }}">Statistik lengkap</a>
             </div>
-            <div class="angka-satu">
-                <span class="nilai">{{ $angka($statistik['total_keluarga']) }}</span>
-                <span class="label">Keluarga</span>
-            </div>
-            <div class="angka-satu">
-                <span class="nilai">{{ $angka($statistik['jumlah_dusun']) }}</span>
-                <span class="label">Dusun</span>
-            </div>
-            <div class="angka-satu">
-                <span class="nilai">{{ $angka($statistik['jumlah_rw']) }} / {{ $angka($statistik['jumlah_rt']) }}</span>
-                <span class="label">RW / RT</span>
+            <div class="statistik-kisi">
+                <div class="angka-satu">
+                    <span class="nilai">{{ $angka($statistik['total_penduduk']) }}</span>
+                    <span class="label">Total penduduk</span>
+                    <span class="rincian">Laki-laki {{ $angka($statistik['laki_laki']) }}, perempuan {{ $angka($statistik['perempuan']) }}</span>
+                </div>
+                <div class="angka-satu">
+                    <span class="nilai">{{ $angka($statistik['total_keluarga']) }}</span>
+                    <span class="label">Keluarga</span>
+                </div>
+                <div class="angka-satu">
+                    <span class="nilai">{{ $angka($statistik['jumlah_dusun']) }}</span>
+                    <span class="label">Dusun</span>
+                </div>
+                <div class="angka-satu">
+                    <span class="nilai">{{ $angka($statistik['jumlah_rw']) }} / {{ $angka($statistik['jumlah_rt']) }}</span>
+                    <span class="label">RW / RT</span>
+                </div>
             </div>
             @if ($statistik['total_penduduk'] === 0)
-                <p class="catatan">Data kependudukan belum diisi operator, angka di atas masih nol.</p>
+                <p class="statistik-catatan">Data kependudukan belum diisi operator, angka di atas masih nol.</p>
             @else
-                <p class="catatan">Angka gabungan penduduk aktif. Rincian per dusun dan kelompok umur ada di halaman <a href="{{ route('publik.statistik') }}">Statistik</a>.</p>
+                <p class="statistik-catatan">Angka gabungan penduduk aktif. Rincian per dusun dan kelompok umur ada di halaman <a href="{{ route('publik.statistik') }}">Statistik</a>.</p>
             @endif
         </div>
     </section>
@@ -394,14 +373,14 @@
                 <div class="galeri-isi">
                     @foreach ($galeri as $satu)
                         <figure>
-                            {{-- Alt kosong bila keterangan ada: keterangan
-                                 sudah tampil sebagai figcaption. --}}
-                            <img src="{{ $satu['foto_url'] }}"
-                                alt="{{ $satu['keterangan'] ? '' : 'Foto kegiatan desa' }}"
-                                width="800" height="600" loading="lazy">
-                            @if ($satu['keterangan'])
-                                <figcaption>{{ $satu['keterangan'] }}</figcaption>
-                            @endif
+                            <button type="button" data-lightbox="{{ $satu['foto_url'] }}"
+                                data-keterangan="{{ $satu['keterangan'] ?? '' }}"
+                                aria-label="Lihat foto besar{{ $satu['keterangan'] ? ': '.$satu['keterangan'] : '' }}">
+                                <img src="{{ $satu['foto_url'] }}"
+                                    alt="{{ $satu['keterangan'] ? '' : 'Foto kegiatan desa' }}"
+                                    width="800" height="600" loading="lazy">
+                            </button>
+                            <figcaption>{{ $satu['keterangan'] ?? '' }}</figcaption>
                         </figure>
                     @endforeach
                 </div>
