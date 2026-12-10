@@ -18,6 +18,7 @@ use App\Http\Controllers\Konten\SambutanController;
 use App\Http\Controllers\PendudukController;
 use App\Http\Controllers\PengaduanController;
 use App\Http\Controllers\Pengaturan\AkunController;
+use App\Http\Controllers\Pengaturan\LogAktivitasController;
 use App\Http\Controllers\Pengaturan\KategoriController;
 use App\Http\Controllers\Pengaturan\TemaController;
 use App\Http\Controllers\PengaturanDesaController;
@@ -137,6 +138,11 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
             ->name('pengaturan.update.index');
         Route::post('/pengaturan/update', [UpdateController::class, 'store'])
             ->middleware(['throttle:5,1', 'password.confirm'])->name('pengaturan.update.store');
+
+        // Log aktivitas dari audit_log: hanya admin, hanya baca,
+        // tidak ada rute ubah/hapus.
+        Route::get('/pengaturan/log-aktivitas', [LogAktivitasController::class, 'index'])
+            ->name('pengaturan.log-aktivitas.index');
     });
 
     // Identitas desa: lihat dan ubah izin terpisah.
