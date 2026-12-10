@@ -1,14 +1,19 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
+import {
+    DownloadIcon,
+    LoaderCircleIcon,
+    LockKeyholeIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import {
     GerbangKonfirmasiSandi,
     konfirmasiSandiBerlaku,
 } from '@/components/konfirmasi-sandi';
+import { TombolAksiBaris } from '@/components/aksi-baris';
 import { PilihBerkas } from '@/components/pilih-berkas';
 import { StatusProses } from '@/components/status-proses';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -467,18 +472,24 @@ export default function Backup() {
                                         versi {berkas.versi_app}
                                     </p>
                                 </div>
-                                <a
+                                <TombolAksiBaris
+                                    label={
+                                        sandiTerkonfirmasi
+                                            ? `Unduh backup ${berkas.nama}`
+                                            : `Konfirmasi kata sandi untuk unduh backup ${berkas.nama}`
+                                    }
+                                    ikon={
+                                        sandiTerkonfirmasi
+                                            ? DownloadIcon
+                                            : LockKeyholeIcon
+                                    }
+                                    tautanPenuh
                                     href={
                                         sandiTerkonfirmasi
                                             ? `/admin/pengaturan/backup/${berkas.nama}/unduh`
                                             : '/admin/konfirmasi-kata-sandi?tujuan=backup'
                                     }
-                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                                >
-                                    {sandiTerkonfirmasi
-                                        ? 'Unduh'
-                                        : 'Konfirmasi untuk unduh'}
-                                </a>
+                                />
                             </li>
                         ))}
                     </ul>
