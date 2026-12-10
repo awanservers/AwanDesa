@@ -16,7 +16,7 @@ class RenderSuratTest extends TestCase
             'jenis_kelamin', 'agama', 'pekerjaan', 'status_perkawinan',
             'alamat', 'dusun', 'rw', 'rt', 'keperluan', 'nama_desa',
             'kecamatan', 'kabupaten', 'tanggal_surat', 'nomor_surat',
-            'nama_kepala_desa',
+            'nama_kepala_desa', 'hari_meninggal', 'hari_lahir_bayi',
         ], RenderSurat::daftarPlaceholder());
     }
 
