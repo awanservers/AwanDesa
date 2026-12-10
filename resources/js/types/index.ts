@@ -21,5 +21,15 @@ export interface PropsBersama {
     /** Jumlah pengaduan baru untuk badge menu; null tanpa izin lihat. */
     pengaduan_baru: number | null;
     versi_app: string;
+    /** Lonceng notifikasi bar atas panel. */
+    notifikasi: {
+        total: number;
+        items: {
+            jenis: string;
+            judul: string;
+            keterangan: string;
+            href: string;
+        }[];
+    };
     [key: string]: unknown;
 }

@@ -43,13 +43,14 @@ export default function AuthLayout({
                     aria-label={
                         gelap ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'
                     }
+                    title={gelap ? 'Tema terang' : 'Tema gelap'}
+                    size="icon"
                 >
                     {gelap ? (
                         <SunIcon aria-hidden="true" />
                     ) : (
                         <MoonIcon aria-hidden="true" />
                     )}
-                    <span>{gelap ? 'Tema terang' : 'Tema gelap'}</span>
                 </Button>
             </header>
 

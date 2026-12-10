@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Pengaduan;
+use App\Support\NotifikasiPanel;
 use App\Support\VersiApp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -73,6 +74,9 @@ class HandleInertiaRequests extends Middleware
             // Nomor versi tampil di panel agar operator dan admin
             // tahu persis rilis yang berjalan saat meminta bantuan.
             'versi_app' => VersiApp::terpasang(),
+            // Lonceng notifikasi bar atas: pengaduan baru, aset
+            // terlambat, update tersedia; sesuai izin pengguna.
+            'notifikasi' => NotifikasiPanel::untuk($user),
         ];
     }
 }

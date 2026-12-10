@@ -45,6 +45,12 @@ return [
     'update_base_path' => env('AWANDESA_UPDATE_BASE_PATH', base_path()),
     'update_public_key' => env('AWANDESA_UPDATE_PUBLIC_KEY'),
 
+    // Cek update tersedia untuk lonceng notifikasi admin:
+    // rilis resmi terbaru, ter-cache 6 jam, gagal berarti diam.
+    'update_cek_url' => env('AWANDESA_UPDATE_CEK_URL',
+        'https://api.github.com/repos/awanservers/AwanDesa/releases/latest'),
+    'update_cek_paksa' => env('AWANDESA_UPDATE_CEK_PAKSA', false),
+
     /*
      * Installer web. Path dapat diinjeksikan agar tes memakai berkas
      * sementara dan tidak menyentuh .env pengembangan. Koneksi sqlite
