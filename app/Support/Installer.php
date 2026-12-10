@@ -14,7 +14,8 @@ use PDOException;
 use Throwable;
 
 /**
- * Mesin pemasangan AwanDesa untuk shared hosting cPanel/DirectAdmin.
+ * Mesin pemasangan AwanDesa untuk shared hosting/VPS berpanel
+ * (cPanel/DirectAdmin/aaPanel).
  *
  * Seluruh installer dilindungi token pemasangan sekali pakai dari
  * berkas storage/app/token-pemasangan.txt yang dibuat manual lewat
@@ -177,14 +178,18 @@ class Installer
                     ? 'SELECT sqlite_version()'
                     : 'SELECT VERSION()'
             )->fetchColumn();
+        } catch (PDOException $e) {
+            // Detail kesalahan PDO tidak ditampilkan/dicatat: dapat
+            // memuat username dan host. Yang dibedakan hanya kelas
+            // kegagalannya agar operator tahu harus memeriksa
+            // kredensial/database atau host/jaringan.
+            return ['ok' => false, 'pesan' => self::pesanGalatKoneksi($e)];
         } catch (Throwable) {
-            // Detail kesalahan PDO tidak ditampilkan/dicatat: dapat memuat
-            // username dan host. Pesan umum cukup untuk operator.
             return [
                 'ok' => false,
                 'pesan' => 'Koneksi database gagal. Periksa host, port, nama database, '
-                    .'username, dan kata sandi. Di cPanel pastikan user database sudah '
-                    .'ditambahkan ke database tersebut dengan hak All Privileges.',
+                    .'username, dan kata sandi di panel hosting '
+                    .'(cPanel/DirectAdmin/aaPanel), lalu coba lagi.',
             ];
         }
 
@@ -193,6 +198,52 @@ class Installer
             'pesan' => 'Koneksi database berhasil'
                 .($versi !== '' ? " (server {$versi})" : '').'.',
         ];
+    }
+
+    /**
+     * Pesan tes koneksi yang membedakan kredensial/database ditolak
+     * server dari host/jaringan tidak terjangkau, berdasarkan kode
+     * galat MySQL/MariaDB. Detail mentah PDO (username, host) tidak
+     * pernah ikut ditampilkan.
+     */
+    public static function pesanGalatKoneksi(PDOException $e): string
+    {
+        $kode = (int) ($e->errorInfo[1] ?? 0);
+        $mentah = strtolower($e->getMessage());
+
+        // 1044/1045 akses ditolak, 1049 database tidak ada,
+        // 1130 host pengguna database tidak diizinkan menyambung,
+        // 1142/1143/1227 hak akses kurang: server terjangkau,
+        // isian kredensial/database yang salah.
+        if (in_array($kode, [1044, 1045, 1049, 1130, 1142, 1143, 1227], true)
+            || str_contains($mentah, 'access denied')
+            || str_contains($mentah, 'unknown database')
+            || str_contains($mentah, 'is not allowed to connect')) {
+            return 'Server database terjangkau, tetapi akses ditolak. '
+                .'Periksa nama database, username, dan kata sandi, serta '
+                .'pastikan user database sudah ditambahkan ke database '
+                .'tersebut dengan hak All Privileges dan host pengguna '
+                .'database diizinkan menyambung (biasanya localhost) '
+                .'di panel hosting (cPanel/DirectAdmin/aaPanel).';
+        }
+
+        // 2002/2003 tidak dapat menyambung, 2005 host tidak dikenal,
+        // 2006/2013 sambungan putus: host/port/jaringan, bukan
+        // kredensial.
+        if (in_array($kode, [2002, 2003, 2005, 2006, 2013], true)
+            || str_contains($mentah, 'connection refused')
+            || str_contains($mentah, 'getaddrinfo')
+            || str_contains($mentah, 'unknown mysql server host')
+            || str_contains($mentah, 'timed out')) {
+            return 'Server database tidak dapat dihubungi. Periksa host '
+                .'dan port database (biasanya localhost dan 3306) dan '
+                .'pastikan layanan MySQL/MariaDB berjalan di panel '
+                .'hosting (cPanel/DirectAdmin/aaPanel), lalu coba lagi.';
+        }
+
+        return 'Koneksi database gagal. Periksa host, port, nama database, '
+            .'username, dan kata sandi di panel hosting '
+            .'(cPanel/DirectAdmin/aaPanel), lalu coba lagi.';
     }
 
     /**
@@ -294,7 +345,8 @@ class Installer
             if ($jumlah > 0) {
                 return 'Database tujuan sudah berisi data (tabel '.$tabel.'), '
                     .'jadi pemasangan ditolak tanpa mengubah apa pun. Gunakan '
-                    .'database kosong yang baru dibuat di cPanel.';
+                    .'database kosong yang baru dibuat di panel hosting '
+                    .'(cPanel/DirectAdmin/aaPanel).';
             }
         }
 
@@ -622,7 +674,8 @@ class Installer
         if ($kodeMigrasi !== 0) {
             throw new InstallerGagalException(
                 'Migrasi database gagal. Pastikan user database memiliki hak '
-                .'All Privileges di cPanel, lalu coba lagi. Belum ada akun '
+                .'All Privileges di panel hosting (cPanel/DirectAdmin/aaPanel), '
+                .'lalu coba lagi. Belum ada akun '
                 .'admin yang dibuat.'
             );
         }
