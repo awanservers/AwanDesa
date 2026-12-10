@@ -1,9 +1,11 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { EyeIcon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { BadgeStatusPengaduan } from '@/components/badge-status-pengaduan';
 import { Kolom } from '@/components/kolom-form';
-import { buttonVariants, Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -321,17 +323,13 @@ export default function Index() {
                                         />
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex justify-end">
-                                            <Link
+                                        <AksiBaris>
+                                            <TombolAksiBaris
+                                                label={`Detail pengaduan ${baris.judul} dari ${baris.nama}`}
+                                                ikon={EyeIcon}
                                                 href={`/admin/pengaduan/${baris.id}`}
-                                                className={buttonVariants({
-                                                    variant: 'outline',
-                                                    size: 'sm',
-                                                })}
-                                            >
-                                                Detail
-                                            </Link>
-                                        </div>
+                                            />
+                                        </AksiBaris>
                                     </TableCell>
                                 </TableRow>
                             ))}
