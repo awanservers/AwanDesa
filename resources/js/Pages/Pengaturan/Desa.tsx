@@ -429,7 +429,7 @@ export default function Desa() {
                 </p>
             )}
 
-            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+            <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 <form onSubmit={kirim} noValidate>
                     <fieldset
                         disabled={!dapat_ubah || form.processing}
@@ -708,7 +708,7 @@ export default function Desa() {
                     mengecil mengikuti lebar kolom. */}
                 <section
                     aria-label="Pratinjau kop surat"
-                    className="rounded-xl border border-border bg-card p-4 text-card-foreground lg:sticky lg:top-24"
+                    className="rounded-xl border border-border bg-card p-4 text-card-foreground xl:sticky xl:top-24"
                 >
                     <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Pratinjau kop surat
