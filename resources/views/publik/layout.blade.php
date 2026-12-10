@@ -546,16 +546,11 @@
                 @endif
                 <div>
                     <h2>{{ $namaDesa }}</h2>
-                    @if ($desa?->alamat)
-                        <p>{{ $desa->alamat }}@if ($desa->kode_pos) {{ $desa->kode_pos }}@endif</p>
-                    @endif
                     @if ($wilayah !== '')
                         <p>{{ $wilayah }}</p>
                     @endif
-                    @if (! $desa?->alamat && $wilayah === '')
-                        <p>Alamat kantor desa belum diisi operator.</p>
-                    @endif
                     <p>Portal informasi dan layanan resmi pemerintah desa untuk warga.</p>
+                    <p>Berita desa, pengumuman resmi, agenda kegiatan, dan informasi layanan warga dalam satu tempat.</p>
                 </div>
             </div>
             <nav aria-label="Tautan cepat">
