@@ -10,35 +10,19 @@ import {
     FilterReset,
     FilterTanggal,
 } from '@/components/filter-bar';
-import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import AdminLayout from '@/layouts/AdminLayout';
-import { formatTanggalWaktu, type Halaman } from '@/lib/tipe-data';
+import type { Halaman } from '@/lib/tipe-data';
 import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisLog {
     id: number;
     waktu: string | null;
-    pengguna: string;
-    aksi: string;
-    aksi_label: string;
-    modul: string;
-    modul_label: string;
-    data: string;
-    bidang: string[];
+    ringkasan: string;
     perubahan: Record<string, unknown>;
+    teknis: string;
     ip: string | null;
 }
 
@@ -90,7 +74,11 @@ function DetailPerubahan({ baris }: { baris: BarisLog }) {
     if (entri.length === 0) {
         return (
             <p className="text-sm text-muted-foreground">
-                Tidak ada rincian perubahan tercatat.
+                Tidak ada rincian perubahan tercatat.{' '}
+                <span className="text-xs">
+                    {baris.teknis}
+                    {baris.ip ? ` · IP ${baris.ip}` : ''}
+                </span>
             </p>
         );
     }
@@ -119,11 +107,41 @@ function DetailPerubahan({ baris }: { baris: BarisLog }) {
                     </p>
                 );
             })}
-            {baris.ip && (
-                <p className="text-muted-foreground">IP: {baris.ip}</p>
-            )}
+            <p className="text-xs text-muted-foreground">
+                {baris.teknis}
+                {baris.ip ? ` · IP ${baris.ip}` : ''}
+            </p>
         </div>
     );
+}
+
+function labelTanggal(iso: string | null): string {
+    if (!iso) return 'Tanpa tanggal';
+    const waktu = new Date(iso);
+    if (Number.isNaN(waktu.getTime())) return 'Tanpa tanggal';
+    const hariIni = new Date();
+    const kemarin = new Date();
+    kemarin.setDate(hariIni.getDate() - 1);
+    const samaHari = (a: Date, b: Date) =>
+        a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate();
+    if (samaHari(waktu, hariIni)) return 'Hari ini';
+    if (samaHari(waktu, kemarin)) return 'Kemarin';
+    return waktu.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+}
+
+function jamIndonesia(iso: string | null): string {
+    if (!iso) return '';
+    const waktu = new Date(iso);
+    if (Number.isNaN(waktu.getTime())) return '';
+    return waktu
+        .toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        .replace(':', '.');
 }
 
 /*
@@ -160,22 +178,21 @@ export default function LogAktivitas() {
             <Head title="Log Aktivitas" />
 
             <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                     Log Aktivitas
                 </h1>
-                <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                    Catatan tindakan pengguna panel. Hanya administrator
-                    yang dapat melihatnya, dan catatan tidak dapat diubah
-                    atau dihapus dari panel.
+                <p className="mt-1 text-sm text-muted-foreground">
+                    Siapa melakukan apa di panel. Hanya administrator,
+                    tidak dapat diubah atau dihapus.
                 </p>
             </div>
 
             <FilterBar className="mt-6">
                 <FilterCari
                     id="q"
-                    label="Cari pengguna, tindakan, atau data"
+                    label="Cari nama atau aktivitas"
                     value={cari.q}
-                    placeholder="Cari log aktivitas…"
+                    placeholder="Cari aktivitas…"
                     onChange={(nilai) => ubahFilter('q', nilai)}
                 />
                 <FilterPilih
@@ -193,11 +210,11 @@ export default function LogAktivitas() {
                 </FilterPilih>
                 <FilterPilih
                     id="modul"
-                    label="Modul"
+                    label="Bagian"
                     value={cari.modul}
                     onChange={(nilai) => ubahFilter('modul', nilai)}
                 >
-                    <option value="">Semua modul</option>
+                    <option value="">Semua bagian</option>
                     {modul.map((item) => (
                         <option key={item.nilai} value={item.nilai}>
                             {item.label}
@@ -248,89 +265,65 @@ export default function LogAktivitas() {
                         }
                     />
                 ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="whitespace-normal">
-                                    Waktu
-                                </TableHead>
-                                <TableHead>Pengguna</TableHead>
-                                <TableHead className="whitespace-normal">
-                                    Tindakan
-                                </TableHead>
-                                <TableHead>Modul</TableHead>
-                                <TableHead className="whitespace-normal">
-                                    Data Diubah
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    Detail
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {log.data.map((baris) => (
+                    <div>
+                        {log.data.map((baris, indeks) => {
+                            const tanggal = labelTanggal(baris.waktu);
+                            const tanggalBaru =
+                                indeks === 0 ||
+                                labelTanggal(log.data[indeks - 1]?.waktu ?? null) !==
+                                    tanggal;
+                            return (
                                 <Fragment key={baris.id}>
-                                    <TableRow>
-                                        <TableCell className="whitespace-normal">
-                                            {formatTanggalWaktu(baris.waktu)}
-                                        </TableCell>
-                                        <TableCell className="font-medium whitespace-normal break-words">
-                                            {baris.pengguna}
-                                        </TableCell>
-                                        <TableCell className="whitespace-normal break-words">
-                                            {baris.aksi_label}
-                                        </TableCell>
-                                        <TableCell className="whitespace-normal">
-                                            {baris.modul_label}
-                                        </TableCell>
-                                        <TableCell className="whitespace-normal break-words">
-                                            {baris.data}
-                                            {baris.bidang.length > 0 && (
-                                                <span className="block text-sm text-muted-foreground">
-                                                    {baris.bidang.join(', ')}
+                                    {tanggalBaru && (
+                                        <h2 className="bg-muted/50 px-4 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            {tanggal}
+                                        </h2>
+                                    )}
+                                    <div className="flex items-center gap-2 border-t border-border px-4 py-2.5 first:border-t-0">
+                                        <p className="min-w-0 flex-1 text-sm break-words">
+                                            {baris.ringkasan}
+                                            {jamIndonesia(baris.waktu) && (
+                                                <span className="text-muted-foreground">
+                                                    {' '}
+                                                    pukul{' '}
+                                                    {jamIndonesia(baris.waktu)}
                                                 </span>
                                             )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <AksiBaris>
-                                                <TombolAksiBaris
-                                                    label={
+                                        </p>
+                                        <AksiBaris>
+                                            <TombolAksiBaris
+                                                label={
+                                                    terbuka === baris.id
+                                                        ? 'Tutup rincian'
+                                                        : 'Lihat rincian'
+                                                }
+                                                ikon={
+                                                    terbuka === baris.id
+                                                        ? EyeOffIcon
+                                                        : EyeIcon
+                                                }
+                                                aria-expanded={
+                                                    terbuka === baris.id
+                                                }
+                                                onClick={() =>
+                                                    setTerbuka(
                                                         terbuka === baris.id
-                                                            ? `Tutup detail ${baris.data}`
-                                                            : `Lihat detail ${baris.data}`
-                                                    }
-                                                    ikon={
-                                                        terbuka === baris.id
-                                                            ? EyeOffIcon
-                                                            : EyeIcon
-                                                    }
-                                                    aria-expanded={
-                                                        terbuka === baris.id
-                                                    }
-                                                    onClick={() =>
-                                                        setTerbuka(
-                                                            terbuka === baris.id
-                                                                ? null
-                                                                : baris.id,
-                                                        )
-                                                    }
-                                                />
-                                            </AksiBaris>
-                                        </TableCell>
-                                    </TableRow>
+                                                            ? null
+                                                            : baris.id,
+                                                    )
+                                                }
+                                            />
+                                        </AksiBaris>
+                                    </div>
                                     {terbuka === baris.id && (
-                                        <TableRow>
-                                            <TableCell colSpan={6}>
-                                                <DetailPerubahan
-                                                    baris={baris}
-                                                />
-                                            </TableCell>
-                                        </TableRow>
+                                        <div className="border-t border-border bg-muted/30 px-4 py-3">
+                                            <DetailPerubahan baris={baris} />
+                                        </div>
                                     )}
                                 </Fragment>
-                            ))}
-                        </TableBody>
-                    </Table>
+                            );
+                        })}
+                    </div>
                 )}
             </div>
 
