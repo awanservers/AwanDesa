@@ -381,7 +381,13 @@ class PublikBerandaTest extends TestCase
         foreach (['Profil', 'Galeri', 'Statistik', 'Kontak', 'Masuk panel'] as $label) {
             $this->assertStringContainsString($label, $isi);
         }
-        // Ruang bawah agar bar tidak menutup footer, aman notch.
+        // Footer disembunyikan di HP, navigasi bawah menggantikannya;
+        // desktop footer tetap (di luar media query). Ruang isi
+        // bawah agar blok ajakan tidak menempel bar.
+        $this->assertStringContainsString('footer.situs { display: none; }', $isi);
+        $this->assertStringContainsString('<footer class="situs">', $isi);
+        $this->assertStringContainsString('main { padding-bottom: 40px; }', $isi);
+        // Ruang bawah agar bar tidak menutup isi, aman notch.
         $this->assertStringContainsString('safe-area-inset-bottom', $isi);
         $this->assertStringContainsString('padding-bottom: calc(var(--tinggi-nav-bawah)', $isi);
         // Menu geser samping lama tidak ada lagi.
