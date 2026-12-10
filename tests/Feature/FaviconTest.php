@@ -66,4 +66,39 @@ class FaviconTest extends TestCase
         $this->assertGreaterThan(150, ($rgb >> 16) & 0xFF);
         $this->assertLessThan(80, ($rgb >> 8) & 0xFF);
     }
+
+    public function test_favicon_logo_margin_putih_lebar_tidak_putih_polos(): void
+    {
+        Storage::fake('public');
+        // Logo kecil di tengah latar putih lebar (kasus situs utama:
+        // favicon tampak putih polos di tab terang).
+        $gambar = imagecreatetruecolor(400, 400);
+        imagefill($gambar, 0, 0, imagecolorallocate($gambar, 255, 255, 255));
+        imagefilledrectangle($gambar, 170, 170, 230, 230,
+            imagecolorallocate($gambar, 20, 120, 60));
+        ob_start();
+        imagepng($gambar);
+        Storage::disk('public')->put('logo/desa.png', (string) ob_get_clean());
+        PengaturanDesa::factory()->terpasang()->create([
+            'logo_path' => 'logo/desa.png',
+        ]);
+
+        $ikon = imagecreatefromstring(
+            $this->get('/ikon/favicon-32.png')->assertOk()->getContent());
+        // Tengah hijau logo, pojok navy: tidak ada putih polos.
+        $tengah = imagecolorsforindex($ikon, imagecolorat($ikon, 16, 16));
+        $this->assertGreaterThan(80, $tengah['green']);
+        $pojok = imagecolorsforindex($ikon, imagecolorat($ikon, 0, 0));
+        $this->assertLessThan(80, $pojok['red']);
+        $this->assertLessThan(100, $pojok['blue'] + $pojok['red']);
+
+        // /favicon.ico dinamis juga berwarna, bukan berkas putih lama.
+        $ico = $this->get('/favicon.ico')->assertOk()
+            ->assertHeader('Content-Type', 'image/x-icon')->getContent();
+        $png = substr($ico, 22);
+        $ikonIco = imagecreatefromstring($png);
+        $this->assertSame(32, imagesx($ikonIco));
+        $tengahIco = imagecolorsforindex($ikonIco, imagecolorat($ikonIco, 16, 16));
+        $this->assertGreaterThan(80, $tengahIco['green']);
+    }
 }
