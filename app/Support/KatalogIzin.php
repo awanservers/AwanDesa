@@ -114,6 +114,20 @@ class KatalogIzin
                 'ekspor' => 'Ekspor',
             ],
         ],
+        // Kategori master penduduk (agama, pekerjaan, pendidikan,
+        // dst): izin tersendiri, sengaja tidak mengikuti
+        // pengaturan.lihat dan tidak masuk paket operator mana
+        // pun. Sebelumnya Operator Website ikut melihat menu ini
+        // hanya karena memegang pengaturan.lihat (QA akun
+        // v0.7.4); sekarang hanya admin atau akun yang diberi
+        // izin kategori secara manual oleh admin.
+        'kategori' => [
+            'label' => 'Kategori Master',
+            'aksi' => [
+                'lihat' => 'Lihat',
+                'ubah' => 'Ubah',
+            ],
+        ],
         'pengaturan' => [
             'label' => 'Pengaturan Desa',
             'aksi' => [

@@ -165,26 +165,28 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         ->middleware('can:pengaturan.ubah')
         ->name('pengaturan.desa.update');
 
-    // Kategori master penduduk: lihat/ubah mengikuti izin pengaturan
-    // (admin lolos keduanya). Hapus permanen hanya kategori yang
-    // belum dipakai; terpakai cukup dinonaktifkan (controller).
+    // Kategori master penduduk: izin kategori tersendiri
+    // (kategori.lihat/ubah), bukan pengaturan.lihat, agar
+    // Operator Website tidak ikut membuka data master penduduk.
+    // Hapus permanen hanya kategori yang belum dipakai; terpakai
+    // cukup dinonaktifkan (controller).
     Route::get('/pengaturan/kategori', [KategoriController::class, 'index'])
-        ->middleware('can:pengaturan.lihat')
+        ->middleware('can:kategori.lihat')
         ->name('pengaturan.kategori.index');
     Route::post('/pengaturan/kategori', [KategoriController::class, 'store'])
-        ->middleware('can:pengaturan.ubah')
+        ->middleware('can:kategori.ubah')
         ->name('pengaturan.kategori.store');
     Route::put('/pengaturan/kategori/{kategori}', [KategoriController::class, 'update'])
-        ->middleware('can:pengaturan.ubah')
+        ->middleware('can:kategori.ubah')
         ->name('pengaturan.kategori.update');
     Route::post('/pengaturan/kategori/{kategori}/nonaktifkan', [KategoriController::class, 'nonaktifkan'])
-        ->middleware('can:pengaturan.ubah')
+        ->middleware('can:kategori.ubah')
         ->name('pengaturan.kategori.nonaktifkan');
     Route::post('/pengaturan/kategori/{kategori}/aktifkan', [KategoriController::class, 'aktifkan'])
-        ->middleware('can:pengaturan.ubah')
+        ->middleware('can:kategori.ubah')
         ->name('pengaturan.kategori.aktifkan');
     Route::delete('/pengaturan/kategori/{kategori}', [KategoriController::class, 'destroy'])
-        ->middleware('can:pengaturan.ubah')
+        ->middleware('can:kategori.ubah')
         ->name('pengaturan.kategori.destroy');
 
     // Wilayah berjenjang dusun, RW, RT; izin dicek per aksi.

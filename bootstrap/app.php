@@ -6,12 +6,15 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HeaderKeamanan;
 use App\Http\Middleware\InstallerBootstrap;
 use App\Http\Middleware\ProxyTepercaya;
+use App\Support\HalamanDilarang;
 use App\Support\HalamanTidakDitemukan;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -60,6 +63,26 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return HalamanTidakDitemukan::respons($request);
+        });
+        // 403 penolakan izin memakai halaman bermerek dengan jalan
+        // keluar (Beranda/Keluar), bukan halaman polos. Installer
+        // dikecualikan: pesannya sendiri yang menjelaskan token
+        // dan kunci permanen. Permintaan JSON tetap JSON bawaan.
+        $exceptions->render(function (AuthorizationException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('install', 'install/*')) {
+                return null;
+            }
+
+            return HalamanDilarang::respons($request);
+        });
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if ($e->getStatusCode() !== 403
+                || $request->expectsJson()
+                || $request->is('install', 'install/*')) {
+                return null;
+            }
+
+            return HalamanDilarang::respons($request);
         });
         // Kata sandi dan secret tidak pernah di-flash kembali ke formulir.
         $exceptions->dontFlash([

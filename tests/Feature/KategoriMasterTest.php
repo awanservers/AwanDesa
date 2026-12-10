@@ -18,7 +18,7 @@ class KategoriMasterTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_izin_pengaturan_dan_admin_mengelola_kategori(): void
+    public function test_izin_kategori_dan_admin_mengelola_kategori(): void
     {
         $this->withoutVite();
         $tanpaIzin = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
@@ -27,7 +27,7 @@ class KategoriMasterTest extends TestCase
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
         ])->assertForbidden();
 
-        $lihatSaja = User::factory()->operatorDenganIzin(['pengaturan.lihat'])->create();
+        $lihatSaja = User::factory()->operatorDenganIzin(['kategori.lihat'])->create();
         $this->actingAs($lihatSaja)->get('/admin/pengaturan/kategori')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -38,8 +38,17 @@ class KategoriMasterTest extends TestCase
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
         ])->assertForbidden();
 
+        // Operator Website memegang pengaturan.lihat tetapi tidak
+        // boleh membuka Kategori Master (QA akun v0.7.4).
+        $website = User::factory()->denganPeran('operator-website')->create();
+        $this->actingAs($website)->get('/admin/pengaturan/kategori')
+            ->assertForbidden();
+        $this->actingAs($website)->post('/admin/pengaturan/kategori', [
+            'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
+        ])->assertForbidden();
+
         $pengelola = User::factory()->operatorDenganIzin([
-            'pengaturan.lihat', 'pengaturan.ubah',
+            'kategori.lihat', 'kategori.ubah',
         ])->create();
         $this->actingAs($pengelola)->post('/admin/pengaturan/kategori', [
             'jenis' => 'agama', 'nama' => 'Kepercayaan Lokal',
