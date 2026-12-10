@@ -99,6 +99,21 @@ class KatalogIzin
                 'hapus' => 'Hapus',
             ],
         ],
+        // Modul inventaris aset desa (v0.5.0): panel saja, tidak
+        // tampil publik dan nilai aset tidak diiklankan ke warga.
+        // lihat (daftar/detail), tambah, ubah (termasuk
+        // menghapuskan dengan alasan), hapus (permanen, tercatat
+        // di audit log), dan ekspor (CSV hasil saring).
+        'inventaris' => [
+            'label' => 'Inventaris Aset Desa',
+            'aksi' => [
+                'lihat' => 'Lihat',
+                'tambah' => 'Tambah',
+                'ubah' => 'Ubah',
+                'hapus' => 'Hapus',
+                'ekspor' => 'Ekspor',
+            ],
+        ],
         'pengaturan' => [
             'label' => 'Pengaturan Desa',
             'aksi' => [
@@ -159,6 +174,7 @@ class KatalogIzin
         'operator-surat' => 'Operator Surat',
         'operator-website' => 'Operator Website',
         'operator-pengaduan' => 'Operator Pengaduan',
+        'operator-inventaris' => 'Operator Inventaris',
     ];
 
     /**
@@ -199,6 +215,17 @@ class KatalogIzin
         // bukan otomatis untuk pemegang peran lama.
         'operator-pengaduan' => [
             'pengaduan.lihat', 'pengaduan.ubah', 'pengaduan.hapus',
+        ],
+        // Paket operator inventaris aset desa (v0.5.0). Peran
+        // baru, sengaja tidak dititipkan ke paket peran lama:
+        // nilai aset sensitif, jadi akses hanya untuk akun yang
+        // memang diberi peran ini oleh admin sesudah update,
+        // bukan otomatis untuk pemegang peran lama. Hapus
+        // permanen tidak masuk paket, tetap admin atau izin
+        // manual mengikuti pola paket lain.
+        'operator-inventaris' => [
+            'inventaris.lihat', 'inventaris.tambah',
+            'inventaris.ubah', 'inventaris.ekspor',
         ],
     ];
 
