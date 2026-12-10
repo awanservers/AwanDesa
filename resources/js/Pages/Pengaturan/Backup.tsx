@@ -3,6 +3,7 @@ import {
     DownloadIcon,
     LoaderCircleIcon,
     LockKeyholeIcon,
+    Trash2Icon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -14,11 +15,20 @@ import { TombolAksiBaris } from '@/components/aksi-baris';
 import { PilihBerkas } from '@/components/pilih-berkas';
 import { StatusProses } from '@/components/status-proses';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import AdminLayout from '@/layouts/AdminLayout';
 import { formatTanggalWaktu } from '@/lib/tipe-data';
+import { cn } from '@/lib/utils';
 import type { PropsBersama } from '@/types';
 
 interface BerkasBackup {
@@ -37,6 +47,7 @@ interface Pekerjaan {
 }
 
 interface BackupProps {
+    tab: 'backup' | 'restore';
     daftar: BerkasBackup[];
     pekerjaan: Pekerjaan | null;
     retensi: number;
@@ -71,6 +82,7 @@ function Galat({ pesan }: { pesan?: string }) {
 
 export default function Backup() {
     const {
+        tab: tabAwal,
         daftar,
         pekerjaan,
         retensi,
@@ -90,6 +102,22 @@ export default function Backup() {
     const [persenLokal, setPersenLokal] = useState<number | null>(null);
     const [galatPotongan, setGalatPotongan] = useState<string | null>(null);
     const rantaiBerjalan = useRef<string | null>(null);
+    // Tab Backup/Restore seperti menu Konten: fokus satu pekerjaan,
+    // tab aktif di URL query (?tab=restore) agar bisa ditautkan.
+    const [tab, setTab] = useState<'backup' | 'restore'>(tabAwal);
+    const [berkasHapus, setBerkasHapus] = useState<BerkasBackup | null>(null);
+    const [menghapus, setMenghapus] = useState(false);
+
+    function pilihTab(tujuan: 'backup' | 'restore') {
+        setTab(tujuan);
+        const url = new URL(window.location.href);
+        if (tujuan === 'restore') {
+            url.searchParams.set('tab', 'restore');
+        } else {
+            url.searchParams.delete('tab');
+        }
+        window.history.replaceState(null, '', url);
+    }
 
     const formBuat = useForm({
         kata_sandi: '',
@@ -234,7 +262,7 @@ export default function Backup() {
             formRestore.setError(
                 'backup_pengaman',
                 daftarPengaman.length === 0
-                    ? 'Backup pengaman belum ada. Buat dulu di bagian "Buat backup" di atas (jenis pengaman), lalu pilih backup itu di sini.'
+                    ? 'Backup pengaman belum ada. Buat dulu di tab Backup (jenis pengaman), lalu pilih backup itu di sini.'
                     : 'Backup pengaman belum dipilih. Pilih backup pengaman keadaan saat ini (maksimal berumur 24 jam) sebelum restore.',
             );
             sah = false;
@@ -286,6 +314,36 @@ export default function Backup() {
                 </p>
             )}
             <Galat pesan={errors.paket ?? errors.pekerjaan} />
+
+            <nav
+                aria-label="Bagian backup dan restore"
+                className="mt-5 flex flex-wrap gap-x-1 gap-y-1 border-b border-border"
+            >
+                {(
+                    [
+                        { nilai: 'backup', label: 'Backup' },
+                        { nilai: 'restore', label: 'Restore' },
+                    ] as const
+                ).map((item) => (
+                    <button
+                        key={item.nilai}
+                        type="button"
+                        aria-current={tab === item.nilai ? 'page' : undefined}
+                        onClick={() => pilihTab(item.nilai)}
+                        className={cn(
+                            'inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors',
+                            tab === item.nilai
+                                ? 'border-primary text-foreground'
+                                : 'border-transparent text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        {item.label}
+                    </button>
+                ))}
+            </nav>
+
+            {tab === 'backup' && (
+                <>
 
             <section
                 aria-labelledby="judul-buat"
@@ -371,7 +429,7 @@ export default function Backup() {
                         onSubmit={buatBackup}
                         className="mt-4 grid items-end gap-4 sm:grid-cols-2"
                     >
-                        <div>
+                        <div className="flex flex-col gap-2">
                             <Label htmlFor="jenis">Jenis backup</Label>
                             <NativeSelect
                                 id="jenis"
@@ -386,7 +444,7 @@ export default function Backup() {
                                 </option>
                             </NativeSelect>
                         </div>
-                        <div>
+                        <div className="flex flex-col gap-2">
                             <Label htmlFor="kata-sandi">Kata sandi backup</Label>
                             <Input
                                 id="kata-sandi"
@@ -402,7 +460,7 @@ export default function Backup() {
                             />
                             <Galat pesan={formBuat.errors.kata_sandi} />
                         </div>
-                        <div>
+                        <div className="flex flex-col gap-2">
                             <Label htmlFor="kata-sandi-konfirmasi">
                                 Ulangi kata sandi
                             </Label>
@@ -472,6 +530,7 @@ export default function Backup() {
                                         versi {berkas.versi_app}
                                     </p>
                                 </div>
+                                <div className="flex items-center gap-1">
                                 <TombolAksiBaris
                                     label={
                                         sandiTerkonfirmasi
@@ -490,12 +549,23 @@ export default function Backup() {
                                             : '/admin/konfirmasi-kata-sandi?tujuan=backup'
                                     }
                                 />
+                                <TombolAksiBaris
+                                    label={`Hapus backup ${berkas.nama}`}
+                                    ikon={Trash2Icon}
+                                    variant="destructive-outline"
+                                    onClick={() => setBerkasHapus(berkas)}
+                                />
+                                </div>
                             </li>
                         ))}
                     </ul>
                 )}
             </section>
 
+                </>
+            )}
+
+            {tab === 'restore' && (
             <section
                 aria-labelledby="judul-restore"
                 className="mt-6 rounded-lg border border-border bg-card p-4 text-card-foreground"
@@ -507,7 +577,7 @@ export default function Backup() {
                     Restore mengganti seluruh data dan berkas unggahan
                     dengan isi paket, termasuk akun pengguna, dan semua sesi
                     masuk dicabut. Buat backup
-                    pengaman terlebih dahulu (di atas, jenis pengaman),
+                    pengaman terlebih dahulu (di tab Backup, jenis pengaman),
                     lalu pilih di sini. Paket dari versi aplikasi yang
                     lebih baru ditolak.
                 </p>
@@ -518,8 +588,8 @@ export default function Backup() {
                     >
                         Belum ada backup pengaman di server, jadi restore
                         belum dapat dijalankan. Buat dulu di bagian
-                        &quot;Buat backup&quot; di atas (jenis pengaman),
-                        lalu pilih backup itu di bawah ini.
+                        tab Backup (jenis pengaman), lalu pilih backup
+                        itu di bawah ini.
                     </p>
                 )}
                 <form
@@ -566,7 +636,7 @@ export default function Backup() {
                         </div>
                         <Galat pesan={formRestore.errors.paket} />
                     </div>
-                    <div>
+                    <div className="flex flex-col gap-2">
                         <Label htmlFor="sandi-restore">
                             Kata sandi paket
                         </Label>
@@ -586,7 +656,7 @@ export default function Backup() {
                         />
                         <Galat pesan={formRestore.errors.kata_sandi} />
                     </div>
-                    <div>
+                    <div className="flex flex-col gap-2">
                         <Label htmlFor="pengaman-restore">
                             Backup pengaman keadaan saat ini
                         </Label>
@@ -616,7 +686,7 @@ export default function Backup() {
                         </NativeSelect>
                         <Galat pesan={formRestore.errors.backup_pengaman} />
                     </div>
-                    <div>
+                    <div className="flex flex-col gap-2">
                         <Label htmlFor="konfirmasi-restore">
                             Ketik PULIHKAN untuk mengonfirmasi
                         </Label>
@@ -669,6 +739,56 @@ export default function Backup() {
                     </div>
                 </form>
             </section>
+            )}
+
+            <Dialog
+                open={berkasHapus !== null}
+                onOpenChange={(buka) => {
+                    if (!buka) setBerkasHapus(null);
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Hapus backup ini?</DialogTitle>
+                        <DialogDescription>
+                            {berkasHapus?.nama} dihapus permanen dari
+                            server dan tidak dapat dipulihkan lagi.
+                            Pastikan salinannya sudah tersimpan di luar
+                            hosting bila masih diperlukan.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setBerkasHapus(null)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={menghapus}
+                            onClick={() => {
+                                if (!berkasHapus) return;
+                                setMenghapus(true);
+                                router.delete(
+                                    `/admin/pengaturan/backup/berkas/${berkasHapus.nama}`,
+                                    {
+                                        preserveScroll: true,
+                                        onFinish: () => {
+                                            setMenghapus(false);
+                                            setBerkasHapus(null);
+                                        },
+                                    },
+                                );
+                            }}
+                        >
+                            {menghapus ? 'Menghapus…' : 'Hapus backup'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AdminLayout>
     );
 }
