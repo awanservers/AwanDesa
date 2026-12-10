@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AsetDesa;
 use App\Models\AuditLog;
 use App\Models\PengaturanDesa;
 use App\Models\User;
@@ -881,7 +882,26 @@ class BackupService
                                 : $nilai,
                             $data
                         );
-                        $batch[] = array_intersect_key($data, array_flip($kolom));
+                        $data = array_intersect_key($data, array_flip($kolom));
+                        if ($tabel === 'aset_desa'
+                            && in_array('pencatatan', $kolom, true)) {
+                            // Backup v0.5.x memuat slug kategori
+                            // lama tanpa kolom pencatatan. Petakan
+                            // saat restore (pemetaan yang sama
+                            // dengan migrasi kategori OpenSID, yang
+                            // juga jalan sesudah restore) agar data
+                            // langsung sah di skema baru walau
+                            // migrasi sudah tercatat; baris kategori
+                            // resmi berpencatatan sah, termasuk dump
+                            // rollback, tidak berubah.
+                            $data = [...$data, ...AsetDesa::petakanKategoriLama(
+                                (string) ($data['kategori'] ?? ''),
+                                (int) ($data['jumlah'] ?? 1),
+                                isset($data['pencatatan'])
+                                    ? (string) $data['pencatatan'] : null,
+                            )];
+                        }
+                        $batch[] = $data;
                         if (count($batch) >= 500) {
                             DB::table($tabel)->insert($batch);
                             $batch = [];
