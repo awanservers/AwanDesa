@@ -27,7 +27,8 @@ class PanelAdminTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Sukamaju')
-            ->assertSee('/admin', false);
+            // Login admin rahasia: publik tidak menautkan ke /admin.
+            ->assertDontSee('/admin', false);
     }
 
     public function test_tamu_ke_admin_dialihkan_ke_login(): void
