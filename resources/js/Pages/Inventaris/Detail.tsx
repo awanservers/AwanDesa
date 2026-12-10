@@ -206,6 +206,8 @@ export default function Detail() {
                         <BarisInfo label="Nilai perolehan (harga saat diperoleh, bukan nilai sekarang)">
                             <span className="text-sm font-normal text-muted-foreground tabular-nums">
                                 {formatRupiah(aset.nilai_perolehan)}
+                                {aset.jumlah > 1 &&
+                                    ` total ${aset.jumlah} ${aset.satuan}, per unit ${formatRupiah(Math.round(aset.nilai_perolehan / aset.jumlah))}`}
                             </span>
                         </BarisInfo>
                         <BarisInfo label="Status">
