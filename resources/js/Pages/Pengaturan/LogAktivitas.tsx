@@ -1,6 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { Kolom } from '@/components/kolom-form';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
@@ -317,28 +319,30 @@ export default function LogAktivitas() {
                                             )}
                                         </TableCell>
                                         <TableCell>
-                                            <div className="flex justify-end">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
+                                            <AksiBaris>
+                                                <TombolAksiBaris
+                                                    label={
+                                                        terbuka === baris.id
+                                                            ? `Tutup detail ${baris.data}`
+                                                            : `Lihat detail ${baris.data}`
+                                                    }
+                                                    ikon={
+                                                        terbuka === baris.id
+                                                            ? EyeOffIcon
+                                                            : EyeIcon
+                                                    }
                                                     aria-expanded={
                                                         terbuka === baris.id
                                                     }
                                                     onClick={() =>
                                                         setTerbuka(
-                                                            terbuka ===
-                                                                baris.id
+                                                            terbuka === baris.id
                                                                 ? null
                                                                 : baris.id,
                                                         )
                                                     }
-                                                >
-                                                    {terbuka === baris.id
-                                                        ? 'Tutup'
-                                                        : 'Lihat'}
-                                                </Button>
-                                            </div>
+                                                />
+                                            </AksiBaris>
                                         </TableCell>
                                     </TableRow>
                                     {terbuka === baris.id && (
