@@ -174,8 +174,12 @@
         .nav-bawah { display: none; }
         @media (max-width: 760px) {
             :root { --tinggi-kepala: 72px; --tinggi-nav-bawah: 64px; }
-            /* Ruang bawah agar bar tidak menutup footer/isi. */
+            /* Ruang bawah agar bar tidak menutup isi, aman notch.
+               Footer disembunyikan di HP (v0.3.6): navigasi bawah
+               ala aplikasi sudah menggantikan fungsinya. */
             body { padding-bottom: calc(var(--tinggi-nav-bawah) + env(safe-area-inset-bottom)); }
+            footer.situs { display: none; }
+            main { padding-bottom: 40px; }
             header.situs { padding: 8px 12px 0; }
             .kepala { padding: 8px 14px; border-radius: 16px; flex-wrap: nowrap; }
             .identitas { min-width: 0; }
