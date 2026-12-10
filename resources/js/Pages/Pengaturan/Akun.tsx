@@ -1,6 +1,8 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
+import { PencilIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -211,15 +213,14 @@ export default function Akun() {
                                         {item.aktif ? 'Aktif' : 'Nonaktif'}
                                     </Badge>
                                 </TableCell>
-                                <TableCell className="text-right">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => bukaUbah(item)}
-                                    >
-                                        Ubah
-                                    </Button>
+                                <TableCell>
+                                    <AksiBaris>
+                                        <TombolAksiBaris
+                                            label={`Ubah akun ${item.name}`}
+                                            ikon={PencilIcon}
+                                            onClick={() => bukaUbah(item)}
+                                        />
+                                    </AksiBaris>
                                 </TableCell>
                             </TableRow>
                         ))}
