@@ -55,6 +55,34 @@ interface DataForm {
     hapus_foto: boolean;
 }
 
+/*
+ * Kategori yang jumlahnya terkunci 1 di UI: elektronik dan
+ * kendaraan satu data satu barang (server juga menolak jumlah
+ * selain 1), tanah satu bidang dan bangunan satu gedung per
+ * data. Peralatan massal dan lainnya boleh jumlah banyak.
+ */
+const KATEGORI_JUMLAH_TERKUNCI = [
+    'elektronik',
+    'kendaraan',
+    'tanah',
+    'bangunan',
+];
+
+function petunjukJumlah(kategori: string): string {
+    switch (kategori) {
+        case 'tanah':
+            return 'Terkunci 1: satu bidang tanah per data, satuan bidang. Bidang lain dicatat sebagai data tersendiri berkode sendiri.';
+        case 'bangunan':
+            return 'Terkunci 1: satu gedung atau bangunan per data, satuan unit. Bangunan lain dicatat sebagai data tersendiri berkode sendiri.';
+        case 'peralatan':
+            return 'Barang massal semerk (kursi, meja, lemari biasa) boleh jumlah banyak dalam satu data; nilai perolehan adalah total semua unitnya.';
+        case 'lainnya':
+            return 'Satu data satu barang berkode sendiri, kecuali barang massal semerk tanpa nomor seri boleh jumlah banyak dalam satu data.';
+        default:
+            return 'Terkunci 1: satu data satu barang, tiap barang kode inventaris sendiri.';
+    }
+}
+
 const KELAS_TEXTAREA =
     'w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-60 md:text-sm dark:bg-input/30';
 
@@ -142,10 +170,11 @@ export default function Form() {
                 </h1>
                 <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
                     Catat aset milik desa beserta kondisi dan nilai
-                    perolehannya. Elektronik dan kendaraan satu data
-                    satu barang berkode sendiri; barang massal seperti
-                    kursi atau meja boleh satu data dengan jumlah. Data ini hanya untuk petugas panel dan
-                    tidak tampil di website publik.
+                    perolehannya. Elektronik, kendaraan, tanah, dan
+                    bangunan satu data satu barang atau bidang berkode
+                    sendiri; barang massal seperti kursi atau meja boleh
+                    satu data dengan jumlah. Data ini hanya untuk
+                    petugas panel dan tidak tampil di website publik.
                 </p>
             </div>
 
@@ -213,8 +242,9 @@ export default function Form() {
                                 onChange={(e) => {
                                     form.setData('kategori', e.target.value);
                                     if (
-                                        e.target.value === 'elektronik' ||
-                                        e.target.value === 'kendaraan'
+                                        KATEGORI_JUMLAH_TERKUNCI.includes(
+                                            e.target.value,
+                                        )
                                     ) {
                                         form.setData('jumlah', '1');
                                     }
@@ -255,12 +285,7 @@ export default function Form() {
                         <Kolom
                             id="jumlah"
                             label="Jumlah"
-                            bantuan={
-                                form.data.kategori === 'elektronik' ||
-                                form.data.kategori === 'kendaraan'
-                                    ? 'Terkunci 1: satu data satu barang, tiap barang kode inventaris sendiri.'
-                                    : 'Barang massal semerk (kursi, meja) boleh jumlah banyak dalam satu data.'
-                            }
+                            bantuan={petunjukJumlah(form.data.kategori)}
                             galat={galat.jumlah}
                         >
                             <Input
@@ -270,10 +295,9 @@ export default function Form() {
                                 min={1}
                                 step={1}
                                 value={form.data.jumlah}
-                                disabled={
-                                    form.data.kategori === 'elektronik' ||
-                                    form.data.kategori === 'kendaraan'
-                                }
+                                disabled={KATEGORI_JUMLAH_TERKUNCI.includes(
+                                    form.data.kategori,
+                                )}
                                 aria-invalid={Boolean(galat.jumlah)}
                                 aria-describedby={
                                     galat.jumlah ? 'galat-jumlah' : undefined
@@ -286,7 +310,13 @@ export default function Form() {
                         <Kolom
                             id="satuan"
                             label="Satuan"
-                            bantuan="Misalnya unit, bidang, atau set."
+                            bantuan={
+                                form.data.kategori === 'tanah'
+                                    ? 'Untuk tanah gunakan satuan bidang.'
+                                    : form.data.kategori === 'bangunan'
+                                      ? 'Untuk bangunan gunakan satuan unit.'
+                                      : 'Misalnya unit, bidang, atau set.'
+                            }
                             galat={galat.satuan}
                         >
                             <Input
@@ -432,12 +462,7 @@ export default function Form() {
                                     role="status"
                                     className="mt-1 text-sm text-muted-foreground"
                                 >
-                                    Pratinjau: {formatRupiah(pratinjauPerUnit)}{' '}
-                                    per {form.data.satuan || 'unit'} ×{' '}
-                                    {jumlahAngka} {form.data.satuan || 'unit'}{' '}
-                                    = total {formatRupiah(nilaiAngka)}. Bila
-                                    yang Anda ketahui harga satuannya, kalikan
-                                    dulu dengan jumlah sebelum diisi di sini.
+                                    {`Pratinjau: ${formatRupiah(pratinjauPerUnit)} per ${form.data.satuan || 'unit'} × ${jumlahAngka} ${form.data.satuan || 'unit'} = total ${formatRupiah(nilaiAngka)}. Bila yang Anda ketahui harga satuannya, kalikan dulu dengan jumlah sebelum diisi di sini.`}
                                 </p>
                             )}
                         </Kolom>
