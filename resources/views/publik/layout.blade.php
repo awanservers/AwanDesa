@@ -31,11 +31,12 @@
         'pengumuman' => ['Pengumuman', route('publik.pengumuman')],
         'statistik' => ['Statistik', route('publik.statistik')],
         'kontak' => ['Kontak', route('publik.kontak')],
+        'pengaduan' => ['Pengaduan', route('publik.pengaduan')],
     ];
     // Navigasi bawah HP ala aplikasi (v0.3.2): empat menu utama
     // plus Lainnya; sisanya masuk lembar Lainnya.
     $navBawah = ['beranda', 'artikel', 'agenda', 'pengumuman'];
-    $navLainnya = ['profil', 'galeri', 'statistik', 'kontak'];
+    $navLainnya = ['profil', 'galeri', 'statistik', 'kontak', 'pengaduan'];
     $lainnyaAktif = in_array($halaman_aktif, $navLainnya, true);
     $ikonBawah = [
         'beranda' => '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
@@ -247,6 +248,9 @@
             .lembar-lainnya a[aria-current="page"] {
                 background: var(--aksen); color: #ffffff;
             }
+            /* Lima tujuan: yang terakhir (Pengaduan) melebar penuh
+               agar grid tidak menyisakan lubang separuh. */
+            .lembar-lainnya li:last-child { grid-column: span 2; }
         }
 
         /* Galeri modern bersama beranda dan halaman galeri: grid
@@ -561,6 +565,7 @@
                     <li><a href="{{ route('publik.pengumuman') }}">Pengumuman resmi</a></li>
                     <li><a href="{{ route('publik.agenda') }}">Agenda kegiatan</a></li>
                     <li><a href="{{ route('publik.kontak') }}">Kontak dan jam layanan</a></li>
+                    <li><a href="{{ route('publik.pengaduan') }}">Pengaduan warga</a></li>
                 </ul>
             </nav>
             <div class="kaki-kontak">

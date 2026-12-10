@@ -159,14 +159,16 @@ class FotoPenduduk
     }
 
     /**
-     * Hapus foto privat (penduduk/perangkat) dari kedua disk.
-     * Path di luar kedua direktori itu — termasuk traversal seperti
+     * Hapus foto privat (penduduk/perangkat/pengaduan) dari kedua
+     * disk. Path di luar direktori itu — termasuk traversal seperti
      * perangkat/foto/../../penduduk/foto/... dari data rusak atau
      * hasil import — tidak pernah dihapus lewat jalur ini.
      */
     public static function hapus(?string $path): void
     {
-        if (! PathFoto::sah($path, ['penduduk/foto/', 'perangkat/foto/'])) {
+        if (! PathFoto::sah($path, [
+            'penduduk/foto/', 'perangkat/foto/', 'pengaduan/foto/',
+        ])) {
             return;
         }
         Storage::disk('privat')->delete($path);

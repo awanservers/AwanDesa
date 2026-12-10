@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\TurnstileService;
 use App\Support\AlamatPanelLama;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,9 +14,15 @@ use Inertia\Response;
 
 class LoginController extends Controller
 {
+    public function __construct(private TurnstileService $turnstile) {}
+
     public function create(): Response
     {
-        return Inertia::render('Auth/Login');
+        return Inertia::render('Auth/Login', [
+            // Site key publik untuk widget; null berarti captcha
+            // nonaktif. Secret tidak pernah dikirim ke frontend.
+            'turnstile_site_key' => $this->turnstile->siteKey(),
+        ]);
     }
 
     /**
@@ -27,10 +34,25 @@ class LoginController extends Controller
         $validated = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
+            // Token widget Turnstile; wajib hanya bila captcha aktif,
+            // dicek service di bawah (nonaktif = diabaikan).
+            'cf-turnstile-response' => ['nullable', 'string', 'max:2048'],
         ], [
             'username.required' => 'Username wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
+
+        // Captcha dicek sebelum kata sandi agar percobaan otomatis
+        // tidak menguji kredensial; throttle rute tetap berlaku.
+        $galatCaptcha = $this->turnstile->periksa(
+            $validated['cf-turnstile-response'] ?? null,
+            $request->ip(),
+        );
+        if ($galatCaptcha !== null) {
+            throw ValidationException::withMessages([
+                'cf-turnstile-response' => $galatCaptcha,
+            ]);
+        }
 
         $berhasil = Auth::attempt([
             'username' => $validated['username'],

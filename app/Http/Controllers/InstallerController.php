@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TurnstileService;
 use App\Support\Installer;
 use App\Support\InstallerGagalException;
 use App\Support\ServerCheck;
@@ -28,6 +29,7 @@ class InstallerController extends Controller
     public function __construct(
         private Installer $installer,
         private ServerCheck $serverCheck,
+        private TurnstileService $turnstile,
     ) {}
 
     public function index(Request $request): View|Response
@@ -46,7 +48,7 @@ class InstallerController extends Controller
         if ($errors !== null) {
             $panelAwal = match (true) {
                 $errors->hasAny(['db_host', 'db_port', 'db_nama', 'db_username', 'db_password', 'app_url']) => 2,
-                $errors->hasAny(['nama_desa', 'kecamatan', 'kabupaten', 'provinsi', 'kode_wilayah', 'alamat', 'telepon', 'email_desa', 'website', 'nama_kepala_desa']) => 3,
+                $errors->hasAny(['nama_desa', 'kecamatan', 'kabupaten', 'provinsi', 'kode_wilayah', 'alamat', 'telepon', 'email_desa', 'website', 'nama_kepala_desa', 'turnstile_site_key', 'turnstile_secret_key']) => 3,
                 $errors->hasAny(['admin_nama', 'admin_username', 'admin_password']) => 4,
                 default => 1,
             };
@@ -118,6 +120,28 @@ class InstallerController extends Controller
             ]);
         }
 
+        // Pasangan kunci Turnstile diperiksa ke Cloudflare sebelum
+        // disimpan (token dummy siteverify): secret salah ketik
+        // ditolak agar admin tidak terkunci captcha sejak pemasangan
+        // pertama. Bila Cloudflare tidak terjangkau, pemasangan
+        // lanjut tanpa captcha (kunci belum terperiksa tidak
+        // diaktifkan) dan halaman selesai memberi peringatan.
+        $peringatanCaptcha = null;
+        $secretTurnstile = trim((string) ($validated['turnstile_secret_key'] ?? ''));
+        if ($secretTurnstile !== '') {
+            $hasil = $this->turnstile->periksaSecretKunci($secretTurnstile);
+            if ($hasil === TurnstileService::KUNCI_TIDAK_VALID) {
+                return back()->withInput($this->inputAman($request))->withErrors([
+                    'turnstile_secret_key' => 'Secret key Turnstile tidak valid menurut Cloudflare. Periksa kembali secret key dari dashboard Cloudflare Turnstile (jangan tertukar dengan site key), lalu coba lagi. Kosongkan kedua kunci untuk memasang tanpa captcha.',
+                ]);
+            }
+            if ($hasil === TurnstileService::KUNCI_TIDAK_TERJANGKAU) {
+                $validated['turnstile_site_key'] = null;
+                $validated['turnstile_secret_key'] = null;
+                $peringatanCaptcha = 'Captcha Turnstile tidak diaktifkan karena server tidak dapat menghubungi Cloudflare untuk memeriksa kuncinya. Pemasangan tetap selesai tanpa captcha; isi site key dan secret key nanti di menu Pengaturan Desa setelah masuk.';
+            }
+        }
+
         try {
             $this->installer->pasang($validated, $validated['app_url']);
         } catch (InstallerGagalException $e) {
@@ -129,6 +153,7 @@ class InstallerController extends Controller
         return view('installer.selesai', [
             'username' => $validated['admin_username'],
             'namaDesa' => $validated['nama_desa'],
+            'peringatanCaptcha' => $peringatanCaptcha,
         ]);
     }
 
@@ -223,6 +248,17 @@ class InstallerController extends Controller
             'email_desa' => ['nullable', 'email', 'max:100'],
             'website' => ['nullable', 'url', 'max:255'],
             'nama_kepala_desa' => ['nullable', 'string', 'max:100'],
+            // Captcha Turnstile opsional berpasangan: kosongkan
+            // keduanya untuk memasang tanpa captcha; dapat diisi
+            // kapan saja nanti di Pengaturan Desa.
+            'turnstile_site_key' => [
+                'nullable', 'string', 'max:255',
+                'required_with:turnstile_secret_key',
+            ],
+            'turnstile_secret_key' => [
+                'nullable', 'string', 'max:255',
+                'required_with:turnstile_site_key',
+            ],
             'admin_nama' => ['required', 'string', 'max:100'],
             // Regex username sama dengan pengelolaan akun (Task 4).
             'admin_username' => [
@@ -239,6 +275,8 @@ class InstallerController extends Controller
             'provinsi.required' => 'Provinsi wajib diisi.',
             'email_desa.email' => 'Format email desa tidak valid.',
             'website.url' => 'Format website desa tidak valid (awali dengan https://).',
+            'turnstile_site_key.required_with' => 'Site key Turnstile wajib diisi bila secret key diisi. Kosongkan keduanya untuk tanpa captcha.',
+            'turnstile_secret_key.required_with' => 'Secret key Turnstile wajib diisi bila site key diisi. Kosongkan keduanya untuk tanpa captcha.',
             'admin_nama.required' => 'Nama admin wajib diisi.',
             'admin_username.required' => 'Username admin wajib diisi.',
             'admin_username.regex' => 'Username hanya boleh huruf kecil, angka, titik, garis bawah, dan tanda hubung.',
@@ -256,6 +294,7 @@ class InstallerController extends Controller
     {
         return $request->except([
             'db_password',
+            'turnstile_secret_key',
             'admin_password',
             'admin_password_confirmation',
         ]);

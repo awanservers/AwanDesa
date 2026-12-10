@@ -1,20 +1,42 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
+import Turnstile from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout';
 import type { PropsBersama } from '@/types';
 
+interface LoginProps {
+    turnstile_site_key: string | null;
+    [key: string]: unknown;
+}
+
 export default function Login() {
-    const { flash } = usePage<PropsBersama>().props;
-    const form = useForm({ username: '', password: '', remember: false });
+    const { flash, turnstile_site_key } =
+        usePage<PropsBersama & LoginProps>().props;
+    const form = useForm({
+        username: '',
+        password: '',
+        remember: false,
+        'cf-turnstile-response': '',
+    });
+    // Token Turnstile sekali pakai: widget dipasang ulang setelah
+    // kiriman ditolak agar token baru dibuat.
+    const [kunciCaptcha, setKunciCaptcha] = useState(0);
+    const galatCaptcha = (
+        form.errors as Partial<Record<string, string>>
+    )['cf-turnstile-response'];
 
     function kirim(event: FormEvent) {
         event.preventDefault();
         form.post('/login', {
             onFinish: () => form.reset('password'),
+            onError: () => {
+                form.setData('cf-turnstile-response', '');
+                setKunciCaptcha((nilai) => nilai + 1);
+            },
         });
     }
 
@@ -88,6 +110,27 @@ export default function Login() {
                         </p>
                     )}
                 </div>
+
+                {turnstile_site_key && (
+                    <div className="flex flex-col gap-2">
+                        <Turnstile
+                            key={kunciCaptcha}
+                            siteKey={turnstile_site_key}
+                            aksi="login"
+                            onToken={(token) =>
+                                form.setData('cf-turnstile-response', token)
+                            }
+                        />
+                        {galatCaptcha && (
+                            <p
+                                role="alert"
+                                className="text-sm text-destructive"
+                            >
+                                {galatCaptcha}
+                            </p>
+                        )}
+                    </div>
+                )}
 
                 <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input

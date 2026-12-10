@@ -6,6 +6,7 @@ use App\Models\Dusun;
 use App\Models\KategoriReferensi;
 use App\Models\Keluarga;
 use App\Models\Penduduk;
+use App\Models\Pengaduan;
 use App\Models\PeristiwaPenduduk;
 use App\Models\Rt;
 use App\Models\Rw;
@@ -103,6 +104,45 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('verifikasi', fn (Request $request): array => [
             Limit::perMinute(30)->by('verifikasi|'.$request->ip()),
         ]);
+
+        // Form pengaduan publik: batas per IP dan per nomor HP
+        // ternormalisasi (varian 08/+62 nomor yang sama berbagi
+        // batas; nomor di-hash agar tidak tersimpan mentah di
+        // kunci cache). Cukup longgar untuk warga yang salah ketik
+        // beberapa kali, cukup ketat menahan banjir spam. Ditolak
+        // dengan kembali ke form + pesan Indonesia, bukan 429
+        // mentah, agar warga tahu harus menunggu.
+        RateLimiter::for('pengaduan', function (Request $request): array {
+            $hp = Pengaduan::normalisasiHp(
+                is_string($request->input('hp')) ? $request->input('hp') : null
+            );
+            // HP tidak valid tidak masuk ember per-HP (warga yang
+            // salah ketik tidak terkunci); percobaannya tetap
+            // dihitung batas per IP.
+            $kunciHp = $hp !== null
+                ? 'pengaduan-hp|'.hash('sha256', $hp)
+                : null;
+            $tolak = fn (Request $permintaan) => redirect()
+                ->back(302, [], route('publik.pengaduan'))
+                ->withInput($permintaan->except([
+                    'foto', 'cf-turnstile-response', 'alamat_web',
+                ]))
+                ->withErrors([
+                    'pengaduan' => 'Terlalu banyak pengaduan terkirim '
+                        .'dalam waktu singkat. Tunggu beberapa saat, '
+                        .'lalu coba lagi.',
+                ]);
+
+            $batas = [
+                Limit::perHour(15)->by('pengaduan-ip|'.$request->ip())
+                    ->response($tolak),
+            ];
+            if ($kunciHp !== null) {
+                $batas[] = Limit::perHour(5)->by($kunciHp)->response($tolak);
+            }
+
+            return $batas;
+        });
 
         RateLimiter::for('pemulihan', fn (Request $request): array => [
             Limit::perMinute(5)->by('pemulihan|'.$request->ip()),

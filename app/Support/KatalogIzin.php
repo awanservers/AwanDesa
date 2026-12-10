@@ -87,6 +87,16 @@ class KatalogIzin
                 'hapus' => 'Hapus',
             ],
         ],
+        // Modul pengaduan warga (v0.4.0): pengaduan masuk dari form
+        // publik dan tidak dihapus dari panel, jadi hanya lihat
+        // (daftar/detail data pengadu) dan ubah (status/catatan).
+        'pengaduan' => [
+            'label' => 'Pengaduan Warga',
+            'aksi' => [
+                'lihat' => 'Lihat',
+                'ubah' => 'Ubah',
+            ],
+        ],
         'pengaturan' => [
             'label' => 'Pengaturan Desa',
             'aksi' => [
@@ -146,6 +156,7 @@ class KatalogIzin
         'operator-kependudukan' => 'Operator Kependudukan',
         'operator-surat' => 'Operator Surat',
         'operator-website' => 'Operator Website',
+        'operator-pengaduan' => 'Operator Pengaduan',
     ];
 
     /**
@@ -178,6 +189,14 @@ class KatalogIzin
             'konten.lihat', 'konten.tambah', 'konten.ubah',
             'statistik.lihat',
             'pengaturan.lihat',
+        ],
+        // Paket operator pengaduan warga (v0.4.0). Peran baru,
+        // sengaja tidak dititipkan ke paket peran lama: data
+        // pengadu (nama/HP) sensitif, jadi akses hanya untuk akun
+        // yang memang diberi peran ini oleh admin sesudah update,
+        // bukan otomatis untuk pemegang peran lama.
+        'operator-pengaduan' => [
+            'pengaduan.lihat', 'pengaduan.ubah',
         ],
     ];
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\PengaturanDesaFactory;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -48,6 +49,8 @@ class PengaturanDesa extends Model
         'logo_path',
         'nama_kepala_desa',
         'sambutan_kepala_desa',
+        'turnstile_site_key',
+        'turnstile_secret_key',
         'foto_sampul_beranda_path',
         'terpasang_at',
         'versi_terpasang',
@@ -110,6 +113,46 @@ class PengaturanDesa extends Model
         return 'Ds-'.($gabung !== '' ? $gabung : 'Desa');
     }
 
+    /** Secret Turnstile tidak pernah ikut serialisasi model. */
+    protected $hidden = [
+        'turnstile_secret_key',
+    ];
+
+    /** Captcha aktif hanya bila site key dan secret key sama-sama terisi. */
+    public function turnstileAktif(): bool
+    {
+        return filled(trim((string) $this->turnstile_site_key))
+            && $this->turnstileSecretTerisi();
+    }
+
+    /** Apakah secret tersimpan (tanpa mendekripsinya). */
+    public function turnstileSecretTerisi(): bool
+    {
+        $mentah = $this->attributes['turnstile_secret_key'] ?? null;
+
+        return is_string($mentah) && trim($mentah) !== '';
+    }
+
+    /**
+     * Secret Turnstile terdekripsi, atau null bila kosong/tidak dapat
+     * didekripsi (mis. APP_KEY berganti setelah restore). Pemanggil
+     * wajib fail-closed pada null saat captcha aktif, bukan meledak.
+     */
+    public function turnstileSecret(): ?string
+    {
+        if (! $this->turnstileSecretTerisi()) {
+            return null;
+        }
+
+        try {
+            $secret = $this->turnstile_secret_key;
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return is_string($secret) && trim($secret) !== '' ? trim($secret) : null;
+    }
+
     /**
      * @return array<string, string>
      */
@@ -118,6 +161,9 @@ class PengaturanDesa extends Model
         return [
             'terpasang_at' => 'datetime',
             'versi' => 'integer',
+            // Terenkripsi APP_KEY saat disimpan; tidak pernah dikirim
+            // ke frontend (lihat $hidden dan controller pengaturan).
+            'turnstile_secret_key' => 'encrypted',
         ];
     }
 }

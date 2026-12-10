@@ -274,6 +274,18 @@
                     <input id="website" name="website" type="url" value="{{ old('website') }}" placeholder="https://">
                     @error('website') <p class="salah">{{ $message }}</p> @enderror
                 </div>
+                <div>
+                    <label for="turnstile_site_key">Site key captcha Turnstile <span class="opsional">(opsional)</span></label>
+                    <input id="turnstile_site_key" name="turnstile_site_key" value="{{ old('turnstile_site_key') }}" autocomplete="off">
+                    <p class="bantuan">Dari dashboard Cloudflare Turnstile. Kosongkan site key dan secret key untuk tanpa captcha; dapat diisi nanti di Pengaturan Desa.</p>
+                    @error('turnstile_site_key') <p class="salah">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="turnstile_secret_key">Secret key captcha Turnstile <span class="opsional">(opsional)</span></label>
+                    <input id="turnstile_secret_key" name="turnstile_secret_key" type="password" autocomplete="new-password">
+                    <p class="bantuan">Tersimpan terenkripsi dan tidak pernah ditampilkan kembali.</p>
+                    @error('turnstile_secret_key') <p class="salah">{{ $message }}</p> @enderror
+                </div>
             </div>
             <div class="tombol-baris">
                 <button type="button" data-kembali="2">Kembali</button>

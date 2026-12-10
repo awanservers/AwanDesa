@@ -1,7 +1,7 @@
 # Panduan Instalasi AwanDesa di cPanel / DirectAdmin
 
 AwanDesa dipasang dari satu berkas zip rilis, misalnya
-`AwanDesa-v0.3.8.zip`. Server tidak memerlukan Node, Composer, atau
+`AwanDesa-v0.4.0.zip`. Server tidak memerlukan Node, Composer, atau
 queue worker. Semua kebutuhan aplikasi sudah ada di dalam zip.
 
 Waktu pemasangan sekitar 15 menit bila database dan domain sudah
@@ -43,7 +43,7 @@ aplikasi lain.
 1. Buka **File Manager**, masuk ke folder `public_html` domain yang
    akan dipakai. Untuk subdomain, masuk ke folder document root
    subdomain tersebut.
-2. Unggah `AwanDesa-v0.3.8.zip`, lalu ekstrak di folder itu
+2. Unggah `AwanDesa-v0.4.0.zip`, lalu ekstrak di folder itu
    (klik kanan, **Extract**). Setelah ekstrak, folder berisi antara
    lain `app`, `public`, `storage`, `vendor`, dan `.htaccess`.
    Hapus berkas zip setelah ekstrak selesai.
@@ -127,6 +127,18 @@ Buka `https://domain-desa.example/install` dan ikuti lima langkah:
 5. **Akun admin pertama**: nama tampil, username, dan kata sandi
    minimal 10 karakter. Simpan kata sandi ini di tempat aman;
    akun ini memegang seluruh akses.
+6. **Captcha Turnstile (opsional)**: site key dan secret key
+   Cloudflare Turnstile boleh dikosongkan; login dan form
+   pengaduan warga berjalan tanpa captcha. Bila diisi keduanya,
+   kotak captcha tampil di halaman login dan form pengaduan.
+   Kunci dapat diisi, diganti, atau dikosongkan kapan saja nanti
+   di menu Pengaturan Desa, jadi kosongkan saja bila belum punya.
+   Kunci yang diisi diperiksa dulu ke Cloudflare sebelum
+   pemasangan jalan: secret key yang tidak valid ditolak dengan
+   pesan yang jelas (periksa, atau kosongkan kedua kunci), dan
+   bila server tidak dapat menghubungi Cloudflare, pemasangan
+   tetap selesai tanpa captcha dengan peringatan di halaman
+   selesai — isi kuncinya nanti di menu Pengaturan Desa.
 
 Saat tombol pasang ditekan, installer membuat berkas `.env`,
 menjalankan migrasi database, mengisi peran dan izin bawaan,
@@ -162,7 +174,7 @@ halaman masuk di `/login`:
    lewat `https://domain-desa.example/login` dengan akun admin;
    panel operator di `https://domain-desa.example/admin` harus
    tampil (Beranda/Dashboard), dan nomor versi aplikasi terlihat
-   di bagian bawah menu samping, misalnya "AwanDesa versi 0.3.8".
+   di bagian bawah menu samping, misalnya "AwanDesa versi 0.4.0".
 2. Buka menu **Wilayah** dan buat dusun pertama, atau buka
    **Penduduk**, lalu **Import**, unduh template Excel resmi, dan
    coba import data contoh dari template tersebut.
@@ -178,7 +190,10 @@ halaman masuk di `/login`:
    tampilannya di alamat publik. Artikel, galeri, agenda, dan
    pengumuman dikelola dari menu yang sama; cara pakainya ada
    pada panduan operator bagian website publik.
-6. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
+6. Buka alamat publik `https://domain-desa.example/pengaduan`
+   dan pastikan form pengaduan warga tampil; menu **Pengaduan**
+   di panel menampung kirimannya dan tidak tampil publik.
+7. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
    backup, unduh berkasnya, dan simpan di luar server. Lakukan ini
    sebelum data warga asli dimasukkan.
 
@@ -186,7 +201,9 @@ halaman masuk di `/login`:
 
 - Buat akun terpisah untuk tiap operator di menu **Akun Pengguna**
   dengan peran secukupnya, misalnya **Operator Website** untuk
-  pengelola menu Konten website publik. Jangan berbagi akun admin.
+  pengelola menu Konten website publik dan **Operator
+  Pengaduan** untuk petugas yang menangani pengaduan warga.
+  Jangan berbagi akun admin.
 - Ingatkan operator bahwa alamat utama domain adalah website
   publik; pekerjaan data dilakukan di panel `/admin` setelah
   masuk lewat `/login`.

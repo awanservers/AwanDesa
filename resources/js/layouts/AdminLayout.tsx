@@ -9,6 +9,7 @@ import {
     LandmarkIcon,
     LogOutIcon,
     MapPinIcon,
+    MessageSquareWarningIcon,
     MoonIcon,
     NewspaperIcon,
     PackageOpenIcon,
@@ -42,6 +43,25 @@ interface ItemMenu {
     labelPendek?: string;
     /** Menu utama navigasi bawah HP; sisanya masuk lembar Lainnya. */
     utama?: boolean;
+    /** Angka badge menu (mis. pengaduan baru); kosong/0 tidak tampil. */
+    badge?: number;
+    /** Keterangan badge untuk pembaca layar, mis. "3 pengaduan baru". */
+    badgeLabel?: string;
+}
+
+/** Badge angka menu: hitungan nyata dari server, bukan hiasan. */
+function BadgeMenu({ item }: { item: ItemMenu }) {
+    if (!item.badge) {
+        return null;
+    }
+    return (
+        <span
+            aria-label={item.badgeLabel}
+            className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-sidebar-primary px-1.5 py-0.5 text-xs font-bold text-sidebar-primary-foreground tabular-nums"
+        >
+            {item.badge > 99 ? '99+' : item.badge}
+        </span>
+    );
 }
 
 function itemAktif(item: ItemMenu, url: string): boolean {
@@ -56,7 +76,7 @@ const menuDasar: ItemMenu[] = [
 
 /** Menu hanya rute nyata, tampil sesuai izin pengguna. */
 function useMenu() {
-    const { auth } = usePage<PropsBersama>().props;
+    const { auth, pengaduan_baru } = usePage<PropsBersama>().props;
     const izin = auth?.user?.izin ?? [];
     const menu: ItemMenu[] = [...menuDasar];
     if (izin.includes('penduduk.lihat')) {
@@ -106,6 +126,18 @@ function useMenu() {
             ikon: NewspaperIcon,
             aktifPrefix: '/admin/konten',
             utama: true,
+        });
+    }
+    // Pengaduan warga: menu berizin pengaduan.lihat dengan badge
+    // jumlah baru. Di HP masuk lembar Lainnya (bukan menu utama
+    // bawah), badge tetap terlihat di tombol Lainnya.
+    if (izin.includes('pengaduan.lihat')) {
+        menu.push({
+            label: 'Pengaduan',
+            href: '/admin/pengaduan',
+            ikon: MessageSquareWarningIcon,
+            badge: pengaduan_baru ?? 0,
+            badgeLabel: `${pengaduan_baru ?? 0} pengaduan baru`,
         });
     }
     if (izin.includes('statistik.lihat')) {
@@ -244,6 +276,7 @@ function Navigasi({ onPindah }: { onPindah?: () => void }) {
                                     aria-hidden="true"
                                 />
                                 {item.label}
+                                <BadgeMenu item={item} />
                             </Link>
                         </li>
                     );
@@ -265,6 +298,12 @@ function NavigasiBawah() {
     const utama = menu.filter((item) => item.utama);
     const lainnya = menu.filter((item) => !item.utama);
     const lainnyaAktif = lainnya.some((item) => itemAktif(item, url));
+    // Badge menu di lembar Lainnya (mis. pengaduan baru) ikut
+    // terlihat di tombol Lainnya agar tidak terlewat di HP.
+    const badgeLainnya = lainnya.reduce(
+        (total, item) => total + (item.badge ?? 0),
+        0,
+    );
     const [lembarTerbuka, setLembarTerbuka] = useState(false);
 
     useEffect(() => {
@@ -353,6 +392,7 @@ function NavigasiBawah() {
                                                         aria-hidden="true"
                                                     />
                                                     {item.label}
+                                                    <BadgeMenu item={item} />
                                                 </Link>
                                             </li>
                                         );
@@ -420,16 +460,33 @@ function NavigasiBawah() {
                                     ? 'page'
                                     : undefined
                             }
+                            aria-label={
+                                badgeLainnya > 0
+                                    ? `Lainnya, ${badgeLainnya} pengaduan baru`
+                                    : undefined
+                            }
                             className={kelasItem(lainnyaAktif || lembarTerbuka)}
                         >
-                            <EllipsisIcon
-                                className={cn(
-                                    'size-5 shrink-0',
-                                    (lainnyaAktif || lembarTerbuka) &&
-                                        'text-sidebar-primary',
+                            <span className="relative">
+                                <EllipsisIcon
+                                    className={cn(
+                                        'size-5 shrink-0',
+                                        (lainnyaAktif || lembarTerbuka) &&
+                                            'text-sidebar-primary',
+                                    )}
+                                    aria-hidden="true"
+                                />
+                                {badgeLainnya > 0 && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute -top-2 -right-4 inline-flex min-w-5 items-center justify-center rounded-full bg-sidebar-primary px-1 py-px text-[10px] leading-tight font-bold text-sidebar-primary-foreground tabular-nums"
+                                    >
+                                        {badgeLainnya > 99
+                                            ? '99+'
+                                            : badgeLainnya}
+                                    </span>
                                 )}
-                                aria-hidden="true"
-                            />
+                            </span>
                             Lainnya
                         </button>
                     </li>

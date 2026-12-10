@@ -24,6 +24,7 @@ class SeoPublik
         'pengumuman' => ['Pengumuman', 'publik.pengumuman'],
         'statistik' => ['Statistik', 'publik.statistik'],
         'kontak' => ['Kontak', 'publik.kontak'],
+        'pengaduan' => ['Pengaduan', 'publik.pengaduan'],
     ];
 
     /**

@@ -18,7 +18,7 @@ class SitemapController extends Controller
     private const HALAMAN_TETAP = [
         'publik.beranda', 'publik.profil', 'publik.artikel',
         'publik.galeri', 'publik.agenda', 'publik.pengumuman',
-        'publik.statistik', 'publik.kontak',
+        'publik.statistik', 'publik.kontak', 'publik.pengaduan',
     ];
 
     public function __invoke(): Response

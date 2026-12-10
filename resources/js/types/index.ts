@@ -18,6 +18,8 @@ export interface PropsBersama {
     flash: {
         status: string | null;
     };
+    /** Jumlah pengaduan baru untuk badge menu; null tanpa izin lihat. */
+    pengaduan_baru: number | null;
     versi_app: string;
     [key: string]: unknown;
 }

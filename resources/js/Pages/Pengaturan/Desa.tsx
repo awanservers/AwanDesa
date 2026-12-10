@@ -26,6 +26,8 @@ interface Pengaturan {
     kode_pos: string | null;
     kode_desa_singkat: string | null;
     pola_nomor_surat: string | null;
+    turnstile_site_key: string | null;
+    turnstile_secret_terisi: boolean;
     logo_url: string | null;
     versi: number;
 }
@@ -53,6 +55,11 @@ type KolomTeks =
     | 'pola_nomor_surat';
 
 interface DataForm extends Record<KolomTeks, string> {
+    // Captcha Turnstile di luar BIDANG agar secret tidak pernah masuk
+    // draf localStorage. Secret selalu mulai kosong: kosong berarti
+    // tidak diubah, site key dikosongkan berarti captcha dimatikan.
+    turnstile_site_key: string;
+    turnstile_secret_key: string;
     logo: File | null;
     hapus_logo: boolean;
     versi_dasar: number;
@@ -128,6 +135,8 @@ function dataAwal(pengaturan: Pengaturan): DataForm {
         kode_pos: pengaturan.kode_pos ?? '',
         kode_desa_singkat: pengaturan.kode_desa_singkat ?? '',
         pola_nomor_surat: pengaturan.pola_nomor_surat ?? '',
+        turnstile_site_key: pengaturan.turnstile_site_key ?? '',
+        turnstile_secret_key: '',
         logo: null,
         hapus_logo: false,
         versi_dasar: pengaturan.versi,
@@ -284,6 +293,7 @@ export default function Desa() {
                     ...sebelum,
                     logo: null,
                     hapus_logo: false,
+                    turnstile_secret_key: '',
                 }));
                 setKunciLogo((nilai) => nilai + 1);
                 toast.success('Pengaturan desa berhasil disimpan.');
@@ -384,6 +394,100 @@ export default function Desa() {
                                 </div>
                             ))}
                         </div>
+
+                        <fieldset className="flex flex-col gap-4 rounded-lg border border-border p-4">
+                            <legend className="px-1 font-semibold">
+                                Captcha Turnstile (opsional)
+                            </legend>
+                            <p className="text-sm text-muted-foreground">
+                                Bila site key dan secret key terisi, halaman
+                                login dan form pengaduan memakai captcha
+                                Cloudflare Turnstile. Kosongkan site key
+                                untuk mematikan captcha. Secret tersimpan
+                                tidak pernah ditampilkan kembali; biarkan
+                                kosong bila tidak diubah.
+                            </p>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="flex flex-col gap-2">
+                                    <Label htmlFor="turnstile_site_key">
+                                        Site key (opsional)
+                                    </Label>
+                                    <Input
+                                        id="turnstile_site_key"
+                                        autoComplete="off"
+                                        value={form.data.turnstile_site_key}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'turnstile_site_key',
+                                                e.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            galat.turnstile_site_key,
+                                        )}
+                                        aria-describedby={
+                                            galat.turnstile_site_key
+                                                ? 'galat-turnstile_site_key'
+                                                : undefined
+                                        }
+                                    />
+                                    {galat.turnstile_site_key && (
+                                        <p
+                                            id="galat-turnstile_site_key"
+                                            role="alert"
+                                            className="text-sm text-destructive"
+                                        >
+                                            {galat.turnstile_site_key}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <Label htmlFor="turnstile_secret_key">
+                                        Secret key (opsional)
+                                    </Label>
+                                    <Input
+                                        id="turnstile_secret_key"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        placeholder={
+                                            pengaturan.turnstile_secret_terisi
+                                                ? 'Sudah terisi, kosongkan bila tidak diubah'
+                                                : 'Belum terisi'
+                                        }
+                                        value={form.data.turnstile_secret_key}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'turnstile_secret_key',
+                                                e.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            galat.turnstile_secret_key,
+                                        )}
+                                        aria-describedby={
+                                            galat.turnstile_secret_key
+                                                ? 'galat-turnstile_secret_key'
+                                                : undefined
+                                        }
+                                    />
+                                    {galat.turnstile_secret_key && (
+                                        <p
+                                            id="galat-turnstile_secret_key"
+                                            role="alert"
+                                            className="text-sm text-destructive"
+                                        >
+                                            {galat.turnstile_secret_key}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                                {pengaturan.turnstile_site_key &&
+                                pengaturan.turnstile_secret_terisi
+                                    ? 'Status saat ini: captcha aktif.'
+                                    : 'Status saat ini: captcha nonaktif.'}
+                            </p>
+                        </fieldset>
 
                         <div className="flex flex-col gap-2">
                             <Label htmlFor="logo">Logo desa (opsional)</Label>
