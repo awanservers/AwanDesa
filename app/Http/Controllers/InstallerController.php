@@ -14,7 +14,8 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
- * Installer web sekali jalan untuk cPanel/DirectAdmin.
+ * Installer web sekali jalan untuk panel hosting
+ * (cPanel/DirectAdmin/aaPanel).
  *
  * Seluruh installer dilindungi token pemasangan sekali pakai dari
  * berkas storage/app/token-pemasangan.txt (dibuat manual lewat File
@@ -74,12 +75,18 @@ class InstallerController extends Controller
         ]);
 
         if (! $this->installer->tokenCocok($validated['token'])) {
-            return back()->withErrors([
-                'token' => 'Token pemasangan tidak cocok, atau berkas '
-                    .'storage/app/token-pemasangan.txt belum dibuat/berisi '
-                    .'token acak minimal 32 karakter. Periksa kembali berkas '
-                    .'itu lewat File Manager, lalu coba lagi.',
-            ]);
+            // Redirect relatif: skema/host tidak diambil dari
+            // permintaan/referer, jadi di belakang tunnel HTTPS
+            // browser tidak diarahkan turun ke alamat http.
+            // away() memakai path apa adanya; redirect() biasa
+            // akan mengabsolutkannya memakai skema/host permintaan.
+            return redirect()->away(route('installer', [], false))
+                ->withErrors([
+                    'token' => 'Token pemasangan tidak cocok, atau berkas '
+                        .'storage/app/token-pemasangan.txt belum dibuat/berisi '
+                        .'token acak minimal 32 karakter. Periksa kembali berkas '
+                        .'itu lewat File Manager, lalu coba lagi.',
+                ]);
         }
 
         $request->session()->put(
@@ -88,7 +95,7 @@ class InstallerController extends Controller
         );
         $request->session()->regenerate();
 
-        return redirect()->route('installer');
+        return redirect()->away(route('installer', [], false));
     }
 
     public function tesDatabase(Request $request): JsonResponse
