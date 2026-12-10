@@ -3,6 +3,12 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
+import {
+    FilterBar,
+    FilterCari,
+    FilterPilih,
+    FilterReset,
+} from '@/components/filter-bar';
 import { DialogHapus } from '@/components/dialog-hapus';
 import { InputTanggal } from '@/components/input-tanggal';
 import { PilihBerkas } from '@/components/pilih-berkas';
@@ -23,6 +29,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { toast } from '@/components/ui/toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { cariServer } from '@/lib/cari-server';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import { formatTanggal } from '@/lib/tipe-data';
 import type { PropsBersama } from '@/types';
 
@@ -165,10 +172,12 @@ export default function Index() {
         });
     }
 
-    function terapkanFilter(event: FormEvent) {
-        event.preventDefault();
-        muatUlang(cari);
-    }
+    const { ubahFilter } = useFilterLangsung(
+        cari,
+        setCari,
+        filter,
+        muatUlang,
+    );
 
     function bukaTambah() {
         form.setData({ ...FORM_KOSONG });
@@ -417,52 +426,34 @@ export default function Index() {
                 )}
             </div>
 
-            <form
-                onSubmit={terapkanFilter}
-                className="mt-6 flex flex-wrap items-end gap-3"
-            >
-                <div className="flex min-w-52 flex-1 flex-col gap-2">
-                    <Label htmlFor="cari">Cari nama atau jabatan</Label>
-                    <Input
-                        id="cari"
-                        value={cari.q}
-                        onChange={(e) =>
-                            setCari({ ...cari, q: e.target.value })
-                        }
-                        placeholder="Contoh: Kepala Desa"
-                    />
-                </div>
-                <div className="flex w-44 flex-col gap-2">
-                    <Label htmlFor="filter-status">Status</Label>
-                    <NativeSelect
-                        id="filter-status"
-                        value={cari.status}
-                        onChange={(e) =>
-                            setCari({ ...cari, status: e.target.value })
-                        }
-                    >
-                        <option value="">Semua status</option>
-                        <option value="aktif">Aktif</option>
-                        <option value="nonaktif">Nonaktif</option>
-                    </NativeSelect>
-                </div>
-                <Button type="submit" variant="secondary" disabled={memuat}>
-                    {memuat ? 'Memuat…' : 'Terapkan'}
-                </Button>
+            <FilterBar className="mt-6">
+                <FilterCari
+                    id="cari"
+                    label="Cari nama atau jabatan"
+                    value={cari.q}
+                    placeholder="Cari nama atau jabatan…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
+                <FilterPilih
+                    id="filter-status"
+                    label="Status"
+                    value={cari.status}
+                    onChange={(nilai) => ubahFilter('status', nilai)}
+                >
+                    <option value="">Semua status</option>
+                    <option value="aktif">Aktif</option>
+                    <option value="nonaktif">Nonaktif</option>
+                </FilterPilih>
                 {adaFilter && (
-                    <Button
-                        type="button"
-                        variant="outline"
+                    <FilterReset
                         onClick={() => {
                             const kosong = { q: '', status: '' };
                             setCari(kosong);
                             muatUlang(kosong);
                         }}
-                    >
-                        Atur Ulang
-                    </Button>
+                    />
                 )}
-            </form>
+            </FilterBar>
 
             <div className="mt-6">
                 {memuat ? (

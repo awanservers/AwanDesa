@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PemulihanAdminController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FaviconController;
 use App\Http\Controllers\ImportPendudukController;
 use App\Http\Controllers\InstallerController;
 use App\Http\Controllers\InventarisController;
@@ -51,6 +52,11 @@ use Illuminate\Support\Facades\Route;
 // publik ini mengambil alih alamat lama panel; statistik panel
 // tetap di /admin/statistik. Sebelum terpasang, InstallerBootstrap
 // mengarahkan rute publik ke /install.
+// Favicon dinamis dari logo desa / ikon AwanDesa bawaan.
+Route::get('/ikon/favicon-{ukuran}.png', [FaviconController::class, 'png'])
+    ->whereNumber('ukuran')->name('favicon.png');
+Route::get('/ikon/apple-touch-icon.png', fn () => app(FaviconController::class)->png(request(), 180))
+    ->name('favicon.apple');
 Route::get('/', BerandaController::class)->name('publik.beranda');
 Route::get('/profil', ProfilController::class)->name('publik.profil');
 // Foto perangkat aktif saja; berkasnya tetap di disk privat.
@@ -475,6 +481,14 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::post('/inventaris/{aset}/hapuskan', [InventarisController::class, 'hapuskan'])
         ->whereNumber('aset')
         ->middleware('can:inventaris.ubah')->name('inventaris.hapuskan');
+    // Peminjaman aset ke warga (v0.7.0): pinjamkan dan catat
+    // pengembalian berizin inventaris.ubah yang sama.
+    Route::post('/inventaris/{aset}/pinjamkan', [InventarisController::class, 'pinjamkan'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.ubah')->name('inventaris.pinjamkan');
+    Route::post('/inventaris/{aset}/peminjaman/{peminjaman}/kembalikan', [InventarisController::class, 'kembalikan'])
+        ->whereNumber(['aset', 'peminjaman'])
+        ->middleware('can:inventaris.ubah')->name('inventaris.kembalikan');
     Route::get('/inventaris/{aset}/foto', [InventarisController::class, 'foto'])
         ->whereNumber('aset')
         ->middleware('can:inventaris.lihat')->name('inventaris.foto');

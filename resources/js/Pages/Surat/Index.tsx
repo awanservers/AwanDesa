@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { EyeIcon, PrinterIcon } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 
@@ -8,12 +8,15 @@ import {
     apakahTanggalIsoSah,
     InputTanggal,
 } from '@/components/input-tanggal';
-import { Kolom } from '@/components/kolom-form';
+import {
+    FilterBar,
+    FilterCari,
+    FilterPilih,
+    FilterReset,
+} from '@/components/filter-bar';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants, Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
 import {
     Table,
@@ -25,6 +28,7 @@ import {
 } from '@/components/ui/table';
 import AdminLayout from '@/layouts/AdminLayout';
 import { formatTanggal, type Halaman } from '@/lib/tipe-data';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisSurat {
@@ -82,24 +86,16 @@ export default function Index() {
 
     const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
 
-    // Form mengikuti filter yang benar-benar diterapkan server
-    // (mis. rentang tanggal terbalik ditukar, nilai tidak sah
-    // dibuang), bukan ketikan mentah sebelumnya.
-    useEffect(() => {
-        setCari(filter);
-    }, [filter]);
-
-    function terapkan(event: FormEvent) {
-        event.preventDefault();
+    function muat(parameter: Filter) {
         // Tanggal tidak sah (mis. 31/02/2026) ditolak di sini dengan
         // pesan, bukan diterapkan lalu dibuang diam-diam server.
         const pesan =
             'Tanggal tidak sah. Periksa hari, bulan, dan tahunnya, contoh 31/12/2026.';
         const galat: typeof galatTanggal = {};
-        if (cari.dari !== '' && !apakahTanggalIsoSah(cari.dari)) {
+        if (parameter.dari !== '' && !apakahTanggalIsoSah(parameter.dari)) {
             galat.dari = pesan;
         }
-        if (cari.sampai !== '' && !apakahTanggalIsoSah(cari.sampai)) {
+        if (parameter.sampai !== '' && !apakahTanggalIsoSah(parameter.sampai)) {
             galat.sampai = pesan;
         }
         setGalatTanggal(galat);
@@ -109,7 +105,7 @@ export default function Index() {
         setGalatMuat(false);
         router.get(
             '/admin/surat',
-            { ...cari },
+            { ...parameter },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -118,6 +114,18 @@ export default function Index() {
                 onFinish: () => setMemuat(false),
             },
         );
+    }
+
+    const { ubahFilter } = useFilterLangsung(cari, setCari, filter, muat);
+
+    function ubahTanggal(kunci: 'dari' | 'sampai', iso: string) {
+        const berikut = { ...cari, [kunci]: iso };
+        setCari(berikut);
+        // Tanggal belum lengkap tidak dimuat dan belum digalatkan;
+        // lengkap tapi tidak sah digalatkan oleh muat.
+        if (iso === '' || apakahTanggalIsoSah(iso) || iso.length >= 10) {
+            muat(berikut);
+        }
     }
 
     function aturUlang() {
@@ -190,104 +198,70 @@ export default function Index() {
                 </p>
             )}
 
-            <form
-                onSubmit={terapkan}
-                className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 lg:grid-cols-3"
-            >
-                <Kolom id="q" label="Cari nomor surat atau nama warga">
-                    <Input
-                        id="q"
-                        value={cari.q}
-                        onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Misalnya 470/001 atau Siti"
-                    />
-                </Kolom>
-                <Kolom id="jenis_surat_id" label="Jenis surat">
-                    <NativeSelect
-                        id="jenis_surat_id"
-                        value={cari.jenis_surat_id}
-                        onChange={(e) =>
-                            setCari({ ...cari, jenis_surat_id: e.target.value })
-                        }
-                    >
-                        <option value="">Semua jenis</option>
-                        {jenis.map((item) => (
-                            <option key={item.id} value={item.id}>
-                                {item.nama}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="status" label="Status">
-                    <NativeSelect
-                        id="status"
-                        value={cari.status}
-                        onChange={(e) =>
-                            setCari({ ...cari, status: e.target.value })
-                        }
-                    >
-                        <option value="">Semua status</option>
-                        <option value="terbit">Terbit</option>
-                        <option value="dibatalkan">Dibatalkan</option>
-                    </NativeSelect>
-                </Kolom>
-                <Kolom
-                    id="dari"
-                    label="Terbit dari tanggal"
-                    galat={galatTanggal.dari}
+            <FilterBar className="mt-6">
+                <FilterCari
+                    id="q"
+                    label="Cari nomor surat atau nama warga"
+                    value={cari.q}
+                    placeholder="Cari nomor surat atau nama…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
+                <FilterPilih
+                    id="jenis_surat_id"
+                    label="Jenis surat"
+                    value={cari.jenis_surat_id}
+                    onChange={(nilai) => ubahFilter('jenis_surat_id', nilai)}
                 >
+                    <option value="">Semua jenis</option>
+                    {jenis.map((item) => (
+                        <option key={item.id} value={item.id}>
+                            {item.nama}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="status"
+                    label="Status"
+                    value={cari.status}
+                    onChange={(nilai) => ubahFilter('status', nilai)}
+                >
+                    <option value="">Semua status</option>
+                    <option value="terbit">Terbit</option>
+                    <option value="dibatalkan">Dibatalkan</option>
+                </FilterPilih>
+                <div className="w-40 shrink-0">
                     <InputTanggal
                         id="dari"
                         value={cari.dari}
+                        aria-label="Terbit dari tanggal"
                         aria-invalid={Boolean(galatTanggal.dari)}
                         aria-describedby={
                             galatTanggal.dari ? 'galat-dari' : undefined
                         }
-                        onChange={(iso) => {
-                            setCari({ ...cari, dari: iso });
-                            setGalatTanggal((sebelumnya) => ({
-                                ...sebelumnya,
-                                dari: undefined,
-                            }));
-                        }}
+                        className="h-9 min-h-9"
+                        onChange={(iso) => ubahTanggal('dari', iso)}
                     />
-                </Kolom>
-                <Kolom
-                    id="sampai"
-                    label="Sampai tanggal"
-                    galat={galatTanggal.sampai}
-                >
+                </div>
+                <div className="w-40 shrink-0">
                     <InputTanggal
                         id="sampai"
                         value={cari.sampai}
+                        aria-label="Sampai tanggal"
                         aria-invalid={Boolean(galatTanggal.sampai)}
                         aria-describedby={
                             galatTanggal.sampai ? 'galat-sampai' : undefined
                         }
-                        onChange={(iso) => {
-                            setCari({ ...cari, sampai: iso });
-                            setGalatTanggal((sebelumnya) => ({
-                                ...sebelumnya,
-                                sampai: undefined,
-                            }));
-                        }}
+                        className="h-9 min-h-9"
+                        onChange={(iso) => ubahTanggal('sampai', iso)}
                     />
-                </Kolom>
-                <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" disabled={memuat}>
-                        {memuat ? 'Mencari…' : 'Terapkan Filter'}
-                    </Button>
-                    {adaFilter && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={aturUlang}
-                        >
-                            Atur Ulang
-                        </Button>
-                    )}
                 </div>
-            </form>
+                {adaFilter && <FilterReset onClick={aturUlang} />}
+            </FilterBar>
+            {(galatTanggal.dari || galatTanggal.sampai) && (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                    {galatTanggal.dari ?? galatTanggal.sampai}
+                </p>
+            )}
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (

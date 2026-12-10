@@ -6,6 +6,7 @@ use Database\Factories\AsetDesaFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Aset desa untuk inventaris panel (v0.5.0). Tidak tampil publik;
@@ -192,6 +193,30 @@ class AsetDesa extends Model
     public static function normalisasiKode(string $kode): string
     {
         return mb_strtoupper(trim($kode));
+    }
+
+    /** @return HasMany<PeminjamanAset, AsetDesa> */
+    public function peminjaman(): HasMany
+    {
+        return $this->hasMany(PeminjamanAset::class, 'aset_desa_id');
+    }
+
+    /** Peminjaman yang barangnya belum kembali. */
+    public function peminjamanAktif(): HasMany
+    {
+        return $this->peminjaman()->whereNull('tanggal_kembali');
+    }
+
+    /** Total unit yang sedang dipinjam warga. */
+    public function jumlahDipinjam(): int
+    {
+        return (int) $this->peminjamanAktif()->sum('jumlah');
+    }
+
+    /** Unit yang masih tersedia untuk dipinjamkan. */
+    public function jumlahTersedia(): int
+    {
+        return max(0, $this->jumlah - $this->jumlahDipinjam());
     }
 
     public function labelKategori(): string

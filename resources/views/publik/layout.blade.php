@@ -57,6 +57,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+        @include('partials.favicon')
     <title>{{ $judulHalaman !== '' ? $judulHalaman : $namaDesa }}</title>
     <meta name="description" content="{{ $deskripsiHalaman !== '' ? $deskripsiHalaman : 'Website resmi '.$namaDesa.($wilayah !== '' ? ', '.$wilayah : '').'.' }}">
     <link rel="canonical" href="{{ url()->current() }}">

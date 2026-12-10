@@ -2,10 +2,15 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeftIcon, PencilIcon } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { BadgeKondisiAset, BadgeStatusAset } from '@/components/badge-aset';
+import {
+    BadgeKondisiAset,
+    BadgeStatusAset,
+    BadgeTerlambat,
+} from '@/components/badge-aset';
 import { Kolom } from '@/components/kolom-form';
 import { buttonVariants, Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
 import AdminLayout from '@/layouts/AdminLayout';
 import { formatRupiah, formatTanggal } from '@/lib/tipe-data';
 import type { PropsBersama } from '@/types';
@@ -32,10 +37,36 @@ interface DetailAset {
     alasan_penghapusan: string | null;
     tanggal_penghapusan: string | null;
     foto_url: string | null;
+    dipinjam: boolean;
+    jumlah_dipinjam: number;
+    jumlah_tersedia: number;
+    pinjam_terlambat: boolean;
+    peminjaman: Peminjaman[];
+}
+
+interface Peminjaman {
+    id: number;
+    nama_peminjam: string;
+    nomor_hp: string | null;
+    jumlah: number;
+    tanggal_pinjam: string;
+    tanggal_rencana_kembali: string;
+    tanggal_kembali: string | null;
+    kondisi_kembali_label: string | null;
+    keperluan: string | null;
+    catatan_kembali: string | null;
+    masih_dipinjam: boolean;
+    terlambat: boolean;
+}
+
+interface Pilihan {
+    nilai: string;
+    label: string;
 }
 
 interface DetailProps {
     aset: DetailAset;
+    kondisi: Pilihan[];
     izin: { lihat: boolean; tambah: boolean; ubah: boolean; hapus: boolean };
     [key: string]: unknown;
 }
@@ -65,6 +96,122 @@ function BarisInfo({ label, children }: { label: string; children: ReactNode }) 
     );
 }
 
+function FormKembalikan({
+    asetId,
+    pinjam,
+    kondisi,
+    satuan,
+}: {
+    asetId: number;
+    pinjam: Peminjaman;
+    kondisi: Pilihan[];
+    satuan: string;
+}) {
+    const [tampil, setTampil] = useState(false);
+    const form = useForm({
+        tanggal_kembali: tanggalLokalHariIni(),
+        kondisi_kembali: 'baik',
+        catatan_kembali: '',
+    });
+
+    if (!tampil) {
+        return (
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setTampil(true)}
+            >
+                Kembalikan
+            </Button>
+        );
+    }
+
+    return (
+        <form
+            className="mt-3 grid gap-3"
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post(
+                    `/admin/inventaris/${asetId}/peminjaman/${pinjam.id}/kembalikan`,
+                    {
+                        preserveScroll: true,
+                        onSuccess: () => setTampil(false),
+                    },
+                );
+            }}
+        >
+            <p className="text-sm text-muted-foreground">
+                {`Mencatat pengembalian ${pinjam.jumlah} ${satuan} dari ${pinjam.nama_peminjam}.`}
+            </p>
+            <Kolom
+                id={`tanggal_kembali_${pinjam.id}`}
+                label="Tanggal kembali"
+                galat={form.errors.tanggal_kembali}
+            >
+                <Input
+                    id={`tanggal_kembali_${pinjam.id}`}
+                    type="date"
+                    min={pinjam.tanggal_pinjam}
+                    max={tanggalLokalHariIni()}
+                    value={form.data.tanggal_kembali}
+                    onChange={(e) =>
+                        form.setData('tanggal_kembali', e.target.value)
+                    }
+                />
+            </Kolom>
+            <Kolom
+                id={`kondisi_kembali_${pinjam.id}`}
+                label="Kondisi saat kembali"
+                galat={form.errors.kondisi_kembali}
+            >
+                <NativeSelect
+                    id={`kondisi_kembali_${pinjam.id}`}
+                    value={form.data.kondisi_kembali}
+                    onChange={(e) =>
+                        form.setData('kondisi_kembali', e.target.value)
+                    }
+                >
+                    {kondisi.map((item) => (
+                        <option key={item.nilai} value={item.nilai}>
+                            {item.label}
+                        </option>
+                    ))}
+                </NativeSelect>
+            </Kolom>
+            <Kolom
+                id={`catatan_kembali_${pinjam.id}`}
+                label="Catatan pengembalian (opsional)"
+                galat={form.errors.catatan_kembali}
+            >
+                <Input
+                    id={`catatan_kembali_${pinjam.id}`}
+                    value={form.data.catatan_kembali}
+                    maxLength={500}
+                    placeholder="Misalnya kembali lengkap."
+                    onChange={(e) =>
+                        form.setData('catatan_kembali', e.target.value)
+                    }
+                />
+            </Kolom>
+            <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={form.processing}>
+                    {form.processing ? 'Mencatat…' : 'Catat Pengembalian'}
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={form.processing}
+                    onClick={() => setTampil(false)}
+                >
+                    Batal
+                </Button>
+            </div>
+        </form>
+    );
+}
+
 /*
  * Detail aset inventaris: data lengkap dan foto privat, aksi ubah
  * dan menghapuskan (alasan + tanggal) berizin inventaris.ubah,
@@ -72,13 +219,23 @@ function BarisInfo({ label, children }: { label: string; children: ReactNode }) 
  * catatannya tetap ada untuk audit.
  */
 export default function Detail() {
-    const { aset, izin, flash } = usePage<PropsBersama & DetailProps>().props;
+    const { aset, kondisi, izin, flash } =
+        usePage<PropsBersama & DetailProps>().props;
 
     const formHapuskan = useForm({
         alasan_penghapusan: '',
         tanggal_penghapusan: tanggalLokalHariIni(),
     });
     const [tampilHapuskan, setTampilHapuskan] = useState(false);
+    const [tampilPinjam, setTampilPinjam] = useState(false);
+    const formPinjam = useForm({
+        nama_peminjam: '',
+        nomor_hp: '',
+        jumlah: 1,
+        tanggal_pinjam: tanggalLokalHariIni(),
+        tanggal_rencana_kembali: tanggalLokalHariIni(),
+        keperluan: '',
+    });
     const [konfirmasiHapus, setKonfirmasiHapus] = useState(false);
     const [menghapus, setMenghapus] = useState(false);
 
@@ -87,6 +244,17 @@ export default function Detail() {
         formHapuskan.post(`/admin/inventaris/${aset.id}/hapuskan`, {
             preserveScroll: true,
             onSuccess: () => setTampilHapuskan(false),
+        });
+    }
+
+    function pinjamkan(event: FormEvent) {
+        event.preventDefault();
+        formPinjam.post(`/admin/inventaris/${aset.id}/pinjamkan`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setTampilPinjam(false);
+                formPinjam.reset();
+            },
         });
     }
 
@@ -126,9 +294,10 @@ export default function Detail() {
                         label={aset.kondisi_label}
                     />
                     <BadgeStatusAset
-                        status={aset.status}
-                        label={aset.status_label}
+                        status={aset.dipinjam ? 'dipinjam' : aset.status}
+                        label={aset.dipinjam ? 'Dipinjam' : aset.status_label}
                     />
+                    {aset.pinjam_terlambat && <BadgeTerlambat />}
                     {izin.ubah && (
                         <Link
                             href={`/admin/inventaris/${aset.id}/ubah`}
@@ -219,7 +388,9 @@ export default function Detail() {
                             </span>
                         </BarisInfo>
                         <BarisInfo label="Status">
-                            {aset.status_label}
+                            {aset.dipinjam
+                                ? `Dipinjam ${aset.jumlah_dipinjam} ${aset.satuan}, tersedia ${aset.jumlah_tersedia} ${aset.satuan}`
+                                : aset.status_label}
                         </BarisInfo>
                     </dl>
                     {aset.keterangan && (
@@ -260,6 +431,182 @@ export default function Detail() {
                 </section>
 
                 <div className="grid gap-4">
+                    {izin.ubah && aktif && (
+                        <section
+                            aria-labelledby="pinjamkan-aset"
+                            className="rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+                        >
+                            <h2
+                                id="pinjamkan-aset"
+                                className="text-base font-semibold"
+                            >
+                                Pinjamkan aset
+                            </h2>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {aset.jumlah_tersedia > 0
+                                    ? `Tersedia ${aset.jumlah_tersedia} ${aset.satuan} untuk dipinjam warga. Peminjaman tercatat nama, tanggal, dan rencana kembali.`
+                                    : 'Semua unit sedang dipinjam dan belum kembali.'}
+                            </p>
+                            {tampilPinjam ? (
+                                <form
+                                    onSubmit={pinjamkan}
+                                    className="mt-3 grid gap-4"
+                                >
+                                    <Kolom
+                                        id="nama_peminjam"
+                                        label="Nama peminjam"
+                                        galat={formPinjam.errors.nama_peminjam}
+                                    >
+                                        <Input
+                                            id="nama_peminjam"
+                                            value={formPinjam.data.nama_peminjam}
+                                            maxLength={100}
+                                            placeholder="Nama warga peminjam"
+                                            onChange={(e) =>
+                                                formPinjam.setData(
+                                                    'nama_peminjam',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Kolom>
+                                    <Kolom
+                                        id="nomor_hp"
+                                        label="Nomor HP peminjam (opsional)"
+                                        galat={formPinjam.errors.nomor_hp}
+                                    >
+                                        <Input
+                                            id="nomor_hp"
+                                            type="tel"
+                                            value={formPinjam.data.nomor_hp}
+                                            maxLength={20}
+                                            placeholder="08xxxxxxxxxx"
+                                            onChange={(e) =>
+                                                formPinjam.setData(
+                                                    'nomor_hp',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Kolom>
+                                    <Kolom
+                                        id="jumlah_pinjam"
+                                        label={`Jumlah dipinjam (${aset.satuan})`}
+                                        galat={formPinjam.errors.jumlah}
+                                    >
+                                        <Input
+                                            id="jumlah_pinjam"
+                                            type="number"
+                                            min={1}
+                                            max={aset.jumlah_tersedia}
+                                            disabled={
+                                                aset.pencatatan === 'satuan'
+                                            }
+                                            value={formPinjam.data.jumlah}
+                                            onChange={(e) =>
+                                                formPinjam.setData(
+                                                    'jumlah',
+                                                    Number(e.target.value),
+                                                )
+                                            }
+                                        />
+                                    </Kolom>
+                                    <Kolom
+                                        id="tanggal_pinjam"
+                                        label="Tanggal pinjam"
+                                        galat={formPinjam.errors.tanggal_pinjam}
+                                    >
+                                        <Input
+                                            id="tanggal_pinjam"
+                                            type="date"
+                                            max={tanggalLokalHariIni()}
+                                            value={formPinjam.data.tanggal_pinjam}
+                                            onChange={(e) =>
+                                                formPinjam.setData(
+                                                    'tanggal_pinjam',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Kolom>
+                                    <Kolom
+                                        id="tanggal_rencana_kembali"
+                                        label="Tanggal rencana kembali"
+                                        galat={
+                                            formPinjam.errors
+                                                .tanggal_rencana_kembali
+                                        }
+                                    >
+                                        <Input
+                                            id="tanggal_rencana_kembali"
+                                            type="date"
+                                            min={formPinjam.data.tanggal_pinjam}
+                                            value={
+                                                formPinjam.data
+                                                    .tanggal_rencana_kembali
+                                            }
+                                            onChange={(e) =>
+                                                formPinjam.setData(
+                                                    'tanggal_rencana_kembali',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Kolom>
+                                    <Kolom
+                                        id="keperluan"
+                                        label="Keperluan"
+                                        galat={formPinjam.errors.keperluan}
+                                    >
+                                        <textarea
+                                            id="keperluan"
+                                            rows={2}
+                                            maxLength={500}
+                                            value={formPinjam.data.keperluan}
+                                            placeholder="Misalnya acara hajatan warga."
+                                            onChange={(e) =>
+                                                formPinjam.setData(
+                                                    'keperluan',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className={KELAS_TEXTAREA}
+                                        />
+                                    </Kolom>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="submit"
+                                            disabled={formPinjam.processing}
+                                        >
+                                            {formPinjam.processing
+                                                ? 'Mencatat…'
+                                                : 'Catat Peminjaman'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={formPinjam.processing}
+                                            onClick={() =>
+                                                setTampilPinjam(false)
+                                            }
+                                        >
+                                            Batal
+                                        </Button>
+                                    </div>
+                                </form>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    className="mt-3"
+                                    disabled={aset.jumlah_tersedia === 0}
+                                    onClick={() => setTampilPinjam(true)}
+                                >
+                                    Pinjamkan
+                                </Button>
+                            )}
+                        </section>
+                    )}
+
                     {izin.ubah && aktif && (
                         <section
                             aria-labelledby="hapuskan-aset"
@@ -454,6 +801,75 @@ export default function Detail() {
                     )}
                 </div>
             </div>
+
+            <section
+                aria-labelledby="riwayat-peminjaman"
+                className="mt-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-5"
+            >
+                <h2
+                    id="riwayat-peminjaman"
+                    className="text-base font-semibold"
+                >
+                    Riwayat peminjaman
+                </h2>
+                {aset.peminjaman.length === 0 ? (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                        Aset ini belum pernah dipinjamkan.
+                    </p>
+                ) : (
+                    <ul className="mt-3 divide-y divide-border">
+                        {aset.peminjaman.map((pinjam) => (
+                            <li key={pinjam.id} className="py-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-medium break-words">
+                                        {pinjam.nama_peminjam}
+                                    </span>
+                                    <BadgeStatusAset
+                                        status={
+                                            pinjam.masih_dipinjam
+                                                ? 'dipinjam'
+                                                : 'aktif'
+                                        }
+                                        label={
+                                            pinjam.masih_dipinjam
+                                                ? 'Dipinjam'
+                                                : 'Sudah kembali'
+                                        }
+                                    />
+                                    {pinjam.terlambat && <BadgeTerlambat />}
+                                </div>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    {`${pinjam.jumlah} ${aset.satuan} · pinjam ${formatTanggal(pinjam.tanggal_pinjam)} · rencana kembali ${formatTanggal(pinjam.tanggal_rencana_kembali)}`}
+                                    {pinjam.tanggal_kembali &&
+                                        ` · kembali ${formatTanggal(pinjam.tanggal_kembali)} (${pinjam.kondisi_kembali_label ?? '-'})`}
+                                    {pinjam.nomor_hp &&
+                                        ` · HP ${pinjam.nomor_hp}`}
+                                </p>
+                                {pinjam.keperluan && (
+                                    <p className="mt-1 text-sm break-words">
+                                        {pinjam.keperluan}
+                                    </p>
+                                )}
+                                {pinjam.catatan_kembali && (
+                                    <p className="mt-1 text-sm text-muted-foreground break-words">
+                                        {`Catatan kembali: ${pinjam.catatan_kembali}`}
+                                    </p>
+                                )}
+                                {izin.ubah && pinjam.masih_dipinjam && (
+                                    <div className="mt-2">
+                                        <FormKembalikan
+                                            asetId={aset.id}
+                                            pinjam={pinjam}
+                                            kondisi={kondisi}
+                                            satuan={aset.satuan}
+                                        />
+                                    </div>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
         </AdminLayout>
     );
 }

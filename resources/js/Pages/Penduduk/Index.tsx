@@ -1,15 +1,19 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { DialogHapus } from '@/components/dialog-hapus';
-import { Kolom, PilihanWilayah } from '@/components/kolom-form';
+import {
+    FilterBar,
+    FilterCari,
+    FilterPilih,
+    FilterReset,
+} from '@/components/filter-bar';
+import { PilihanWilayah } from '@/components/kolom-form';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
 import {
     Table,
@@ -28,6 +32,7 @@ import {
     type Halaman,
     type Kategori,
 } from '@/lib/tipe-data';
+import { useFilterLangsung } from '@/lib/use-filter-langsung';
 import type { PropsBersama } from '@/types';
 
 interface BarisPenduduk {
@@ -82,10 +87,9 @@ export default function Index() {
 
     const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
 
-    function terapkan(event: FormEvent) {
-        event.preventDefault();
+    function muat(parameter: Filter) {
         setGalatMuat(false);
-        router.get('/admin/penduduk', { ...cari }, {
+        router.get('/admin/penduduk', { ...parameter }, {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
@@ -93,6 +97,13 @@ export default function Index() {
             onFinish: () => setMemuat(false),
         });
     }
+
+    const { ubahFilter, ubahFilterBanyak } = useFilterLangsung(
+        cari,
+        setCari,
+        filter,
+        muat,
+    );
 
     function aturUlang() {
         const kosong: Filter = {
@@ -181,69 +192,52 @@ export default function Index() {
                 </p>
             )}
 
-            <form
-                onSubmit={terapkan}
-                className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground sm:grid-cols-2 lg:grid-cols-3"
-            >
-                <Kolom id="q" label="Cari nama atau NIK">
-                    <Input
-                        id="q"
-                        value={cari.q}
-                        onChange={(e) => setCari({ ...cari, q: e.target.value })}
-                        placeholder="Ketik nama atau NIK lengkap 16 digit"
-                    />
-                </Kolom>
+            <FilterBar className="mt-6">
+                <FilterCari
+                    id="q"
+                    label="Cari nama atau NIK"
+                    value={cari.q}
+                    placeholder="Cari nama atau NIK…"
+                    onChange={(nilai) => ubahFilter('q', nilai)}
+                />
                 <PilihanWilayah
+                    ringkas
                     wilayah={wilayah}
                     nilai={cari}
                     galat={{}}
-                    labelKosong="Semua"
                     awalanId="filter-"
-                    onUbah={(nilai) => setCari({ ...cari, ...nilai })}
+                    onUbah={(nilai) => ubahFilterBanyak(nilai)}
                 />
-                <Kolom id="status_domisili_id" label="Status domisili">
-                    <NativeSelect
-                        id="status_domisili_id"
-                        value={cari.status_domisili_id}
-                        onChange={(e) =>
-                            setCari({ ...cari, status_domisili_id: e.target.value })
-                        }
-                    >
-                        <option value="">Semua</option>
-                        {(kategori.status_domisili ?? []).map((item) => (
-                            <option key={item.id} value={item.id}>
-                                {item.nama}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <Kolom id="status_aktif" label="Status aktif">
-                    <NativeSelect
-                        id="status_aktif"
-                        value={cari.status_aktif}
-                        onChange={(e) =>
-                            setCari({ ...cari, status_aktif: e.target.value })
-                        }
-                    >
-                        <option value="">Semua</option>
-                        {Object.entries(LABEL_STATUS_AKTIF).map(([nilai, label]) => (
-                            <option key={nilai} value={nilai}>
-                                {label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Kolom>
-                <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" disabled={memuat}>
-                        {memuat ? 'Mencari…' : 'Terapkan Filter'}
-                    </Button>
-                    {adaFilter && (
-                        <Button type="button" variant="outline" onClick={aturUlang}>
-                            Atur Ulang
-                        </Button>
-                    )}
-                </div>
-            </form>
+                <FilterPilih
+                    id="status_domisili_id"
+                    label="Status domisili"
+                    value={cari.status_domisili_id}
+                    onChange={(nilai) =>
+                        ubahFilter('status_domisili_id', nilai)
+                    }
+                >
+                    <option value="">Semua domisili</option>
+                    {(kategori.status_domisili ?? []).map((item) => (
+                        <option key={item.id} value={item.id}>
+                            {item.nama}
+                        </option>
+                    ))}
+                </FilterPilih>
+                <FilterPilih
+                    id="status_aktif"
+                    label="Status aktif"
+                    value={cari.status_aktif}
+                    onChange={(nilai) => ubahFilter('status_aktif', nilai)}
+                >
+                    <option value="">Semua status</option>
+                    {Object.entries(LABEL_STATUS_AKTIF).map(([nilai, label]) => (
+                        <option key={nilai} value={nilai}>
+                            {label}
+                        </option>
+                    ))}
+                </FilterPilih>
+                {adaFilter && <FilterReset onClick={aturUlang} />}
+            </FilterBar>
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (

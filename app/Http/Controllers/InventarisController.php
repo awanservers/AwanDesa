@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AsetDesa;
+use App\Models\PeminjamanAset;
 use App\Models\Penduduk;
 use App\Models\PengaturanDesa;
 use App\Models\PerangkatDesa;
@@ -80,7 +81,12 @@ class InventarisController extends Controller
             'filter' => $filter,
             'kategori' => $this->pilihan(AsetDesa::KATEGORI),
             'kondisi' => $this->pilihan(AsetDesa::KONDISI),
-            'status' => $this->pilihan(AsetDesa::STATUS),
+            // Dipinjam bukan status tersimpan melainkan aset
+            // aktif yang sedang dipinjam warga (v0.7.0).
+            'status' => $this->pilihan([
+                ...AsetDesa::STATUS,
+                'dipinjam' => 'Dipinjam',
+            ]),
             'lokasi' => AsetDesa::query()
                 ->whereNotNull('lokasi')
                 ->where('lokasi', '!=', '')
@@ -133,6 +139,7 @@ class InventarisController extends Controller
     {
         return Inertia::render('Inventaris/Detail', [
             'aset' => $this->detail($aset),
+            'kondisi' => $this->pilihan(AsetDesa::KONDISI),
             'izin' => $this->izin($request),
         ]);
     }
@@ -177,6 +184,14 @@ class InventarisController extends Controller
                         ->lockForUpdate()->firstOrFail();
                     $sebelum = $this->ringkas($terkunci);
                     $fotoLamaPath = $terkunci->foto_path;
+                    // Jumlah tidak boleh turun di bawah unit yang
+                    // sedang dipinjam warga.
+                    $sedangDipinjam = $terkunci->jumlahDipinjam();
+                    if ((int) $data['jumlah'] < $sedangDipinjam) {
+                        throw ValidationException::withMessages([
+                            'jumlah' => "Jumlah tidak boleh kurang dari {$sedangDipinjam} {$terkunci->satuan} yang sedang dipinjam warga.",
+                        ]);
+                    }
 
                     $terkunci->fill($data);
                     if ($fotoBaru !== null) {
@@ -262,6 +277,11 @@ class InventarisController extends Controller
                     'alasan_penghapusan' => 'Aset ini sudah dihapuskan sebelumnya.',
                 ]);
             }
+            if ($terkunci->peminjamanAktif()->exists()) {
+                throw ValidationException::withMessages([
+                    'alasan_penghapusan' => 'Aset ini sedang dipinjam warga. Catat pengembaliannya dulu sebelum menghapuskan.',
+                ]);
+            }
             // Aset tidak mungkin dihapuskan sebelum diperoleh:
             // bila tahun perolehan terisi, tanggal penghapusan
             // tidak boleh mendahului tahun tersebut.
@@ -291,6 +311,186 @@ class InventarisController extends Controller
     }
 
     /**
+     * Pinjamkan aset aktif ke warga (v0.7.0), berizin
+     * inventaris.ubah. Satuan terkunci 1 dan tidak bisa dipinjam
+     * dobel; massal tidak melebihi unit yang tersedia. Baris aset
+     * dikunci selama transaksi agar dua petugas tidak meminjamkan
+     * unit yang sama bersamaan. Nomor HP tidak disalin ke audit.
+     */
+    public function pinjamkan(Request $request, AsetDesa $aset): RedirectResponse
+    {
+        $hariIni = WaktuSurat::sekarang()->format('Y-m-d');
+        $valid = $request->validate([
+            'nama_peminjam' => ['required', 'string', 'min:3', 'max:100'],
+            'nomor_hp' => [
+                'nullable', 'string', 'max:20',
+                'regex:/^[+0-9][0-9 .-]{5,19}$/',
+            ],
+            'jumlah' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'tanggal_pinjam' => [
+                'required', 'date_format:Y-m-d',
+                'before_or_equal:'.$hariIni,
+            ],
+            'tanggal_rencana_kembali' => [
+                'required', 'date_format:Y-m-d',
+                'after_or_equal:tanggal_pinjam',
+            ],
+            'keperluan' => ['required', 'string', 'min:3', 'max:500'],
+        ], [
+            'nama_peminjam.required' => 'Nama peminjam wajib diisi.',
+            'nama_peminjam.min' => 'Nama peminjam minimal 3 karakter.',
+            'nomor_hp.regex' => 'Nomor HP peminjam tidak valid.',
+            'jumlah.required' => 'Jumlah yang dipinjam wajib diisi.',
+            'jumlah.min' => 'Jumlah yang dipinjam minimal 1.',
+            'tanggal_pinjam.required' => 'Tanggal pinjam wajib diisi.',
+            'tanggal_pinjam.before_or_equal' => 'Tanggal pinjam tidak boleh di masa depan.',
+            'tanggal_rencana_kembali.required' => 'Tanggal rencana kembali wajib diisi.',
+            'tanggal_rencana_kembali.after_or_equal' => 'Tanggal rencana kembali tidak boleh sebelum tanggal pinjam.',
+            'keperluan.required' => 'Keperluan peminjaman wajib diisi.',
+            'keperluan.min' => 'Keperluan peminjaman minimal 3 karakter.',
+        ]);
+
+        DB::transaction(function () use ($request, $aset, $valid): void {
+            $terkunci = AsetDesa::query()->whereKey($aset->getKey())
+                ->lockForUpdate()->firstOrFail();
+            if ($terkunci->status !== AsetDesa::STATUS_AKTIF) {
+                throw ValidationException::withMessages([
+                    'nama_peminjam' => 'Aset yang sudah dihapuskan tidak dapat dipinjamkan.',
+                ]);
+            }
+            $satuan = AsetDesa::satuan(
+                $terkunci->kategori, $terkunci->pencatatan,
+            );
+            $jumlah = (int) $valid['jumlah'];
+            if ($satuan && $jumlah !== 1) {
+                throw ValidationException::withMessages([
+                    'jumlah' => 'Aset satuan hanya dapat dipinjam 1 unit.',
+                ]);
+            }
+            $tersedia = $terkunci->jumlahTersedia();
+            if ($jumlah > $tersedia) {
+                throw ValidationException::withMessages([
+                    'jumlah' => $tersedia === 0
+                        ? 'Aset ini sedang dipinjam dan belum kembali, jadi tidak dapat dipinjam lagi.'
+                        : "Jumlah melebihi yang tersedia: sisa {$tersedia} {$terkunci->satuan} dari {$terkunci->jumlah} {$terkunci->satuan}.",
+                ]);
+            }
+            $pinjam = $terkunci->peminjaman()->create([
+                'nama_peminjam' => trim($valid['nama_peminjam']),
+                'nomor_hp' => isset($valid['nomor_hp'])
+                    && trim((string) $valid['nomor_hp']) !== ''
+                    ? trim((string) $valid['nomor_hp']) : null,
+                'jumlah' => $jumlah,
+                'tanggal_pinjam' => $valid['tanggal_pinjam'],
+                'tanggal_rencana_kembali' => $valid['tanggal_rencana_kembali'],
+                'keperluan' => trim($valid['keperluan']),
+            ]);
+            Audit::catat($request->user(), 'inventaris_dipinjamkan',
+                $terkunci, [
+                    'kode' => [$terkunci->kode, $terkunci->kode],
+                    'peminjaman_id' => [null, $pinjam->id],
+                    'nama_peminjam' => [null, $pinjam->nama_peminjam],
+                    'nomor_hp' => [null,
+                        $pinjam->nomor_hp === null ? null : '[terisi]'],
+                    'jumlah_dipinjam' => [null, $jumlah],
+                    'tanggal_pinjam' => [null, $valid['tanggal_pinjam']],
+                    'tanggal_rencana_kembali' => [
+                        null, $valid['tanggal_rencana_kembali'],
+                    ],
+                    'keperluan' => [null, '[terisi]'],
+                ]);
+        });
+
+        return $this->tujuanDetail($request, $aset)->with(
+            'status',
+            "Aset {$aset->kode} dipinjamkan ke ".trim($valid['nama_peminjam']).'.',
+        );
+    }
+
+    /**
+     * Catat pengembalian peminjaman (v0.7.0), berizin
+     * inventaris.ubah. Kondisi saat kembali tercatat pada
+     * peminjaman; untuk aset satuan kondisi aset ikut diperbarui,
+     * untuk massal sebagian kondisi keseluruhan tidak ditebak.
+     */
+    public function kembalikan(
+        Request $request,
+        AsetDesa $aset,
+        PeminjamanAset $peminjaman,
+    ): RedirectResponse {
+        if ($peminjaman->aset_desa_id !== $aset->id) {
+            abort(404);
+        }
+        $hariIni = WaktuSurat::sekarang()->format('Y-m-d');
+        $valid = $request->validate([
+            'tanggal_kembali' => [
+                'required', 'date_format:Y-m-d',
+                'before_or_equal:'.$hariIni,
+            ],
+            'kondisi_kembali' => [
+                'required', Rule::in(array_keys(AsetDesa::KONDISI)),
+            ],
+            'catatan_kembali' => ['nullable', 'string', 'max:500'],
+        ], [
+            'tanggal_kembali.required' => 'Tanggal kembali wajib diisi.',
+            'tanggal_kembali.before_or_equal' => 'Tanggal kembali tidak boleh di masa depan.',
+            'kondisi_kembali.required' => 'Kondisi saat kembali wajib dipilih.',
+            'kondisi_kembali.in' => 'Kondisi saat kembali tidak dikenal.',
+        ]);
+
+        DB::transaction(function () use ($request, $aset, $peminjaman, $valid): void {
+            $terkunci = AsetDesa::query()->whereKey($aset->getKey())
+                ->lockForUpdate()->firstOrFail();
+            $pinjam = PeminjamanAset::query()
+                ->whereKey($peminjaman->getKey())
+                ->where('aset_desa_id', $terkunci->id)
+                ->lockForUpdate()->firstOrFail();
+            if (! $pinjam->masihDipinjam()) {
+                throw ValidationException::withMessages([
+                    'tanggal_kembali' => 'Peminjaman ini sudah dicatat kembali sebelumnya.',
+                ]);
+            }
+            if ($valid['tanggal_kembali']
+                < $pinjam->tanggal_pinjam->format('Y-m-d')) {
+                throw ValidationException::withMessages([
+                    'tanggal_kembali' => 'Tanggal kembali tidak boleh sebelum tanggal pinjam ('
+                        .$pinjam->tanggal_pinjam->format('Y-m-d').').',
+                ]);
+            }
+            $kondisiLama = $terkunci->kondisi;
+            $pinjam->update([
+                'tanggal_kembali' => $valid['tanggal_kembali'],
+                'kondisi_kembali' => $valid['kondisi_kembali'],
+                'catatan_kembali' => isset($valid['catatan_kembali'])
+                    && trim((string) $valid['catatan_kembali']) !== ''
+                    ? trim((string) $valid['catatan_kembali']) : null,
+            ]);
+            if (AsetDesa::satuan(
+                $terkunci->kategori, $terkunci->pencatatan,
+            )) {
+                $terkunci->update(['kondisi' => $valid['kondisi_kembali']]);
+            }
+            Audit::catat($request->user(), 'inventaris_dikembalikan',
+                $terkunci, [
+                    'kode' => [$terkunci->kode, $terkunci->kode],
+                    'peminjaman_id' => [$pinjam->id, $pinjam->id],
+                    'nama_peminjam' => [
+                        $pinjam->nama_peminjam, $pinjam->nama_peminjam,
+                    ],
+                    'jumlah_dipinjam' => [$pinjam->jumlah, $pinjam->jumlah],
+                    'tanggal_kembali' => [null, $valid['tanggal_kembali']],
+                    'kondisi_kembali' => [null, $valid['kondisi_kembali']],
+                    'kondisi' => [$kondisiLama, $terkunci->kondisi],
+                ]);
+        });
+
+        return $this->tujuanDetail($request, $aset)->with(
+            'status',
+            "Pengembalian aset {$aset->kode} berhasil dicatat.",
+        );
+    }
+
+    /**
      * Hapus permanen beserta fotonya. Berizin inventaris.hapus
      * (tidak masuk paket operator, tetap admin/izin manual) dan
      * tercatat audit log tanpa nilai aset dan tanpa path foto.
@@ -300,6 +500,11 @@ class InventarisController extends Controller
         DB::transaction(function () use ($request, $aset): void {
             $terkunci = AsetDesa::query()->whereKey($aset->getKey())
                 ->lockForUpdate()->firstOrFail();
+            if ($terkunci->peminjamanAktif()->exists()) {
+                throw ValidationException::withMessages([
+                    'aset' => 'Aset ini sedang dipinjam warga. Catat pengembaliannya dulu sebelum menghapus permanen.',
+                ]);
+            }
             $fotoLama = $terkunci->foto_path;
             Audit::catat($request->user(), 'inventaris_dihapus_permanen',
                 $terkunci, [
@@ -623,7 +828,8 @@ class InventarisController extends Controller
                 ? $kondisi : '',
             'lokasi' => mb_substr($teks('lokasi'), 0, 200),
             'status' => in_array($status, [
-                AsetDesa::STATUS_AKTIF, AsetDesa::STATUS_DIHAPUSKAN, 'semua',
+                AsetDesa::STATUS_AKTIF, AsetDesa::STATUS_DIHAPUSKAN,
+                'dipinjam', 'semua',
             ], true) ? $status : AsetDesa::STATUS_AKTIF,
             'urut' => in_array($urut, ['terbaru', 'kode', 'nama'], true)
                 ? $urut : 'terbaru',
@@ -637,9 +843,17 @@ class InventarisController extends Controller
      */
     private function kueri(array $filter): Builder
     {
-        $query = AsetDesa::query();
+        $query = AsetDesa::query()
+            // Jumlah unit sedang dipinjam untuk badge daftar,
+            // tanpa kueri per baris.
+            ->withSum('peminjamanAktif as jumlah_dipinjam', 'jumlah')
+            ->with(['peminjamanAktif' => fn ($q) => $q
+                ->orderBy('tanggal_rencana_kembali')->orderBy('id')]);
 
-        if ($filter['status'] !== 'semua') {
+        if ($filter['status'] === 'dipinjam') {
+            $query->where('status', AsetDesa::STATUS_AKTIF)
+                ->whereHas('peminjamanAktif');
+        } elseif ($filter['status'] !== 'semua') {
             $query->where('status', $filter['status']);
         }
         if ($filter['kategori'] !== '') {
@@ -702,12 +916,24 @@ class InventarisController extends Controller
         $kategori = $per('kategori', AsetDesa::KATEGORI);
         $kondisi = $per('kondisi', AsetDesa::KONDISI);
 
+        $hariIni = WaktuSurat::sekarang()->format('Y-m-d');
+        $pinjamAktif = PeminjamanAset::query()->aktif()
+            ->whereHas('aset', fn (Builder $q) => $q->aktif());
+
         return [
             'kategori' => $kategori,
             'kondisi' => $kondisi,
             'total' => [
                 'jumlah_aset' => array_sum(array_column($kategori, 'jumlah_aset')),
                 'total_unit' => array_sum(array_column($kategori, 'total_unit')),
+            ],
+            'dipinjam' => [
+                'jumlah_aset' => (clone $pinjamAktif)
+                    ->distinct()->count('aset_desa_id'),
+                'total_unit' => (int) (clone $pinjamAktif)->sum('jumlah'),
+                'terlambat' => (clone $pinjamAktif)
+                    ->where('tanggal_rencana_kembali', '<', $hariIni)
+                    ->count(),
             ],
         ];
     }
@@ -913,6 +1139,16 @@ class InventarisController extends Controller
     /** @return array<string, mixed> */
     private function baris(AsetDesa $aset): array
     {
+        // Daftar membawa jumlah_dipinjam dari withSum kueri();
+        // detail/form menghitung langsung dari relasi.
+        $jumlahDipinjam = $aset->getAttribute('jumlah_dipinjam') !== null
+            ? (int) $aset->getAttribute('jumlah_dipinjam')
+            : $aset->jumlahDipinjam();
+        $aktif = $aset->relationLoaded('peminjamanAktif')
+            ? $aset->peminjamanAktif
+            : $aset->peminjamanAktif()
+                ->orderBy('tanggal_rencana_kembali')->orderBy('id')->get();
+
         return [
             'id' => $aset->id,
             'kode' => $aset->kode,
@@ -928,6 +1164,14 @@ class InventarisController extends Controller
             'lokasi' => $aset->lokasi,
             'status' => $aset->status,
             'status_label' => $aset->labelStatus(),
+            'dipinjam' => $jumlahDipinjam > 0,
+            'jumlah_dipinjam' => $jumlahDipinjam,
+            'jumlah_tersedia' => max(0, $aset->jumlah - $jumlahDipinjam),
+            'peminjam_aktif' => $aktif
+                ->map(fn (PeminjamanAset $p): string => $p->nama_peminjam)
+                ->all(),
+            'pinjam_terlambat' => $aktif
+                ->contains(fn (PeminjamanAset $p): bool => $p->terlambat()),
             'ada_foto' => PathFoto::sah(
                 $aset->foto_path, self::DIREKTORI_FOTO.'/',
             ),
@@ -954,6 +1198,26 @@ class InventarisController extends Controller
                 ?->format('Y-m-d'),
             'created_at' => $aset->created_at?->toIso8601String(),
             'updated_at' => $aset->updated_at?->toIso8601String(),
+            // Riwayat peminjaman terbaru dulu; yang masih
+            // dipinjam membawa tombol Kembalikan di detail.
+            'peminjaman' => $aset->peminjaman()
+                ->orderByDesc('tanggal_pinjam')->orderByDesc('id')
+                ->get()
+                ->map(fn (PeminjamanAset $p): array => [
+                    'id' => $p->id,
+                    'nama_peminjam' => $p->nama_peminjam,
+                    'nomor_hp' => $p->nomor_hp,
+                    'jumlah' => $p->jumlah,
+                    'tanggal_pinjam' => $p->tanggal_pinjam->format('Y-m-d'),
+                    'tanggal_rencana_kembali' => $p->tanggal_rencana_kembali->format('Y-m-d'),
+                    'tanggal_kembali' => $p->tanggal_kembali?->format('Y-m-d'),
+                    'kondisi_kembali' => $p->kondisi_kembali,
+                    'kondisi_kembali_label' => $p->labelKondisiKembali(),
+                    'keperluan' => $p->keperluan,
+                    'catatan_kembali' => $p->catatan_kembali,
+                    'masih_dipinjam' => $p->masihDipinjam(),
+                    'terlambat' => $p->terlambat(),
+                ])->all(),
         ];
     }
 
