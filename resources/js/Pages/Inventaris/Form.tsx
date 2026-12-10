@@ -128,7 +128,9 @@ export default function Form() {
                 </h1>
                 <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
                     Catat aset milik desa beserta kondisi dan nilai
-                    perolehannya. Data ini hanya untuk petugas panel dan
+                    perolehannya. Elektronik dan kendaraan satu data
+                    satu barang berkode sendiri; barang massal seperti
+                    kursi atau meja boleh satu data dengan jumlah. Data ini hanya untuk petugas panel dan
                     tidak tampil di website publik.
                 </p>
             </div>
@@ -194,9 +196,15 @@ export default function Form() {
                                         ? 'galat-kategori'
                                         : undefined
                                 }
-                                onChange={(e) =>
-                                    form.setData('kategori', e.target.value)
-                                }
+                                onChange={(e) => {
+                                    form.setData('kategori', e.target.value);
+                                    if (
+                                        e.target.value === 'elektronik' ||
+                                        e.target.value === 'kendaraan'
+                                    ) {
+                                        form.setData('jumlah', '1');
+                                    }
+                                }}
                             >
                                 {kategori.map((item) => (
                                     <option key={item.nilai} value={item.nilai}>
@@ -230,7 +238,17 @@ export default function Form() {
                                 ))}
                             </NativeSelect>
                         </Kolom>
-                        <Kolom id="jumlah" label="Jumlah" galat={galat.jumlah}>
+                        <Kolom
+                            id="jumlah"
+                            label="Jumlah"
+                            bantuan={
+                                form.data.kategori === 'elektronik' ||
+                                form.data.kategori === 'kendaraan'
+                                    ? 'Terkunci 1: satu data satu barang, tiap barang kode inventaris sendiri.'
+                                    : 'Barang massal semerk (kursi, meja) boleh jumlah banyak dalam satu data.'
+                            }
+                            galat={galat.jumlah}
+                        >
                             <Input
                                 id="jumlah"
                                 type="number"
@@ -238,6 +256,10 @@ export default function Form() {
                                 min={1}
                                 step={1}
                                 value={form.data.jumlah}
+                                disabled={
+                                    form.data.kategori === 'elektronik' ||
+                                    form.data.kategori === 'kendaraan'
+                                }
                                 aria-invalid={Boolean(galat.jumlah)}
                                 aria-describedby={
                                     galat.jumlah ? 'galat-jumlah' : undefined
@@ -364,7 +386,11 @@ export default function Form() {
                         <Kolom
                             id="nilai_perolehan"
                             label="Nilai perolehan (rupiah)"
-                            bantuan="Total nilai perolehan catatan ini, tanpa titik atau koma. Isi 0 bila tidak diketahui."
+                            bantuan={
+                                    Number(form.data.jumlah) > 1
+                                        ? 'Total nilai perolehan semua unit catatan ini, tanpa titik atau koma. Nilai per unit dihitung dari total dibagi jumlah.'
+                                        : 'Nilai perolehan barang ini, tanpa titik atau koma. Isi 0 bila tidak diketahui.'
+                                }
                             galat={galat.nilai_perolehan}
                         >
                             <Input
