@@ -48,6 +48,11 @@ function formatUkuran(byte: number): string {
     return `${Math.max(1, Math.round(byte / 1024))} KB`;
 }
 
+function tokenXsrf(): string {
+    const cocok = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+    return cocok?.[1] ? decodeURIComponent(cocok[1]) : '';
+}
+
 function Galat({ pesan }: { pesan?: string }) {
     if (!pesan) {
         return null;
@@ -75,7 +80,11 @@ export default function Backup() {
     const [kataSandiBerjalan, setKataSandiBerjalan] = useState('');
     const [kataSandiLanjut, setKataSandiLanjut] = useState('');
     const [persenRestore, setPersenRestore] = useState<number | null>(null);
-    const potonganDikirim = useRef<string | null>(null);
+    // Persen dari jawaban JSON endpoint potongan; prop pekerjaan
+    // hanya titik awal (mis. sesudah muat ulang halaman).
+    const [persenLokal, setPersenLokal] = useState<number | null>(null);
+    const [galatPotongan, setGalatPotongan] = useState<string | null>(null);
+    const rantaiBerjalan = useRef<string | null>(null);
 
     const formBuat = useForm({
         kata_sandi: '',
@@ -89,28 +98,92 @@ export default function Backup() {
         backup_pengaman: string;
     }>({ paket: null, kata_sandi: '', konfirmasi: '', backup_pengaman: '' });
 
-    // Tanpa queue worker: halaman memanggil endpoint potongan berantai
-    // sampai backup selesai.
+    // Tanpa queue worker: halaman memanggil endpoint potongan
+    // berantai fetch sampai backup selesai. Endpoint menjawab JSON
+    // persen, bukan redirect: redirect back ke URL sesi http lama
+    // di belakang Cloudflare Tunnel diblokir browser (mixed
+    // content) dan rantai macet di 0%.
     useEffect(() => {
         if (!pekerjaan || kataSandiBerjalan === '') {
             return;
         }
-        const kunci = `${pekerjaan.id}-${pekerjaan.persen}`;
-        if (potonganDikirim.current === kunci) {
+        if (rantaiBerjalan.current === pekerjaan.id) {
             return;
         }
-        potonganDikirim.current = kunci;
-        router.post(
-            `/admin/pengaturan/backup/${pekerjaan.id}/potongan`,
-            { kata_sandi: kataSandiBerjalan },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onFinish: () => {
-                    potonganDikirim.current = null;
-                },
-            },
-        );
+        rantaiBerjalan.current = pekerjaan.id;
+        let dibatalkan = false;
+        setGalatPotongan(null);
+        (async () => {
+            try {
+                for (;;) {
+                    const respons = await fetch(
+                        `/admin/pengaturan/backup/${pekerjaan.id}/potongan`,
+                        {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-XSRF-TOKEN': tokenXsrf(),
+                            },
+                            body: JSON.stringify({
+                                kata_sandi: kataSandiBerjalan,
+                            }),
+                        },
+                    );
+                    const isi: unknown = await respons
+                        .json()
+                        .catch(() => null);
+                    if (!respons.ok) {
+                        const pesan =
+                            isi && typeof isi === 'object'
+                                ? ((isi as { message?: string }).message ??
+                                  null)
+                                : null;
+                        throw new Error(
+                            pesan ??
+                                (respons.status === 419
+                                    ? 'Sesi berakhir. Muat ulang halaman lalu lanjutkan backup dengan kata sandi yang sama.'
+                                    : `Potongan backup gagal (${respons.status}). Periksa koneksi lalu lanjutkan backup.`),
+                        );
+                    }
+                    const hasil = isi as {
+                        selesai: boolean;
+                        persen: number;
+                    };
+                    if (dibatalkan) {
+                        return;
+                    }
+                    setPersenLokal(hasil.persen);
+                    if (hasil.selesai) {
+                        setKataSandiBerjalan('');
+                        setPersenLokal(null);
+                        router.reload();
+                        return;
+                    }
+                }
+            } catch (e) {
+                if (!dibatalkan) {
+                    setGalatPotongan(
+                        'Backup terhenti: ' +
+                            (e instanceof Error
+                                ? e.message
+                                : 'potongan backup gagal. Periksa koneksi lalu lanjutkan backup dengan kata sandi yang sama.'),
+                    );
+                    // Lepas kata sandi agar form lanjut tampil lagi;
+                    // pekerjaan di server tetap ada dan bisa diteruskan.
+                    setKataSandiBerjalan('');
+                }
+            } finally {
+                if (rantaiBerjalan.current === pekerjaan.id) {
+                    rantaiBerjalan.current = null;
+                }
+            }
+        })();
+        return () => {
+            dibatalkan = true;
+        };
     }, [pekerjaan, kataSandiBerjalan]);
 
     const daftarPengaman = daftar.filter((b) => b.jenis === 'pengaman');
@@ -228,18 +301,21 @@ export default function Backup() {
                     <div className="mt-4 max-w-3xl">
                         <p className="text-sm">
                             Backup {pekerjaan.jenis} berjalan:{' '}
-                            {pekerjaan.persen}%
+                            {persenLokal ?? pekerjaan.persen}%
                         </p>
+                        <Galat pesan={galatPotongan ?? undefined} />
                         <div
                             className="mt-2 h-2 overflow-hidden rounded bg-muted"
                             role="progressbar"
-                            aria-valuenow={pekerjaan.persen}
+                            aria-valuenow={persenLokal ?? pekerjaan.persen}
                             aria-valuemin={0}
                             aria-valuemax={100}
                         >
                             <div
                                 className="h-full bg-primary"
-                                style={{ width: `${pekerjaan.persen}%` }}
+                                style={{
+                                    width: `${persenLokal ?? pekerjaan.persen}%`,
+                                }}
                             />
                         </div>
                         <div className="mt-4">
