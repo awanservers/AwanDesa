@@ -7,6 +7,7 @@ use App\Services\BackupService;
 use App\Support\Audit;
 use App\Support\KonfirmasiKataSandi;
 use App\Support\VersiApp;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,26 +48,46 @@ class BackupController extends Controller
         // tiap potongan dan hanya dipakai mengenkripsi hasil akhir.
         $service->mulai($data['jenis'], $request->user(), $data['kata_sandi']);
 
-        return back()->with('status', 'Backup dimulai. Jangan tutup halaman sampai selesai.');
+        // Redirect eksplisit ke rute backup, bukan back(): URL
+        // sebelumnya di sesi bisa skema http lama di belakang
+        // Cloudflare Tunnel dan diblokir browser (mixed content).
+        return redirect()->route('pengaturan.backup.index')
+            ->with('status', 'Backup dimulai. Jangan tutup halaman sampai selesai.');
     }
 
-    public function potongan(Request $request, string $pekerjaan, BackupService $service): RedirectResponse
+    /**
+     * Satu potongan backup, dipanggil berantai fetch dari UI.
+     *
+     * Sengaja menjawab JSON persen, BUKAN redirect back(): di
+     * belakang Cloudflare Tunnel URL sebelumnya di sesi dapat
+     * berupa http lama (APP_URL instalasi lama), redirect ke sana
+     * diblokir browser sebagai mixed content, dan rantai potongan
+     * macet di 0% walau potongan pertama sebenarnya terproses.
+     * JSON tidak bergantung skema URL sesi sama sekali.
+     */
+    public function potongan(Request $request, string $pekerjaan, BackupService $service): JsonResponse
     {
         $data = $request->validate([
             'kata_sandi' => ['required', 'string', 'min:10'],
         ]);
         $hasil = $service->potongan($pekerjaan, $data['kata_sandi'], $request->user());
 
-        return back()->with('status', $hasil['selesai']
-            ? "Backup selesai: {$hasil['nama']}. Unduh dan simpan di luar hosting."
-            : "Backup berjalan {$hasil['persen']}%.");
+        return response()->json([
+            'selesai' => $hasil['selesai'],
+            'persen' => $hasil['persen'],
+            'nama' => $hasil['nama'],
+            'pesan' => $hasil['selesai']
+                ? "Backup selesai: {$hasil['nama']}. Unduh dan simpan di luar hosting."
+                : "Backup berjalan {$hasil['persen']}%.",
+        ]);
     }
 
     public function batalkan(Request $request, string $pekerjaan, BackupService $service): RedirectResponse
     {
         $service->batalkan($pekerjaan, $request->user());
 
-        return back()->with('status', 'Backup dibatalkan.');
+        return redirect()->route('pengaturan.backup.index')
+            ->with('status', 'Backup dibatalkan.');
     }
 
     public function unduh(Request $request, string $nama, BackupService $service): BinaryFileResponse

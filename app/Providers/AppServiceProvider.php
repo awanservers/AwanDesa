@@ -163,6 +163,24 @@ class AppServiceProvider extends ServiceProvider
             return $batas;
         });
 
+        // Unduh dan potongan backup khusus admin: batas per AKUN,
+        // bukan per IP. Di belakang Cloudflare Tunnel banyak
+        // permintaan tampak dari IP bersama yang sama; batas per IP
+        // membuat admin sah kena 429 karena lalu lintas lain.
+        // Kunci akun tidak bisa dipalsukan lewat header forwarded,
+        // jadi tidak membuka spoofing. Tamu (seharusnya sudah
+        // ditolak middleware admin) jatuh ke kunci IP.
+        RateLimiter::for('unduh-backup', fn (Request $request): array => [
+            Limit::perMinute(30)->by(
+                'unduh-backup|'.($request->user()?->getKey() ?? 'ip|'.$request->ip())
+            ),
+        ]);
+        RateLimiter::for('potongan-backup', fn (Request $request): array => [
+            Limit::perMinute(600)->by(
+                'potongan-backup|'.($request->user()?->getKey() ?? 'ip|'.$request->ip())
+            ),
+        ]);
+
         RateLimiter::for('pemulihan', fn (Request $request): array => [
             Limit::perMinute(5)->by('pemulihan|'.$request->ip()),
             Limit::perMinute(10)->by('pemulihan|agregat'),

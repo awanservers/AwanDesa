@@ -105,8 +105,9 @@ class ImportPendudukTest extends TestCase
         $job->refresh();
         for ($i = 0; $i < $job->jumlah_potongan; $i++) {
             $this->actingAs($user)
-                ->post("/admin/penduduk/import/{$job->id}/potongan/{$i}")
-                ->assertRedirect("/admin/penduduk/import/{$job->id}");
+                ->postJson("/admin/penduduk/import/{$job->id}/potongan/{$i}")
+                ->assertOk()
+                ->assertJsonStructure(['status', 'potongan_selesai', 'jumlah_potongan', 'persen', 'selesai']);
         }
     }
 
@@ -590,8 +591,8 @@ class ImportPendudukTest extends TestCase
         $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/jalankan");
 
         // Indeks terakhir duluan ditolak jelas, tanpa efek apa pun.
-        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/1")
-            ->assertSessionHasErrors('jalankan');
+        $this->actingAs($operator)->postJson("/admin/penduduk/import/{$job->id}/potongan/1")
+            ->assertStatus(422)->assertJsonStructure(['status', 'pesan']);
         $job->refresh();
         $this->assertSame('menunggu', $job->status);
         $this->assertSame(0, $job->hasil_baru);
@@ -600,15 +601,15 @@ class ImportPendudukTest extends TestCase
         Storage::disk('privat')->assertExists($pathJob);
 
         // Urutan benar berjalan, ulang indeks selesai idempoten.
-        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/0")
-            ->assertSessionHasNoErrors();
-        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/0")
-            ->assertSessionHasNoErrors();
+        $this->actingAs($operator)->postJson("/admin/penduduk/import/{$job->id}/potongan/0")
+            ->assertOk();
+        $this->actingAs($operator)->postJson("/admin/penduduk/import/{$job->id}/potongan/0")
+            ->assertOk();
         $this->assertSame(1, $job->refresh()->hasil_baru);
         $this->assertSame(1, Penduduk::count());
 
-        $this->actingAs($operator)->post("/admin/penduduk/import/{$job->id}/potongan/1")
-            ->assertSessionHasNoErrors();
+        $this->actingAs($operator)->postJson("/admin/penduduk/import/{$job->id}/potongan/1")
+            ->assertOk()->assertJsonPath('selesai', true);
         $this->assertSame('selesai', $job->refresh()->status);
         $this->assertSame(2, $job->hasil_baru);
         Storage::disk('privat')->assertMissing($pathJob);

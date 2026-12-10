@@ -68,6 +68,11 @@ const LABEL_STATUS: Record<string, string> = {
     kedaluwarsa: 'Kedaluwarsa',
 };
 
+function tokenXsrf(): string {
+    const cocok = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+    return cocok?.[1] ? decodeURIComponent(cocok[1]) : '';
+}
+
 function Angka({ label, nilai }: { label: string; nilai: number }) {
     return (
         <div className="rounded-md border border-border bg-muted px-3 py-2">
@@ -93,41 +98,98 @@ export default function Import() {
         buat_kategori: false,
     });
     const [menjalankan, setMenjalankan] = useState(false);
+    const [potonganLokal, setPotonganLokal] = useState<number | null>(null);
+    const [galatRantai, setGalatRantai] = useState<string | null>(null);
     const [membatalkan, setMembatalkan] = useState(false);
 
     const sedangBerjalan =
         job !== null && (job.status === 'menunggu' || job.status === 'berjalan');
 
     // Tanpa queue worker: UI memanggil endpoint potongan berantai
-    // per indeks sampai selesai. Membuka ulang halaman melanjutkan
-    // dari potongan berikutnya karena endpoint idempoten.
-    const potonganDikirim = useRef<string | null>(null);
+    // fetch per indeks sampai selesai. Endpoint menjawab JSON
+    // progres, bukan redirect (redirect URL http lama di belakang
+    // Cloudflare Tunnel diblokir browser dan rantai macet diam).
+    // Membuka ulang halaman melanjutkan dari potongan berikutnya
+    // karena endpoint idempoten. Kegagalan tampil sebagai pesan,
+    // bukan diam di persen yang sama.
+    const rantaiBerjalan = useRef<number | null>(null);
     useEffect(() => {
         if (!job || !sedangBerjalan) {
             return;
         }
-        const indeks = job.potongan_selesai;
-        if (indeks >= job.jumlah_potongan) {
+        if (rantaiBerjalan.current === job.id) {
             return;
         }
-        const kunci = `${job.id}-${indeks}`;
-        if (potonganDikirim.current === kunci) {
-            return;
-        }
-        potonganDikirim.current = kunci;
-        router.post(
-            `/admin/penduduk/import/${job.id}/potongan/${indeks}`,
-            {},
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onFinish: () => {
-                    if (potonganDikirim.current === kunci) {
-                        potonganDikirim.current = null;
+        rantaiBerjalan.current = job.id;
+        let dibatalkan = false;
+        setGalatRantai(null);
+        (async () => {
+            try {
+                let indeks = job.potongan_selesai;
+                while (indeks < job.jumlah_potongan) {
+                    const respons = await fetch(
+                        `/admin/penduduk/import/${job.id}/potongan/${indeks}`,
+                        {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-XSRF-TOKEN': tokenXsrf(),
+                            },
+                        },
+                    );
+                    const isi: unknown = await respons
+                        .json()
+                        .catch(() => null);
+                    if (!respons.ok) {
+                        const pesan =
+                            isi && typeof isi === 'object'
+                                ? ((isi as { pesan?: string }).pesan ?? null)
+                                : null;
+                        throw new Error(
+                            pesan ??
+                                (respons.status === 419
+                                    ? 'Sesi berakhir. Muat ulang halaman untuk melanjutkan import.'
+                                    : `Import gagal pada potongan ${indeks + 1} (${respons.status}). Muat ulang halaman untuk memeriksa statusnya.`),
+                        );
                     }
-                },
-            },
-        );
+                    const hasil = isi as {
+                        status: string;
+                        potongan_selesai: number;
+                        selesai: boolean;
+                    };
+                    if (dibatalkan) {
+                        return;
+                    }
+                    setPotonganLokal(hasil.potongan_selesai);
+                    if (hasil.selesai) {
+                        break;
+                    }
+                    indeks = hasil.potongan_selesai;
+                }
+                if (!dibatalkan) {
+                    setPotonganLokal(null);
+                    router.reload();
+                }
+            } catch (e) {
+                if (!dibatalkan) {
+                    setGalatRantai(
+                        e instanceof Error
+                            ? e.message
+                            : 'Import gagal diproses. Muat ulang halaman untuk memeriksa statusnya.',
+                    );
+                    router.reload();
+                }
+            } finally {
+                if (rantaiBerjalan.current === job.id) {
+                    rantaiBerjalan.current = null;
+                }
+            }
+        })();
+        return () => {
+            dibatalkan = true;
+        };
     }, [job, sedangBerjalan]);
 
     function unggah(event: FormEvent) {
@@ -183,6 +245,14 @@ export default function Import() {
                 </Link>
             </div>
 
+            {galatRantai && (
+                <p
+                    role="alert"
+                    className="mt-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+                >
+                    {galatRantai}
+                </p>
+            )}
             {flash.status && (
                 <p
                     role="status"
@@ -516,7 +586,8 @@ export default function Import() {
                     {sedangBerjalan && (
                         <div className="mt-4">
                             <p role="status" className="text-sm text-muted-foreground">
-                                Memproses potongan {job.potongan_selesai} dari{' '}
+                                Memproses potongan{' '}
+                                {potonganLokal ?? job.potongan_selesai} dari{' '}
                                 {job.jumlah_potongan}. Jangan tutup halaman ini
                                 sebelum selesai; membuka ulang halaman akan
                                 melanjutkan potongan berikutnya.
@@ -526,13 +597,13 @@ export default function Import() {
                                 role="progressbar"
                                 aria-valuemin={0}
                                 aria-valuemax={job.jumlah_potongan}
-                                aria-valuenow={job.potongan_selesai}
+                                aria-valuenow={potonganLokal ?? job.potongan_selesai}
                                 aria-label="Kemajuan potongan import"
                             >
                                 <div
                                     className="h-full bg-primary transition-all"
                                     style={{
-                                        width: `${job.jumlah_potongan > 0 ? (job.potongan_selesai / job.jumlah_potongan) * 100 : 0}%`,
+                                        width: `${job.jumlah_potongan > 0 ? ((potonganLokal ?? job.potongan_selesai) / job.jumlah_potongan) * 100 : 0}%`,
                                     }}
                                 />
                             </div>

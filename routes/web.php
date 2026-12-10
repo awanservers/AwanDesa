@@ -128,11 +128,11 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         Route::post('/pengaturan/backup', [BackupController::class, 'store'])
             ->middleware('throttle:10,1')->name('pengaturan.backup.store');
         Route::post('/pengaturan/backup/{pekerjaan}/potongan', [BackupController::class, 'potongan'])
-            ->middleware('throttle:600,1')->name('pengaturan.backup.potongan');
+            ->middleware('throttle:potongan-backup')->name('pengaturan.backup.potongan');
         Route::delete('/pengaturan/backup/{pekerjaan}', [BackupController::class, 'batalkan'])
             ->name('pengaturan.backup.batalkan');
         Route::get('/pengaturan/backup/{nama}/unduh', [BackupController::class, 'unduh'])
-            ->middleware(['throttle:30,1', 'password.confirm'])->name('pengaturan.backup.unduh');
+            ->middleware(['throttle:unduh-backup', 'password.confirm'])->name('pengaturan.backup.unduh');
         Route::post('/pengaturan/backup/restore', [BackupController::class, 'restore'])
             ->middleware(['throttle:5,1', 'password.confirm'])->name('pengaturan.backup.restore');
         Route::get('/pengaturan/update', [UpdateController::class, 'index'])
