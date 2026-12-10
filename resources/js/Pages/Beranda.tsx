@@ -28,10 +28,8 @@ export default function Beranda({ izin, modul }: BerandaProps) {
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 Beranda
             </h1>
-            <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                Selamat datang di AwanDesa, Sistem Informasi Desa untuk satu
-                desa. Pekerjaan sesuai izin akun Anda diringkas di bawah;
-                menu lengkap ada di bilah samping.
+            <p className="mt-1 text-sm text-muted-foreground">
+                Selamat datang. Ringkasan pekerjaan Anda ada di bawah.
             </p>
 
             <AksiCepatBeranda izin={izin} />
