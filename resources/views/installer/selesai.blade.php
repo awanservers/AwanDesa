@@ -39,6 +39,7 @@
             background: linear-gradient(135deg, #22d3ee, #2dd4bf);
         }
         .catatan { color: #94a3b8; font-size: 14px; }
+        .peringatan-captcha { color: #fde68a; background: rgba(251, 191, 36, .12); border: 1px solid #b45309; border-radius: 12px; padding: 12px 16px; }
         .langkah { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 22px; padding: 0; list-style: none; }
         .langkah li {
             padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
@@ -63,6 +64,9 @@
 
     <div class="kartu">
         <p>Masuk dengan username admin <code>{{ $username }}</code> dan kata sandi yang baru dibuat.</p>
+        @if (!empty($peringatanCaptcha))
+            <p class="peringatan-captcha" role="alert">{{ $peringatanCaptcha }}</p>
+        @endif
         <p class="catatan">
             Installer sekarang terkunci permanen. Berkas
             <code>storage/app/terpasang.lock</code> jangan dihapus &mdash; berkas itu
