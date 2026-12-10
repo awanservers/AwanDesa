@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Pengaduan;
 use App\Support\VersiApp;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -57,6 +59,17 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => $request->session()->get('status'),
             ],
+            // Badge menu Pengaduan: jumlah pengaduan baru, hanya
+            // untuk pemegang pengaduan.lihat (admin termasuk).
+            // Null berarti menu/badge tidak tampil dan hitungannya
+            // tidak dibocorkan. Tabel dicek dulu agar halaman panel
+            // tidak error sesudah update berkas sebelum migrasi
+            // pengaduan berjalan.
+            'pengaduan_baru' => $user !== null
+                && $user->punyaIzin('pengaduan.lihat')
+                && Schema::hasTable('pengaduan')
+                    ? Pengaduan::baru()->count()
+                    : null,
             // Nomor versi tampil di panel agar operator dan admin
             // tahu persis rilis yang berjalan saat meminta bantuan.
             'versi_app' => VersiApp::terpasang(),
