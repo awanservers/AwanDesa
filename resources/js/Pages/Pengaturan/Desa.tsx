@@ -110,7 +110,7 @@ const BIDANG: {
     {
         kolom: 'kode_wilayah',
         label: 'Kode wilayah',
-        bantuan: 'Kode Kemendagri desa, misalnya 32.01.01.2001.',
+        bantuan: 'Misalnya 32.01.01.2001.',
     },
     { kolom: 'alamat', label: 'Alamat kantor desa' },
     {
@@ -118,14 +118,14 @@ const BIDANG: {
         label: 'Kode pos',
         autoComplete: 'postal-code',
         inputMode: 'numeric',
-        bantuan: '5 digit angka, tampil di kop surat.',
+        bantuan: '5 digit, tampil di kop.',
     },
     { kolom: 'telepon', label: 'Telepon', type: 'tel', autoComplete: 'tel' },
     { kolom: 'email', label: 'Email desa', type: 'email', autoComplete: 'email' },
     {
         kolom: 'jam_layanan',
         label: 'Jam layanan kantor desa',
-        bantuan: 'Tampil di halaman kontak website publik, misalnya Senin-Jumat, 08.00-15.00 WIB.',
+        bantuan: 'Misalnya Senin-Jumat, 08.00-15.00 WIB.',
     },
     {
         kolom: 'website',
@@ -138,13 +138,13 @@ const BIDANG: {
         kolom: 'kode_desa_singkat',
         label: 'Kode desa singkat',
         bantuan:
-            'Dipakai pada nomor surat, misalnya Ds-Sukamaju. Kosongkan untuk dibuatkan dari nama desa saat disimpan.',
+            'Misalnya Ds-Sukamaju. Kosongkan untuk dibuatkan otomatis.',
     },
     {
         kolom: 'pola_nomor_surat',
         label: 'Pola nomor surat',
         bantuan:
-            'Wajib memuat {kode}, {nomor_urut}, dan {tahun} agar nomor tidak berulang. Penanda lain yang boleh dipakai: {kode_desa}, {bulan_romawi}. Kosongkan untuk pola bawaan.',
+            'Wajib {kode}, {nomor_urut}, {tahun}. Boleh juga {kode_desa}, {bulan_romawi}. Kosong = pola bawaan.',
     },
 ];
 
@@ -379,12 +379,11 @@ export default function Desa() {
         <AdminLayout judul="Pengaturan Desa">
             <Head title="Pengaturan Desa" />
 
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                 Pengaturan Desa
             </h1>
-            <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                Identitas desa ini dipakai pada kop surat dan website
-                publik. Periksa pratinjau kop di samping sebelum menyimpan.
+            <p className="mt-1 text-sm text-muted-foreground">
+                Identitas untuk kop surat dan website publik.
             </p>
 
             {!dapat_ubah && (
@@ -430,11 +429,11 @@ export default function Desa() {
                 </p>
             )}
 
-            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
                 <form onSubmit={kirim} noValidate>
                     <fieldset
                         disabled={!dapat_ubah || form.processing}
-                        className="flex flex-col gap-4"
+                        className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5"
                     >
                         {tab === 'kop' && (
                             <p className="text-sm text-muted-foreground">
@@ -450,22 +449,30 @@ export default function Desa() {
                                 publik desa.
                             </p>
                         )}
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
                             {BIDANG.filter((bidang) => TAB_KOLOM[bidang.kolom] === tab).map((bidang) => (
                                 <div
                                     key={bidang.kolom}
                                     className={
                                         bidang.kolom === 'alamat' ||
                                         bidang.kolom === 'pola_nomor_surat'
-                                            ? 'flex flex-col gap-2 sm:col-span-2'
-                                            : 'flex flex-col gap-2'
+                                            ? 'flex min-w-0 flex-col gap-1.5 sm:col-span-2'
+                                            : 'flex min-w-0 flex-col gap-1.5'
                                     }
                                 >
-                                    <Label htmlFor={bidang.kolom}>
+                                    <Label
+                                        htmlFor={bidang.kolom}
+                                        className="text-xs font-medium text-muted-foreground"
+                                    >
                                         {bidang.label}
-                                        {bidang.wajib ? '' : ' (opsional)'}
+                                        {!bidang.wajib && (
+                                            <span className="font-normal opacity-70">
+                                                opsional
+                                            </span>
+                                        )}
                                     </Label>
                                     <Input
+                                        className="h-10 min-h-10 rounded-lg bg-background/60 px-3 text-sm"
                                         id={bidang.kolom}
                                         type={bidang.type ?? 'text'}
                                         autoComplete={bidang.autoComplete}
@@ -501,7 +508,7 @@ export default function Desa() {
                                         <p
                                             id={`galat-${bidang.kolom}`}
                                             role="alert"
-                                            className="text-sm text-destructive"
+                                            className="text-xs text-destructive"
                                         >
                                             {galat[bidang.kolom]}
                                         </p>
@@ -511,8 +518,8 @@ export default function Desa() {
                         </div>
 
                         {tab === 'keamanan' && (
-                        <fieldset className="flex flex-col gap-4 rounded-lg border border-border p-4">
-                            <legend className="px-1 font-semibold">
+                        <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-background/40 p-3.5">
+                            <legend className="px-1 text-sm font-semibold">
                                 Captcha Turnstile (opsional)
                             </legend>
                             <p className="text-sm text-muted-foreground">
@@ -525,10 +532,11 @@ export default function Desa() {
                             </p>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="flex flex-col gap-2">
-                                    <Label htmlFor="turnstile_site_key">
+                                    <Label htmlFor="turnstile_site_key" className="text-xs font-medium text-muted-foreground">
                                         Site key (opsional)
                                     </Label>
                                     <Input
+                                        className="h-10 min-h-10 rounded-lg bg-background/60 px-3 text-sm"
                                         id="turnstile_site_key"
                                         autoComplete="off"
                                         value={form.data.turnstile_site_key}
@@ -551,17 +559,18 @@ export default function Desa() {
                                         <p
                                             id="galat-turnstile_site_key"
                                             role="alert"
-                                            className="text-sm text-destructive"
+                                            className="text-xs text-destructive"
                                         >
                                             {galat.turnstile_site_key}
                                         </p>
                                     )}
                                 </div>
                                 <div className="flex flex-col gap-2">
-                                    <Label htmlFor="turnstile_secret_key">
+                                    <Label htmlFor="turnstile_secret_key" className="text-xs font-medium text-muted-foreground">
                                         Secret key (opsional)
                                     </Label>
                                     <Input
+                                        className="h-10 min-h-10 rounded-lg bg-background/60 px-3 text-sm"
                                         id="turnstile_secret_key"
                                         type="password"
                                         autoComplete="new-password"
@@ -590,7 +599,7 @@ export default function Desa() {
                                         <p
                                             id="galat-turnstile_secret_key"
                                             role="alert"
-                                            className="text-sm text-destructive"
+                                            className="text-xs text-destructive"
                                         >
                                             {galat.turnstile_secret_key}
                                         </p>
@@ -608,7 +617,7 @@ export default function Desa() {
 
                         {tab === 'identitas' && (
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="logo">Logo desa (opsional)</Label>
+                            <Label htmlFor="logo" className="text-xs font-medium text-muted-foreground">Logo desa <span className="font-normal opacity-70">opsional</span></Label>
                             <PilihBerkas
                                 key={kunciLogo}
                                 id="logo"
@@ -640,7 +649,7 @@ export default function Desa() {
                                 <p
                                     id="galat-logo"
                                     role="alert"
-                                    className="text-sm text-destructive"
+                                    className="text-xs text-destructive"
                                 >
                                     {galat.logo}
                                 </p>
@@ -669,29 +678,24 @@ export default function Desa() {
                         )}
 
                         {dapat_ubah && (
-                            <div className="flex flex-wrap items-center gap-3">
-                                <Button
-                                    type="submit"
-                                    disabled={form.processing}
-                                >
+                            <div className="sticky bottom-24 z-10 -mx-1 flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur lg:bottom-4">
+                                <p className="min-w-0 truncate text-xs text-muted-foreground" aria-live="polite">
                                     {form.processing
                                         ? 'Menyimpan…'
-                                        : 'Simpan Pengaturan'}
-                                </Button>
-                                {adaDraf && (
-                                    <>
-                                        <p className="text-sm text-muted-foreground">
-                                            Draf tersimpan di perangkat ini.
-                                        </p>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={buangDraf}
-                                        >
-                                            Buang Draf
+                                        : adaDraf
+                                          ? 'Draf tersimpan di perangkat ini'
+                                          : 'Belum ada perubahan'}
+                                </p>
+                                <div className="flex shrink-0 items-center gap-2">
+                                    {adaDraf && (
+                                        <Button type="button" variant="ghost" size="sm" onClick={buangDraf}>
+                                            Buang draf
                                         </Button>
-                                    </>
-                                )}
+                                    )}
+                                    <Button type="submit" size="sm" disabled={form.processing}>
+                                        {form.processing ? 'Menyimpan…' : 'Simpan'}
+                                    </Button>
+                                </div>
                             </div>
                         )}
                     </fieldset>
@@ -704,12 +708,12 @@ export default function Desa() {
                     mengecil mengikuti lebar kolom. */}
                 <section
                     aria-label="Pratinjau kop surat"
-                    className="rounded-lg border border-border bg-card p-5 text-card-foreground lg:sticky lg:top-24"
+                    className="rounded-xl border border-border bg-card p-4 text-card-foreground lg:sticky lg:top-24"
                 >
-                    <h2 className="text-sm font-semibold text-muted-foreground">
+                    <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Pratinjau kop surat
                     </h2>
-                    <div className="mt-4 rounded-md border border-border bg-white p-4">
+                    <div className="mt-3 rounded-lg border border-border bg-white p-3">
                         <KopSurat
                             kop={{
                                 // Kosong: placeholder agar kop tidak
@@ -734,7 +738,7 @@ export default function Desa() {
                             Belum ada logo; kop tercetak tanpa logo.
                         </p>
                     )}
-                    <dl className="mt-4 flex flex-col gap-2 text-sm">
+                    <dl className="mt-3 flex flex-col gap-1.5 text-xs">
                         <div className="flex justify-between gap-4">
                             <dt className="text-muted-foreground">Provinsi</dt>
                             <dd className="text-right font-medium">
