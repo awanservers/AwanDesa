@@ -185,10 +185,29 @@ saja agar tidak ditawarkan saat membuat surat. Jenis baku yang
 dihapus permanen tidak akan muncul lagi sesudah update aplikasi,
 dan perubahan redaksi desa tidak ditimpa update.
 
+Surat Keterangan Kelahiran dan Surat Keterangan Kematian diisi
+lengkap: hari dan tanggal (hari terisi otomatis dari tanggal),
+jam, tempat, data bayi atau penyebab kematian, serta data pelapor
+(nama, NIK 16 digit, tanggal lahir, pekerjaan, alamat, dan hubungan
+dengan yang lahir/meninggal). Saat update, template baku lama yang
+belum pernah diubah desa dinaikkan ke isi lengkap ini; redaksi atau
+field yang sudah diubah desa tidak ditimpa.
+
+## Cetak daftar
+
+Menu **Penduduk**, **Keluarga**, **Perangkat Desa**, dan
+**Pengaduan** mempunyai tombol **Cetak**. Hasilnya mengikuti
+filter yang sedang aktif di daftar, berkop desa, dan dapat
+dicetak di kertas **A4** atau **F4** (atau disimpan PDF lewat
+dialog cetak yang sama). NIK dan nomor KK hanya tercetak
+tersamar; daftar pengaduan tidak memuat nomor HP, isi
+pengaduan, dan catatan internal.
+
 ## Statistik dan Beranda
 
-Beranda menampilkan ringkasan desa bagi pengguna berizin
-statistik. Menu **Statistik** menampilkan rincian kependudukan
+Beranda menampilkan tanggal dan jam berjalan (WIB), ringkasan
+desa bagi pengguna berizin statistik, dan statistik ringkas
+tiap modul yang izin lihatnya dipegang akun. Menu **Statistik** menampilkan rincian kependudukan
 (misalnya menurut dusun, jenis kelamin, dan kelompok umur) dari
 data aktif saat ini. Angka berubah mengikuti data; bila angka
 terlihat janggal, periksa dulu peristiwa dan status aktif warga
