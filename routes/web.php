@@ -216,6 +216,8 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     // sebagai id.
     Route::get('/penduduk', [PendudukController::class, 'index'])
         ->middleware('can:penduduk.lihat')->name('penduduk.index');
+    Route::get('/penduduk/cetak', [PendudukController::class, 'cetak'])
+        ->middleware('can:penduduk.lihat')->name('penduduk.cetak');
     Route::get('/penduduk/ekspor', [PendudukController::class, 'ekspor'])
         ->middleware(['can:penduduk.ekspor', 'throttle:10,1'])
         ->name('penduduk.ekspor');
@@ -268,6 +270,8 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
 
     Route::get('/keluarga', [KeluargaController::class, 'index'])
         ->middleware('can:keluarga.lihat')->name('keluarga.index');
+    Route::get('/keluarga/cetak', [KeluargaController::class, 'cetak'])
+        ->middleware('can:keluarga.lihat')->name('keluarga.cetak');
     Route::get('/keluarga/cari-anggota', [KeluargaController::class, 'cariAnggota'])
         ->middleware('throttle:cari')->name('keluarga.cari-anggota');
     Route::get('/keluarga/tambah', [KeluargaController::class, 'create'])
@@ -287,6 +291,8 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     // didaftarkan sebelum rute {perangkat} agar tidak tertangkap id.
     Route::get('/perangkat', [PerangkatDesaController::class, 'index'])
         ->middleware('can:perangkat.lihat')->name('perangkat.index');
+    Route::get('/perangkat/cetak', [PerangkatDesaController::class, 'cetak'])
+        ->middleware('can:perangkat.lihat')->name('perangkat.cetak');
     Route::get('/perangkat/cari-penduduk', [PerangkatDesaController::class, 'cariPenduduk'])
         ->middleware('throttle:cari')->name('perangkat.cari-penduduk');
     Route::post('/perangkat', [PerangkatDesaController::class, 'store'])
@@ -437,6 +443,8 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     // angka agar tidak tertangkap kata lain.
     Route::get('/pengaduan', [PengaduanController::class, 'index'])
         ->middleware('can:pengaduan.lihat')->name('pengaduan.index');
+    Route::get('/pengaduan/cetak', [PengaduanController::class, 'cetak'])
+        ->middleware('can:pengaduan.lihat')->name('pengaduan.cetak');
     Route::get('/pengaduan/{pengaduan}', [PengaduanController::class, 'show'])
         ->whereNumber('pengaduan')
         ->middleware('can:pengaduan.lihat')->name('pengaduan.show');
