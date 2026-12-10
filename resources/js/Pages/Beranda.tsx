@@ -4,15 +4,23 @@ import {
     AksiCepatBeranda,
     type IzinBeranda,
 } from '@/components/aksi-cepat-beranda';
+import {
+    RingkasanModulBeranda,
+    type RingkasanModul,
+} from '@/components/ringkasan-modul-beranda';
 import AdminLayout from '@/layouts/AdminLayout';
 
 interface BerandaProps {
-    izin: IzinBeranda;
+    izin: IzinBeranda & {
+        pengaduan_lihat?: boolean;
+        inventaris_lihat?: boolean;
+    };
+    modul?: RingkasanModul | null;
 }
 
-export default function Beranda({ izin }: BerandaProps) {
-    const adaAksi =
-        izin.penduduk_tambah || izin.surat_tambah;
+export default function Beranda({ izin, modul }: BerandaProps) {
+    const adaAksi = izin.penduduk_tambah || izin.surat_tambah;
+    const adaModul = Boolean(modul?.pengaduan || modul?.inventaris);
 
     return (
         <AdminLayout judul="Beranda">
@@ -22,17 +30,18 @@ export default function Beranda({ izin }: BerandaProps) {
             </h1>
             <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
                 Selamat datang di AwanDesa, Sistem Informasi Desa untuk satu
-                desa. Menu di bilah samping membuka data penduduk, keluarga,
-                wilayah, dan layanan surat sesuai izin akun Anda.
+                desa. Pekerjaan sesuai izin akun Anda diringkas di bawah;
+                menu lengkap ada di bilah samping.
             </p>
 
             <AksiCepatBeranda izin={izin} />
 
-            {!adaAksi && (
+            <RingkasanModulBeranda modul={modul} />
+
+            {!adaAksi && !adaModul && (
                 <p className="mt-6 max-w-2xl rounded-md border border-border bg-muted px-3 py-2 text-sm">
-                    Akun Anda belum memiliki izin untuk menambah penduduk
-                    atau membuat surat. Hubungi admin desa bila izin itu
-                    seharusnya ada.
+                    Akun Anda belum memiliki izin membuka modul apa pun.
+                    Hubungi admin desa bila izin itu seharusnya ada.
                 </p>
             )}
         </AdminLayout>
