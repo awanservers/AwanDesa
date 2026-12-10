@@ -175,6 +175,10 @@ function useMenu() {
             href: '/admin/pengaturan/desa',
             ikon: LandmarkIcon,
         });
+    }
+    // Kategori Master izinnya tersendiri (kategori.lihat), bukan
+    // pengaturan.lihat: Operator Website tidak melihat menu ini.
+    if (izin.includes('kategori.lihat')) {
         menu.push({
             label: 'Kategori Master',
             href: '/admin/pengaturan/kategori',
