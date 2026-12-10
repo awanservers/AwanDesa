@@ -65,7 +65,7 @@
     .kepala-desa {
         display: grid; grid-template-columns: 132px 1fr; gap: 26px;
         align-items: center; background: #ffffff;
-        border: 1px solid var(--garis); border-left: 6px solid var(--aksen);
+        border: 1px solid var(--garis);
         border-radius: 18px; box-shadow: var(--bayang-kartu);
         padding: 26px 30px; margin-bottom: 24px;
     }
@@ -86,7 +86,7 @@
     }
     .inisial {
         display: flex; align-items: center; justify-content: center;
-        background: linear-gradient(140deg, var(--aksen) 0%, var(--aksen-gelap) 100%);
+        background: var(--aksen-gelap);
         color: #ffffff;
         font-family: Georgia, "Times New Roman", serif;
         font-weight: 700; line-height: 1;

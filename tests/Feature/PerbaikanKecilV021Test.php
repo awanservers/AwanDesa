@@ -171,7 +171,7 @@ class PerbaikanKecilV021Test extends TestCase
                 ->where('keluarga.anggota.1.id', $anggota->id));
     }
 
-    public function test_beranda_aksi_cepat_dan_jumlah_surat_terbit_sesuai_izin(): void
+    public function test_beranda_aksi_cepat_sesuai_izin_tanpa_kartu_surat_terbit(): void
     {
         $this->withoutVite();
         KatalogJenisSurat::sinkronkan();
@@ -196,8 +196,8 @@ class PerbaikanKecilV021Test extends TestCase
             ]);
         }
 
-        // Dashboard statistik: aksi cepat + kartu surat terbit (yang
-        // dibatalkan tidak dihitung).
+        // Dashboard statistik: aksi cepat saja; kartu jumlah surat
+        // terbit dihapus (v0.3.4), arsip lewat menu Layanan Surat.
         $lengkap = User::factory()->operatorDenganIzin([
             'statistik.lihat', 'penduduk.tambah', 'surat.tambah', 'surat.lihat',
         ])->create();
@@ -208,10 +208,9 @@ class PerbaikanKecilV021Test extends TestCase
                 ->where('izin.penduduk_tambah', true)
                 ->where('izin.surat_tambah', true)
                 ->where('izin.surat_lihat', true)
-                ->where('surat_terbit', 2));
+                ->missing('surat_terbit'));
 
-        // Beranda biasa (tanpa statistik) tetap dapat aksi cepat dan
-        // kartu surat bila berizin surat.lihat.
+        // Beranda biasa (tanpa statistik) tetap dapat aksi cepat.
         $operator = User::factory()->operatorDenganIzin([
             'penduduk.tambah', 'surat.tambah', 'surat.lihat',
         ])->create();
@@ -223,10 +222,9 @@ class PerbaikanKecilV021Test extends TestCase
                 ->where('izin.penduduk_tambah', true)
                 ->where('izin.surat_tambah', true)
                 ->where('izin.surat_lihat', true)
-                ->where('surat_terbit', 2));
+                ->missing('surat_terbit'));
 
-        // Tanpa surat.lihat jumlah surat tidak dibocorkan dan tombol
-        // yang tidak berizin tidak ditawarkan.
+        // Tombol yang tidak berizin tidak ditawarkan.
         $terbatas = User::factory()->operator()->create();
         $this->actingAs($terbatas)->get('/admin')
             ->assertOk()
@@ -235,6 +233,6 @@ class PerbaikanKecilV021Test extends TestCase
                 ->where('izin.penduduk_tambah', false)
                 ->where('izin.surat_tambah', false)
                 ->where('izin.surat_lihat', false)
-                ->where('surat_terbit', null));
+                ->missing('surat_terbit'));
     }
 }

@@ -27,7 +27,7 @@
     }
     .saringan-kategori a {
         display: inline-flex; align-items: center; gap: 8px;
-        min-height: 44px; padding: 8px 16px; border-radius: 999px;
+        min-height: 44px; padding: 8px 14px; border-radius: 8px;
         border: 1px solid var(--garis); background: #ffffff;
         color: var(--tinta); font-weight: 600; text-decoration: none;
     }

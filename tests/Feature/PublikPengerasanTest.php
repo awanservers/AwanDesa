@@ -254,7 +254,7 @@ class PublikPengerasanTest extends TestCase
             ->assertDontSee('Belum ada artikel terbit');
     }
 
-    public function test_sitemap_cache_pendek_dan_fokus_pita_angka_terlihat(): void
+    public function test_sitemap_cache_pendek_dan_statistik_beranda_terang(): void
     {
         $this->desa();
         Penduduk::factory()->create();
@@ -265,10 +265,10 @@ class PublikPengerasanTest extends TestCase
             (string) $sitemap->headers->get('Cache-Control')
         );
 
-        // Tautan Statistik di pita angka berlatar hijau gelap: garis
-        // fokusnya harus putih, bukan hijau gelap yang sama.
+        // Statistik beranda kartu terang, bukan blok hijau penuh.
         $this->get('/')->assertOk()
-            ->assertSee('.pita-angka a:focus-visible', false)
-            ->assertSee('outline-color: #ffffff', false);
+            ->assertSee('Statistik Ringkas')
+            ->assertSee('Statistik lengkap')
+            ->assertDontSee('pita-angka', false);
     }
 }

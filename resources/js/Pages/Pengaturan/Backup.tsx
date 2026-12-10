@@ -2,6 +2,10 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import {
+    GerbangKonfirmasiSandi,
+    konfirmasiSandiBerlaku,
+} from '@/components/konfirmasi-sandi';
 import { PilihBerkas } from '@/components/pilih-berkas';
 import { StatusProses } from '@/components/status-proses';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -32,6 +36,7 @@ interface BackupProps {
     pekerjaan: Pekerjaan | null;
     retensi: number;
     versi_terpasang: string;
+    konfirmasi_sandi_berlaku_sampai: number | null;
     errors: Record<string, string>;
     [key: string]: unknown;
 }
@@ -55,7 +60,15 @@ function Galat({ pesan }: { pesan?: string }) {
 }
 
 export default function Backup() {
-    const { daftar, pekerjaan, retensi, versi_terpasang, flash, errors } =
+    const {
+        daftar,
+        pekerjaan,
+        retensi,
+        versi_terpasang,
+        konfirmasi_sandi_berlaku_sampai,
+        flash,
+        errors,
+    } =
         usePage<PropsBersama & BackupProps>().props;
     // Kata sandi hanya hidup di memori halaman ini selama backup
     // berjalan; server tidak menyimpannya.
@@ -101,6 +114,9 @@ export default function Backup() {
     }, [pekerjaan, kataSandiBerjalan]);
 
     const daftarPengaman = daftar.filter((b) => b.jenis === 'pengaman');
+    const sandiTerkonfirmasi = konfirmasiSandiBerlaku(
+        konfirmasi_sandi_berlaku_sampai,
+    );
     const daftarGalatRestore = Object.values(formRestore.errors).filter(
         Boolean,
     );
@@ -113,6 +129,12 @@ export default function Backup() {
 
     function restore(event: FormEvent) {
         event.preventDefault();
+        // Konfirmasi bisa kedaluwarsa selagi halaman terbuka: arahkan
+        // konfirmasi dulu, jangan mulai unggahan yang pasti batal.
+        if (!konfirmasiSandiBerlaku(konfirmasi_sandi_berlaku_sampai)) {
+            router.visit('/admin/konfirmasi-kata-sandi?tujuan=backup');
+            return;
+        }
         // Validasi sebelum kirim, termasuk backup pengaman: kekurangan
         // ditunjuk langsung, bukan sesudah unggahan besar ditolak.
         let sah = true;
@@ -368,10 +390,16 @@ export default function Backup() {
                                     </p>
                                 </div>
                                 <a
-                                    href={`/admin/pengaturan/backup/${berkas.nama}/unduh`}
+                                    href={
+                                        sandiTerkonfirmasi
+                                            ? `/admin/pengaturan/backup/${berkas.nama}/unduh`
+                                            : '/admin/konfirmasi-kata-sandi?tujuan=backup'
+                                    }
                                     className={buttonVariants({ variant: 'outline', size: 'sm' })}
                                 >
-                                    Unduh
+                                    {sandiTerkonfirmasi
+                                        ? 'Unduh'
+                                        : 'Konfirmasi untuk unduh'}
                                 </a>
                             </li>
                         ))}
@@ -425,6 +453,13 @@ export default function Backup() {
                                 </ul>
                             </div>
                         )}
+                    {!sandiTerkonfirmasi && (
+                        <GerbangKonfirmasiSandi
+                            tujuan="backup"
+                            aksi="memilih dan mengunggah paket restore"
+                            className="sm:col-span-2"
+                        />
+                    )}
                     <div className="sm:col-span-2">
                         <Label htmlFor="paket-restore">Paket backup (.zip)</Label>
                         <div className="mt-1">
@@ -432,7 +467,7 @@ export default function Backup() {
                                 id="paket-restore"
                                 accept=".zip"
                                 berkas={formRestore.data.paket}
-                                disabled={formRestore.processing}
+                                disabled={formRestore.processing || !sandiTerkonfirmasi}
                                 teksKosong="Belum ada paket dipilih"
                                 onPilih={(berkas) => {
                                     formRestore.setData('paket', berkas);
@@ -451,7 +486,7 @@ export default function Backup() {
                             type="password"
                             autoComplete="current-password"
                             value={formRestore.data.kata_sandi}
-                            disabled={formRestore.processing}
+                            disabled={formRestore.processing || !sandiTerkonfirmasi}
                             onChange={(e) => {
                                 formRestore.setData(
                                     'kata_sandi',
@@ -469,7 +504,7 @@ export default function Backup() {
                         <NativeSelect
                             id="pengaman-restore"
                             value={formRestore.data.backup_pengaman}
-                            disabled={formRestore.processing}
+                            disabled={formRestore.processing || !sandiTerkonfirmasi}
                             aria-invalid={
                                 !!formRestore.errors.backup_pengaman
                             }
@@ -499,7 +534,7 @@ export default function Backup() {
                         <Input
                             id="konfirmasi-restore"
                             value={formRestore.data.konfirmasi}
-                            disabled={formRestore.processing}
+                            disabled={formRestore.processing || !sandiTerkonfirmasi}
                             onChange={(e) => {
                                 formRestore.setData(
                                     'konfirmasi',
@@ -529,7 +564,7 @@ export default function Backup() {
                         <Button
                             type="submit"
                             variant="destructive"
-                            disabled={formRestore.processing}
+                            disabled={formRestore.processing || !sandiTerkonfirmasi}
                             className="w-full sm:w-auto"
                         >
                             {formRestore.processing && (

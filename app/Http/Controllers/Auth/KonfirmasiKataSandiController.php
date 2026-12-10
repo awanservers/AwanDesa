@@ -22,7 +22,14 @@ class KonfirmasiKataSandiController extends Controller
     {
         // Ingat halaman asal (backup/update) agar setelah konfirmasi
         // admin kembali ke formulirnya, bukan beranda.
-        $asal = parse_url((string) $request->headers->get('referer'), PHP_URL_PATH);
+        // Tujuan eksplisit dari halaman update/backup (daftar putih)
+        // lebih pasti daripada referer, yang bisa hilang di sebagian
+        // peramban/proksi.
+        $asal = match ((string) $request->query('tujuan')) {
+            'update' => '/admin/pengaturan/update',
+            'backup' => '/admin/pengaturan/backup',
+            default => parse_url((string) $request->headers->get('referer'), PHP_URL_PATH),
+        };
         // Alamat lama dinormalisasi; panel kini di bawah /admin.
         $asal = AlamatPanelLama::padanan((string) $asal) ?? $asal;
         if (in_array($asal, ['/admin/pengaturan/backup', '/admin/pengaturan/update'], true)) {

@@ -1,7 +1,10 @@
 {{--
-    Detail artikel publik per slug. Isi dirender IsiArtikel:
-    teks operator di-escape dulu, baru penanda **tebal** dan
-    *miring* menjadi markup, jadi {!! !!} di sini aman.
+    Detail artikel publik per slug: kolom utama artikel dan sidebar
+    kanan (artikel terbaru berthumbnail bulat, daftar kategori),
+    lalu Artikel Lainnya grid kartu di bawah. Di HP sidebar turun
+    ke bawah artikel. Isi dirender IsiArtikel: teks operator
+    di-escape dulu, baru penanda **tebal** dan *miring* menjadi
+    markup, jadi {!! !!} di sini aman.
 --}}
 @extends('publik.layout')
 
@@ -17,15 +20,24 @@
 
 @push('gaya')
 <style>
-    .artikel-detail { max-width: 780px; }
-    .artikel-detail .kategori { font-weight: 700; color: var(--aksen); font-size: 14px; }
+    .detail-kisi {
+        display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 44px; align-items: start;
+    }
+    .artikel-detail { min-width: 0; }
+    .artikel-detail .kategori { font-weight: 700; color: var(--aksen); font-size: 14px; margin: 0; }
     .artikel-detail .kategori a { text-decoration: none; }
     .artikel-detail .kategori a:hover { text-decoration: underline; }
     .artikel-detail h1 {
         margin: 8px 0 12px; font-family: Georgia, "Times New Roman", serif;
-        font-size: clamp(30px, 4.5vw, 44px); line-height: 1.18;
+        font-size: clamp(30px, 4vw, 42px); line-height: 1.18;
         color: var(--navy); letter-spacing: -.01em; overflow-wrap: break-word;
     }
+    .meta-artikel {
+        display: flex; flex-wrap: wrap; gap: 4px 14px;
+        color: var(--tinta-lembut); font-size: 14px; margin: 0 0 18px;
+    }
+    .meta-artikel .penulis { font-weight: 700; color: var(--tinta); }
     .artikel-detail .ringkasan {
         margin: 0 0 20px; font-size: 19px; line-height: 1.6;
         color: var(--tinta-lembut);
@@ -33,7 +45,7 @@
     .artikel-detail figure { margin: 24px 0; }
     .artikel-detail figure img {
         display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
-        object-fit: cover; border-radius: 16px; box-shadow: var(--bayang-kartu);
+        object-fit: cover; border-radius: 12px; box-shadow: var(--bayang-kartu);
     }
     .isi-artikel { font-size: 17px; line-height: 1.75; }
     .isi-artikel p { margin: 0 0 18px; overflow-wrap: break-word; }
@@ -43,65 +55,161 @@
         display: inline-flex; align-items: center; min-height: 44px;
     }
 
-    .artikel-lain { margin-top: 8px; }
-    .artikel-lain ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-    .artikel-lain li {
+    .samping-artikel { display: grid; gap: 28px; }
+    .samping-kotak {
         background: #ffffff; border: 1px solid var(--garis);
-        border-radius: 14px; box-shadow: var(--bayang-kartu); padding: 16px 18px;
+        border-radius: 12px; box-shadow: var(--bayang-kartu);
+        padding: 20px;
     }
-    .artikel-lain h3 { margin: 2px 0 6px; font-size: 19px; line-height: 1.35; color: var(--navy); }
-    .artikel-lain h3 a { color: inherit; text-decoration: none; }
-    .artikel-lain h3 a:hover { color: var(--aksen-gelap); text-decoration: underline; }
-    .artikel-lain p { margin: 0; color: var(--tinta-lembut); }
+    .samping-kotak h2 {
+        margin: 0 0 14px; font-size: 18px; color: var(--navy);
+        padding-bottom: 10px; border-bottom: 1px solid var(--garis);
+    }
+    .samping-daftar { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+    .samping-satu { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; }
+    .samping-satu img, .samping-satu .tanpa-foto {
+        width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--aksen-muda); color: var(--aksen-gelap);
+        font-family: Georgia, "Times New Roman", serif; font-weight: 700;
+    }
+    .samping-satu h3 { margin: 0; font-size: 15.5px; line-height: 1.4; color: var(--navy); }
+    .samping-satu h3 a { color: inherit; text-decoration: none; }
+    .samping-satu h3 a:hover { color: var(--aksen-gelap); text-decoration: underline; }
+    .samping-satu .waktu { margin-top: 2px; font-size: 12.5px; }
+    .kategori-daftar { margin: 0; padding: 0; list-style: none; }
+    .kategori-daftar li { border-bottom: 1px solid var(--garis); }
+    .kategori-daftar li:last-child { border-bottom: 0; }
+    .kategori-daftar a {
+        display: flex; justify-content: space-between; gap: 16px;
+        align-items: center; min-height: 44px; padding: 6px 2px;
+        color: var(--tinta); font-weight: 600; text-decoration: none;
+    }
+    .kategori-daftar a:hover { color: var(--aksen-gelap); }
+    .kategori-daftar .jumlah { color: var(--tinta-lembut); font-size: 13px; font-weight: 700; }
+
+    .artikel-lain-kisi {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+        margin: 0; padding: 0; list-style: none;
+    }
+    .artikel-lain-kisi li {
+        background: #ffffff; border: 1px solid var(--garis);
+        border-radius: 12px; box-shadow: var(--bayang-kartu);
+        overflow: hidden;
+    }
+    .artikel-lain-kisi img {
+        display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
+        object-fit: cover;
+    }
+    .artikel-lain-isi { padding: 16px 18px 18px; }
+    .artikel-lain-kisi h3 { margin: 4px 0 6px; font-size: 18px; line-height: 1.35; color: var(--navy); }
+    .artikel-lain-kisi h3 a { color: inherit; text-decoration: none; }
+    .artikel-lain-kisi h3 a:hover { color: var(--aksen-gelap); text-decoration: underline; }
+    .artikel-lain-kisi p { margin: 0; color: var(--tinta-lembut); font-size: 15px; }
+
+    @media (max-width: 900px) {
+        .detail-kisi { grid-template-columns: 1fr; gap: 36px; }
+        .artikel-lain-kisi { grid-template-columns: 1fr; }
+    }
 </style>
 @endpush
 
 @section('isi')
-    <article class="wadah kepala-halaman artikel-detail" aria-labelledby="judul-artikel">
-        @if ($artikel['kategori'])
-            <p class="kategori">
-                <a href="{{ route('publik.artikel', ['kategori' => $artikel['kategori_slug']]) }}">{{ $artikel['kategori'] }}</a>
+    <div class="wadah kepala-halaman detail-kisi">
+        <article class="artikel-detail" aria-labelledby="judul-artikel">
+            @if ($artikel['kategori'])
+                <p class="kategori">
+                    <a href="{{ route('publik.artikel', ['kategori' => $artikel['kategori_slug']]) }}">{{ $artikel['kategori'] }}</a>
+                </p>
+            @endif
+            <h1 id="judul-artikel">{{ $artikel['judul'] }}</h1>
+            <p class="meta-artikel">
+                <span class="penulis">Pemerintah {{ $namaDesa }}</span>
+                <span>
+                    <time datetime="{{ $artikel['terbit_iso'] }}">{{ $artikel['terbit'] }} WIB</time>
+                </span>
+                <span>{{ $artikel['menit_baca'] }} menit baca</span>
             </p>
-        @endif
-        <h1 id="judul-artikel">{{ $artikel['judul'] }}</h1>
-        <p class="waktu">
-            Diterbitkan
-            <time datetime="{{ $artikel['terbit_iso'] }}">{{ $artikel['terbit'] }} WIB</time>
-            oleh Pemerintah {{ $namaDesa }}.
-        </p>
-        @if ($artikel['ringkasan'])
-            <p class="ringkasan">{{ $artikel['ringkasan'] }}</p>
-        @endif
-        @if ($artikel['foto_url'])
-            <figure>
-                <img src="{{ $artikel['foto_url'] }}" alt=""
-                    width="1200" height="675" fetchpriority="high">
-            </figure>
-        @endif
-        <div class="isi-artikel">
-            {{-- Aman: IsiArtikel meng-escape teks operator sebelum
-                 merender penanda penekanan sederhana. --}}
-            {!! $artikel['isi_html'] !!}
-        </div>
-        <p class="kembali-artikel">
-            <a href="{{ route('publik.artikel') }}">&larr; Kembali ke daftar artikel</a>
-        </p>
-    </article>
+            @if ($artikel['ringkasan'])
+                <p class="ringkasan">{{ $artikel['ringkasan'] }}</p>
+            @endif
+            @if ($artikel['foto_url'])
+                <figure>
+                    <img src="{{ $artikel['foto_url'] }}" alt=""
+                        width="1200" height="675" fetchpriority="high">
+                </figure>
+            @endif
+            <div class="isi-artikel">
+                {{-- Aman: IsiArtikel meng-escape teks operator sebelum
+                     merender penanda penekanan sederhana. --}}
+                {!! $artikel['isi_html'] !!}
+            </div>
+            <p class="kembali-artikel">
+                <a href="{{ route('publik.artikel') }}">&larr; Kembali ke daftar artikel</a>
+            </p>
+        </article>
+
+        <aside class="samping-artikel" aria-label="Artikel terbaru dan kategori">
+            @if ($artikel_terbaru !== [])
+                <section class="samping-kotak" aria-labelledby="judul-terbaru">
+                    <h2 id="judul-terbaru">Artikel Terbaru</h2>
+                    <ul class="samping-daftar">
+                        @foreach ($artikel_terbaru as $satu)
+                            <li class="samping-satu">
+                                @if ($satu['foto_url'])
+                                    <img src="{{ $satu['foto_url'] }}" alt="" width="56" height="56" loading="lazy">
+                                @else
+                                    <span class="tanpa-foto" aria-hidden="true">{{ mb_strtoupper(mb_substr($satu['judul'], 0, 1)) }}</span>
+                                @endif
+                                <div>
+                                    <h3><a href="{{ route('publik.artikel.detail', $satu['slug']) }}">{{ $satu['judul'] }}</a></h3>
+                                    <p class="waktu">
+                                        <time datetime="{{ $satu['terbit_iso'] }}">{{ $satu['terbit'] }} WIB</time>
+                                    </p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
+            @if ($daftar_kategori !== [])
+                <section class="samping-kotak" aria-labelledby="judul-kategori">
+                    <h2 id="judul-kategori">Kategori</h2>
+                    <ul class="kategori-daftar">
+                        @foreach ($daftar_kategori as $kategori)
+                            <li>
+                                <a href="{{ route('publik.artikel', ['kategori' => $kategori['slug']]) }}">
+                                    <span>{{ $kategori['nama'] }}</span>
+                                    <span class="jumlah">{{ $kategori['jumlah'] }}</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        </aside>
+    </div>
 
     @if ($artikel_lain !== [])
         <section class="bagian" aria-labelledby="judul-artikel-lain">
-            <div class="wadah artikel-detail artikel-lain">
+            <div class="wadah">
                 <div class="kepala-bagian">
                     <h2 id="judul-artikel-lain">Artikel Lainnya</h2>
                 </div>
-                <ul>
+                <ul class="artikel-lain-kisi">
                     @foreach ($artikel_lain as $satu)
                         <li>
-                            <p class="waktu">
-                                <time datetime="{{ $satu['terbit_iso'] }}">{{ $satu['terbit'] }} WIB</time>
-                            </p>
-                            <h3><a href="{{ route('publik.artikel.detail', $satu['slug']) }}">{{ $satu['judul'] }}</a></h3>
-                            <p>{{ $satu['ringkasan'] }}</p>
+                            @if ($satu['foto_url'])
+                                <img src="{{ $satu['foto_url'] }}" alt="" width="640" height="400" loading="lazy">
+                            @endif
+                            <div class="artikel-lain-isi">
+                                <p class="waktu">
+                                    <time datetime="{{ $satu['terbit_iso'] }}">{{ $satu['terbit'] }} WIB</time>
+                                </p>
+                                <h3><a href="{{ route('publik.artikel.detail', $satu['slug']) }}">{{ $satu['judul'] }}</a></h3>
+                                <p>{{ $satu['ringkasan'] }}</p>
+                            </div>
                         </li>
                     @endforeach
                 </ul>

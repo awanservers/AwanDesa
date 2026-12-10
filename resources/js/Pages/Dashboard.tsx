@@ -25,7 +25,6 @@ import AdminLayout from '@/layouts/AdminLayout';
 interface DashboardProps {
     ringkasan: RingkasanStatistik;
     nama_desa: string | null;
-    surat_terbit: number | null;
     izin: IzinBeranda & {
         keluarga_lihat: boolean;
         penduduk_lihat: boolean;
@@ -35,7 +34,6 @@ interface DashboardProps {
 export default function Dashboard({
     ringkasan,
     nama_desa,
-    surat_terbit,
     izin,
 }: DashboardProps) {
     const kosong =
@@ -77,7 +75,7 @@ export default function Dashboard({
                 </Button>
             </div>
 
-            <AksiCepatBeranda izin={izin} suratTerbit={surat_terbit} />
+            <AksiCepatBeranda izin={izin} />
 
             {kosong ? (
                 <Card className="mt-6">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PengaturanDesa;
 use App\Services\BackupService;
 use App\Support\Audit;
+use App\Support\KonfirmasiKataSandi;
 use App\Support\VersiApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,9 @@ class BackupController extends Controller
             'pekerjaan' => $service->pekerjaanAktif($request->user()),
             'retensi' => (int) config('awandesa.backup_retensi', 5),
             'versi_terpasang' => VersiApp::terpasang(),
+            // Restore mengunggah paket dan unduh backup sensitif:
+            // konfirmasi sandi diminta sebelum aksi dimulai.
+            'konfirmasi_sandi_berlaku_sampai' => KonfirmasiKataSandi::berlakuSampai($request),
         ]);
     }
 

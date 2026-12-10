@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BackupService;
 use App\Services\UpdateService;
+use App\Support\KonfirmasiKataSandi;
 use App\Support\VersiApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Inertia\Response;
  */
 class UpdateController extends Controller
 {
-    public function index(BackupService $backup): Response
+    public function index(Request $request, BackupService $backup): Response
     {
         return Inertia::render('Pengaturan/Update', [
             'versi_terpasang' => VersiApp::terpasang(),
@@ -26,6 +27,9 @@ class UpdateController extends Controller
                 fn (array $meta): bool => $meta['jenis'] === 'pengaman'
             )),
             'kunci_belum_ditanam' => empty(config('awandesa.update_public_key')),
+            // Konfirmasi sandi diminta sebelum unggahan dimulai agar
+            // paket tidak terunggah penuh lalu hilang di pengalihan.
+            'konfirmasi_sandi_berlaku_sampai' => KonfirmasiKataSandi::berlakuSampai($request),
         ]);
     }
 

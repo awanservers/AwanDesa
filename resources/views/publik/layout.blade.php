@@ -79,7 +79,7 @@
             --latar: #f7f8f6;
             --garis: #d8ded8;
             --bayang: 0 10px 30px rgba(22, 40, 63, .10);
-            --bayang-kartu: 0 2px 10px rgba(22, 40, 63, .06);
+            --bayang-kartu: 0 1px 4px rgba(22, 40, 63, .05);
             --tinggi-kepala: 92px;
         }
         * { box-sizing: border-box; }
@@ -150,7 +150,7 @@
         }
         nav.utama a {
             display: inline-flex; align-items: center; min-height: 40px;
-            padding: 7px 9px; border-radius: 999px;
+            padding: 7px 10px; border-radius: 8px;
             color: var(--tinta); font-weight: 600; font-size: 14.5px;
             text-decoration: none; white-space: nowrap;
         }
@@ -242,6 +242,74 @@
                 background: var(--navy); color: #ffffff; justify-content: center;
             }
         }
+
+        /* Galeri modern bersama beranda dan halaman galeri: grid
+           seragam tanpa kartu putih, caption overlay gradien bawah
+           foto, hover zoom halus, klik membuka lightbox. */
+        .galeri-isi {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+        }
+        .galeri-isi figure {
+            margin: 0; position: relative; overflow: hidden;
+            border-radius: 14px; aspect-ratio: 4 / 3; background: var(--aksen-muda);
+        }
+        .galeri-isi button {
+            display: block; width: 100%; height: 100%; padding: 0;
+            border: 0; background: none; cursor: zoom-in; text-align: left;
+        }
+        .galeri-isi img {
+            display: block; width: 100%; height: 100%;
+            object-fit: cover; transition: transform .45s ease;
+        }
+        .galeri-isi figure:hover img,
+        .galeri-isi figure:focus-within img { transform: scale(1.06); }
+        .galeri-isi figcaption {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            padding: 34px 16px 13px; color: #ffffff; font-size: 14.5px;
+            font-weight: 600; line-height: 1.45; pointer-events: none;
+            background: linear-gradient(transparent, rgba(8, 24, 14, .82));
+            display: -webkit-box; -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .galeri-isi figcaption:empty { display: none; }
+        @media (max-width: 820px) {
+            .galeri-isi { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 420px) {
+            .galeri-isi { grid-template-columns: 1fr; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .galeri-isi img { transition: none; }
+            .galeri-isi figure:hover img { transform: none; }
+        }
+
+        /* Lightbox foto galeri: dialog bawaan, tanpa library. */
+        dialog.lightbox {
+            border: 0; padding: 0; background: transparent;
+            max-width: min(1080px, 94vw); width: 100%;
+        }
+        dialog.lightbox::backdrop { background: rgba(6, 18, 10, .88); }
+        .lightbox-isi { position: relative; }
+        .lightbox img {
+            display: block; width: 100%; max-height: 82dvh;
+            object-fit: contain; border-radius: 12px; background: #000;
+        }
+        .lightbox figcaption {
+            color: #ffffff; text-align: center; padding: 14px 48px 4px;
+            font-size: 15px;
+        }
+        .lightbox button {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 46px; height: 46px; border-radius: 50%; border: 0;
+            background: rgba(255,255,255,.92); color: var(--navy);
+            font-size: 22px; cursor: pointer; line-height: 1;
+        }
+        .lightbox .sebelum { left: 12px; }
+        .lightbox .sesudah { right: 12px; }
+        .lightbox .tutup {
+            top: 12px; right: 12px; transform: none;
+        }
+
         @media print { .nav-bawah { display: none !important; } }
 
         main { display: block; flex: 1 0 auto; width: 100%; }
@@ -252,11 +320,7 @@
         }
         .kepala-bagian h2 {
             margin: 0; font-size: 25px; line-height: 1.25; color: var(--navy);
-            letter-spacing: -.01em; display: flex; align-items: center; gap: 12px;
-        }
-        .kepala-bagian h2::before {
-            content: ""; width: 5px; height: 24px; border-radius: 3px;
-            background: var(--aksen); flex: none;
+            letter-spacing: -.01em;
         }
         .kepala-bagian .tautan-semua { margin-left: auto; font-weight: 600; }
         /* Keadaan kosong ringkas: satu baris catatan, bukan kotak
@@ -266,7 +330,13 @@
             border-radius: 12px; background: #ffffff; color: var(--tinta-lembut);
             font-size: 15px;
         }
-        .waktu { color: var(--tinta-lembut); font-size: 14px; }
+        /* Tanggal sebagai label kecil rapi, hierarki dari tipografi,
+           bukan garis aksen atau pill. */
+        .waktu {
+            margin: 0; color: var(--aksen-gelap); font-size: 13px;
+            font-weight: 700; letter-spacing: .02em;
+            font-variant-numeric: tabular-nums;
+        }
 
         /* Kepala halaman dalam (profil, artikel, galeri, dst):
            judul serif resmi dan pengantar singkat, tanpa hero
@@ -303,31 +373,52 @@
         }
         nav.paginasi span { color: var(--tinta-lembut); }
 
+        /* Footer hijau desa gelap ringkas (pilihan pengguna
+           v0.3.4): penutup halaman yang jelas beda dari isi terang,
+           teks putih kontras, tautan tanpa garis bawah (hover
+           saja), jarak proporsional, bukan blok raksasa kosong. */
         footer.situs {
-            margin-top: 56px; background: var(--navy); color: #c7d2dc; flex: none;
+            margin-top: 48px; background: #123f27; color: #d9e7dc;
+            flex: none; font-size: 15px;
         }
-        footer.situs a { color: #ffffff; }
-        footer.situs a:focus-visible { outline-color: #ffffff; }
         .kaki {
-            display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 28px;
-            padding-top: 40px; padding-bottom: 32px;
+            display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 20px 40px;
+            padding-top: 28px; padding-bottom: 20px;
+        }
+        .kaki-identitas { display: flex; gap: 14px; align-items: flex-start; }
+        .kaki-identitas img {
+            width: 48px; height: 48px; object-fit: contain; flex: none;
+            background: #ffffff; border-radius: 10px; padding: 4px;
+        }
+        .kaki-identitas .identitas-tanda {
+            width: 48px; height: 48px;
+            background: rgba(255, 255, 255, .14);
+            border: 1px solid rgba(255, 255, 255, .35);
         }
         .kaki h2 {
-            margin: 0 0 10px; font-size: 17px; color: #ffffff;
+            margin: 0 0 8px; font-size: 16px; color: #ffffff;
             font-family: Georgia, "Times New Roman", serif;
         }
-        .kaki p { margin: 0 0 6px; }
+        .kaki p { margin: 0 0 4px; }
         .kaki ul { margin: 0; padding: 0; list-style: none; }
-        .kaki li { margin-bottom: 4px; }
-        .kaki a { display: inline-flex; align-items: center; min-height: 32px; }
+        .kaki li { margin-bottom: 2px; }
+        .kaki a {
+            display: inline-flex; align-items: center; min-height: 30px;
+            color: #d9e7dc; text-decoration: none;
+        }
+        .kaki a:hover { color: #ffffff; text-decoration: underline; }
+        .kaki a:focus-visible { outline-color: #ffffff; }
         .kaki-bawah {
-            border-top: 1px solid #2c4258; padding-top: 16px; padding-bottom: 24px;
-            font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+            border-top: 1px solid rgba(255, 255, 255, .18);
+            color: #b9cfbe;
+            padding-top: 12px; padding-bottom: 16px;
+            font-size: 13.5px; display: flex; flex-wrap: wrap;
+            gap: 4px 24px; justify-content: space-between;
         }
         .kaki-bawah p { margin: 0; }
 
         @media (max-width: 820px) {
-            .kaki { grid-template-columns: 1fr; gap: 20px; }
+            .kaki { grid-template-columns: 1fr; gap: 18px; padding-top: 26px; }
             section.bagian { padding-top: 32px; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -374,17 +465,24 @@
 
     <footer class="situs">
         <div class="wadah kaki">
-            <div>
-                <h2>{{ $namaDesa }}</h2>
-                @if ($desa?->alamat)
-                    <p>{{ $desa->alamat }}@if ($desa->kode_pos) {{ $desa->kode_pos }}@endif</p>
+            <div class="kaki-identitas">
+                @if ($logo_url)
+                    <img src="{{ $logo_url }}" alt="" width="44" height="44">
+                @else
+                    <span class="identitas-tanda" aria-hidden="true">{{ mb_strtoupper(mb_substr($desa?->nama_desa ?? 'D', 0, 1)) }}</span>
                 @endif
-                @if ($wilayah !== '')
-                    <p>{{ $wilayah }}</p>
-                @endif
-                @if (! $desa?->alamat && $wilayah === '')
-                    <p>Alamat kantor desa belum diisi operator.</p>
-                @endif
+                <div>
+                    <h2>{{ $namaDesa }}</h2>
+                    @if ($desa?->alamat)
+                        <p>{{ $desa->alamat }}@if ($desa->kode_pos) {{ $desa->kode_pos }}@endif</p>
+                    @endif
+                    @if ($wilayah !== '')
+                        <p>{{ $wilayah }}</p>
+                    @endif
+                    @if (! $desa?->alamat && $wilayah === '')
+                        <p>Alamat kantor desa belum diisi operator.</p>
+                    @endif
+                </div>
             </div>
             <div>
                 <h2>Kontak</h2>
@@ -465,6 +563,54 @@
                     menu.open = false;
                     menu.querySelector('summary').focus();
                 }
+            });
+        })();
+    </script>
+
+    <dialog class="lightbox" id="lightbox-galeri" aria-label="Foto galeri besar">
+        <figure class="lightbox-isi" style="margin:0">
+            <img alt="">
+            <figcaption></figcaption>
+            <button type="button" class="sebelum" aria-label="Foto sebelumnya">&larr;</button>
+            <button type="button" class="sesudah" aria-label="Foto sesudahnya">&rarr;</button>
+            <button type="button" class="tutup" aria-label="Tutup">&times;</button>
+        </figure>
+    </dialog>
+    <script>
+        // Lightbox galeri ringan: klik foto membuka besar, tombol
+        // dan panah keyboard sebelum/sesudah, Esc menutup (bawaan
+        // dialog), klik latar menutup.
+        (function () {
+            var tombol = Array.prototype.slice.call(
+                document.querySelectorAll('[data-lightbox]'));
+            var kotak = document.getElementById('lightbox-galeri');
+            if (!tombol.length || !kotak || !kotak.showModal) return;
+            var gambar = kotak.querySelector('img');
+            var keterangan = kotak.querySelector('figcaption');
+            var indeks = 0;
+            function tampil(i) {
+                indeks = (i + tombol.length) % tombol.length;
+                gambar.src = tombol[indeks].getAttribute('data-lightbox');
+                keterangan.textContent =
+                    tombol[indeks].getAttribute('data-keterangan') || '';
+                gambar.alt = keterangan.textContent;
+            }
+            tombol.forEach(function (satu, i) {
+                satu.addEventListener('click', function () {
+                    tampil(i);
+                    kotak.showModal();
+                });
+            });
+            kotak.querySelector('.sebelum').addEventListener('click', function () { tampil(indeks - 1); });
+            kotak.querySelector('.sesudah').addEventListener('click', function () { tampil(indeks + 1); });
+            kotak.querySelector('.tutup').addEventListener('click', function () { kotak.close(); });
+            kotak.addEventListener('click', function (e) {
+                if (e.target === kotak) kotak.close();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (!kotak.open) return;
+                if (e.key === 'ArrowLeft') tampil(indeks - 1);
+                if (e.key === 'ArrowRight') tampil(indeks + 1);
             });
         })();
     </script>

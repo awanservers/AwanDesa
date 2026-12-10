@@ -84,6 +84,16 @@ class ArtikelController extends KontrolerPublik
             ->limit(3)
             ->get();
 
+        // Sidebar detail: artikel terbaru lain dan kategori yang
+        // benar-benar punya artikel terbit (sama aturan saringan).
+        $terbaru = Artikel::terbit()
+            ->with('kategori')
+            ->whereKeyNot($artikel->id)
+            ->orderByDesc('diterbitkan_pada')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+
         return view('publik.artikel-detail', [
             ...$this->dataLayout('artikel'),
             'artikel' => [
@@ -105,9 +115,25 @@ class ArtikelController extends KontrolerPublik
                     ? null
                     : WaktuSurat::keJakarta($artikel->diterbitkan_pada)
                         ->toIso8601String(),
+                // Perkiraan kasar 200 kata per menit, minimal 1 menit.
+                'menit_baca' => max(1, (int) ceil(
+                    str_word_count(strip_tags((string) $artikel->isi)) / 200
+                )),
             ],
             'artikel_lain' => $lainnya
                 ->map(fn (Artikel $a): array => $this->ringkas($a))->all(),
+            'artikel_terbaru' => $terbaru
+                ->map(fn (Artikel $a): array => $this->ringkas($a))->all(),
+            'daftar_kategori' => KategoriArtikel::query()
+                ->withCount(['artikel' => fn ($q) => $q->terbit()])
+                ->orderBy('urutan')->orderBy('nama')
+                ->get()
+                ->filter(fn (KategoriArtikel $k): bool => $k->artikel_count > 0)
+                ->map(fn (KategoriArtikel $k): array => [
+                    'nama' => $k->nama,
+                    'slug' => $k->slug,
+                    'jumlah' => $k->artikel_count,
+                ])->values()->all(),
         ]);
     }
 

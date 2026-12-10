@@ -541,6 +541,12 @@ class BackupTest extends TestCase
         $admin = User::factory()->admin()->create();
         // Tanpa sesi konfirmasi (actingAs bawaan, bukan override helper).
         parent::actingAs($admin);
+        // Halaman backup tahu status konfirmasi di depan, agar restore
+        // tidak mengunggah paket dulu baru batal di pengalihan sandi.
+        $this->withoutVite();
+        $this->get('/admin/pengaturan/backup')->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Pengaturan/Backup')
+                ->where('konfirmasi_sandi_berlaku_sampai', null));
         $this->get("/admin/pengaturan/backup/{$nama}/unduh")
             ->assertRedirect('/admin/konfirmasi-kata-sandi');
         $this->post('/admin/pengaturan/backup/restore', [])
