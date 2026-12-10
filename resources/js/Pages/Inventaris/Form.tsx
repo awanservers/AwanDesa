@@ -17,6 +17,8 @@ interface AsetForm {
     kode: string;
     nama: string;
     kategori: string;
+    pencatatan: string;
+    pencatatan_label: string;
     jumlah: number;
     satuan: string;
     kondisi: string;
@@ -33,6 +35,7 @@ interface AsetForm {
 interface FormProps {
     aset: AsetForm | null;
     kategori: { nilai: string; label: string }[];
+    pencatatan: { nilai: string; label: string }[];
     kondisi: { nilai: string; label: string }[];
     izin: { lihat: boolean; tambah: boolean; ubah: boolean; hapus: boolean };
     [key: string]: unknown;
@@ -42,6 +45,7 @@ interface DataForm {
     kode: string;
     nama: string;
     kategori: string;
+    pencatatan: string;
     jumlah: string;
     satuan: string;
     kondisi: string;
@@ -56,30 +60,49 @@ interface DataForm {
 }
 
 /*
- * Kategori yang jumlahnya terkunci 1 di UI: elektronik dan
- * kendaraan satu data satu barang (server juga menolak jumlah
- * selain 1), tanah satu bidang dan bangunan satu gedung per
- * data. Peralatan massal dan lainnya boleh jumlah banyak.
+ * Kategori yang selalu dicatat satuan (jumlah terkunci 1): tanah,
+ * gedung/bangunan, jalan/irigasi/jaringan, dan konstruksi dalam
+ * pengerjaan satu data satu bidang/gedung/ruas/pekerjaan berkode
+ * sendiri (server juga menolak pencatatan massal untuknya).
+ * Peralatan dan mesin serta aset tetap lainnya boleh satuan (satu
+ * data satu barang, jumlah terkunci 1) atau massal (jumlah banyak).
  */
-const KATEGORI_JUMLAH_TERKUNCI = [
-    'elektronik',
-    'kendaraan',
+const KATEGORI_TERKUNCI_SATUAN = [
     'tanah',
-    'bangunan',
+    'gedung_bangunan',
+    'jalan_irigasi_jaringan',
+    'konstruksi_dalam_pengerjaan',
 ];
 
-function petunjukJumlah(kategori: string): string {
+function petunjukJumlah(kategori: string, pencatatan: string): string {
     switch (kategori) {
         case 'tanah':
             return 'Terkunci 1: satu bidang tanah per data, satuan bidang. Bidang lain dicatat sebagai data tersendiri berkode sendiri.';
-        case 'bangunan':
+        case 'gedung_bangunan':
             return 'Terkunci 1: satu gedung atau bangunan per data, satuan unit. Bangunan lain dicatat sebagai data tersendiri berkode sendiri.';
-        case 'peralatan':
-            return 'Barang massal semerk (kursi, meja, lemari biasa) boleh jumlah banyak dalam satu data; nilai perolehan adalah total semua unitnya.';
-        case 'lainnya':
-            return 'Satu data satu barang berkode sendiri, kecuali barang massal semerk tanpa nomor seri boleh jumlah banyak dalam satu data.';
+        case 'jalan_irigasi_jaringan':
+            return 'Terkunci 1: satu ruas jalan, irigasi, atau jaringan per data, satuan misalnya meter atau unit. Panjang atau luasnya tulis di keterangan.';
+        case 'konstruksi_dalam_pengerjaan':
+            return 'Terkunci 1: satu pekerjaan konstruksi per data, satuan unit. Pekerjaan lain dicatat sebagai data tersendiri berkode sendiri.';
         default:
-            return 'Terkunci 1: satu data satu barang, tiap barang kode inventaris sendiri.';
+            return pencatatan === 'massal'
+                ? 'Barang massal semerk tanpa nomor seri (kursi, meja, lemari biasa) boleh jumlah banyak dalam satu data; nilai perolehan adalah total semua unitnya.'
+                : 'Terkunci 1: pencatatan satuan, satu data satu barang berkode sendiri (elektronik, kendaraan, mesin bernomor seri; 3 laptop = 3 data).';
+    }
+}
+
+function bantuanSatuan(kategori: string): string {
+    switch (kategori) {
+        case 'tanah':
+            return 'Untuk tanah gunakan satuan bidang.';
+        case 'gedung_bangunan':
+            return 'Untuk gedung atau bangunan gunakan satuan unit.';
+        case 'jalan_irigasi_jaringan':
+            return 'Misalnya meter, kilometer, atau unit.';
+        case 'konstruksi_dalam_pengerjaan':
+            return 'Untuk konstruksi dalam pengerjaan gunakan satuan unit.';
+        default:
+            return 'Misalnya unit atau set.';
     }
 }
 
@@ -93,13 +116,17 @@ const KELAS_TEXTAREA =
  * tidak diatur di sini, melainkan lewat aksi hapuskan di detail.
  */
 export default function Form() {
-    const { aset, kategori, kondisi, izin } =
+    const { aset, kategori, pencatatan, kondisi, izin } =
         usePage<PropsBersama & FormProps>().props;
 
     const form = useForm<DataForm>({
         kode: aset?.kode ?? '',
         nama: aset?.nama ?? '',
-        kategori: aset?.kategori ?? 'peralatan',
+        kategori: aset?.kategori ?? 'peralatan_mesin',
+        pencatatan:
+            aset && KATEGORI_TERKUNCI_SATUAN.includes(aset.kategori)
+                ? 'satuan'
+                : (aset?.pencatatan ?? 'satuan'),
         jumlah: String(aset?.jumlah ?? 1),
         satuan: aset?.satuan ?? 'unit',
         kondisi: aset?.kondisi ?? 'baik',
@@ -116,11 +143,18 @@ export default function Form() {
         hapus_foto: false,
     });
     const galat = form.errors;
+    const kategoriTerkunci = KATEGORI_TERKUNCI_SATUAN.includes(
+        form.data.kategori,
+    );
+    const pencatatanEfektif = kategoriTerkunci
+        ? 'satuan'
+        : form.data.pencatatan;
+    const jumlahTerkunci = pencatatanEfektif === 'satuan';
     // Pratinjau langsung nilai per unit barang massal: kolom nilai
     // adalah TOTAL semua unit, jadi petugas langsung melihat hasil
     // bagiannya dan tidak salah mengisi harga satuan sebagai total
     // (atau sebaliknya).
-    const jumlahAngka = Number(form.data.jumlah);
+    const jumlahAngka = jumlahTerkunci ? 1 : Number(form.data.jumlah);
     const nilaiAngka = Number(form.data.nilai_perolehan);
     const pratinjauPerUnit =
         Number.isFinite(jumlahAngka) &&
@@ -134,6 +168,16 @@ export default function Form() {
         event.preventDefault();
         form.transform((data) => ({
             ...data,
+            // Kategori terkunci selalu satuan dan pencatatan
+            // satuan jumlahnya 1, apa pun isi form sebelumnya.
+            pencatatan: KATEGORI_TERKUNCI_SATUAN.includes(data.kategori)
+                ? 'satuan'
+                : data.pencatatan,
+            jumlah:
+                KATEGORI_TERKUNCI_SATUAN.includes(data.kategori) ||
+                data.pencatatan === 'satuan'
+                    ? '1'
+                    : data.jumlah,
             ...(aset ? { _method: 'patch' } : {}),
         }));
         const pilihan = { forceFormData: true, preserveScroll: true };
@@ -170,11 +214,15 @@ export default function Form() {
                 </h1>
                 <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
                     Catat aset milik desa beserta kondisi dan nilai
-                    perolehannya. Elektronik, kendaraan, tanah, dan
-                    bangunan satu data satu barang atau bidang berkode
-                    sendiri; barang massal seperti kursi atau meja boleh
-                    satu data dengan jumlah. Data ini hanya untuk
-                    petugas panel dan tidak tampil di website publik.
+                    perolehannya. Tanah, gedung/bangunan,
+                    jalan/irigasi/jaringan, dan konstruksi dalam
+                    pengerjaan selalu satu data satu barang atau bidang
+                    berkode sendiri. Peralatan dan mesin serta aset
+                    tetap lainnya bisa satuan (elektronik, kendaraan,
+                    mesin bernomor seri: satu data satu barang) atau
+                    massal (kursi/meja semerk tanpa nomor seri: satu
+                    data jumlah banyak). Data ini hanya untuk petugas
+                    panel dan tidak tampil di website publik.
                 </p>
             </div>
 
@@ -242,10 +290,11 @@ export default function Form() {
                                 onChange={(e) => {
                                     form.setData('kategori', e.target.value);
                                     if (
-                                        KATEGORI_JUMLAH_TERKUNCI.includes(
+                                        KATEGORI_TERKUNCI_SATUAN.includes(
                                             e.target.value,
                                         )
                                     ) {
+                                        form.setData('pencatatan', 'satuan');
                                         form.setData('jumlah', '1');
                                     }
                                 }}
@@ -283,9 +332,49 @@ export default function Form() {
                             </NativeSelect>
                         </Kolom>
                         <Kolom
+                            id="pencatatan"
+                            label="Pencatatan"
+                            bantuan={
+                                kategoriTerkunci
+                                    ? 'Kategori ini selalu dicatat satuan: satu data satu barang atau bidang berkode sendiri.'
+                                    : 'Satuan: satu data satu barang (elektronik, kendaraan, mesin bernomor seri; 3 laptop = 3 data). Massal: barang semerk tanpa nomor seri seperti kursi atau meja boleh satu data dengan jumlah banyak.'
+                            }
+                            galat={galat.pencatatan}
+                        >
+                            <NativeSelect
+                                id="pencatatan"
+                                value={pencatatanEfektif}
+                                disabled={kategoriTerkunci}
+                                aria-invalid={Boolean(galat.pencatatan)}
+                                aria-describedby={
+                                    galat.pencatatan
+                                        ? 'galat-pencatatan'
+                                        : undefined
+                                }
+                                onChange={(e) => {
+                                    form.setData(
+                                        'pencatatan',
+                                        e.target.value,
+                                    );
+                                    if (e.target.value === 'satuan') {
+                                        form.setData('jumlah', '1');
+                                    }
+                                }}
+                            >
+                                {pencatatan.map((item) => (
+                                    <option key={item.nilai} value={item.nilai}>
+                                        {item.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </Kolom>
+                        <Kolom
                             id="jumlah"
                             label="Jumlah"
-                            bantuan={petunjukJumlah(form.data.kategori)}
+                            bantuan={petunjukJumlah(
+                                form.data.kategori,
+                                pencatatanEfektif,
+                            )}
                             galat={galat.jumlah}
                         >
                             <Input
@@ -294,10 +383,8 @@ export default function Form() {
                                 inputMode="numeric"
                                 min={1}
                                 step={1}
-                                value={form.data.jumlah}
-                                disabled={KATEGORI_JUMLAH_TERKUNCI.includes(
-                                    form.data.kategori,
-                                )}
+                                value={jumlahTerkunci ? '1' : form.data.jumlah}
+                                disabled={jumlahTerkunci}
                                 aria-invalid={Boolean(galat.jumlah)}
                                 aria-describedby={
                                     galat.jumlah ? 'galat-jumlah' : undefined
@@ -310,13 +397,7 @@ export default function Form() {
                         <Kolom
                             id="satuan"
                             label="Satuan"
-                            bantuan={
-                                form.data.kategori === 'tanah'
-                                    ? 'Untuk tanah gunakan satuan bidang.'
-                                    : form.data.kategori === 'bangunan'
-                                      ? 'Untuk bangunan gunakan satuan unit.'
-                                      : 'Misalnya unit, bidang, atau set.'
-                            }
+                            bantuan={bantuanSatuan(form.data.kategori)}
                             galat={galat.satuan}
                         >
                             <Input
@@ -431,7 +512,7 @@ export default function Form() {
                             id="nilai_perolehan"
                             label="Nilai perolehan (rupiah)"
                             bantuan={
-                                    Number(form.data.jumlah) > 1
+                                    jumlahAngka > 1
                                         ? 'Total nilai perolehan semua unit catatan ini, tanpa titik atau koma. Nilai per unit dihitung dari total dibagi jumlah.'
                                         : 'Nilai perolehan barang ini, tanpa titik atau koma. Isi 0 bila tidak diketahui.'
                                 }
