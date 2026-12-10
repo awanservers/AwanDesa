@@ -26,7 +26,7 @@ class StatistikController extends Controller
 
         $acuan = isset($data['tanggal'])
             ? Carbon::parse($data['tanggal'])
-            : now();
+            : Carbon::now('Asia/Jakarta');
 
         return Inertia::render('Statistik/Index', [
             'ringkasan' => $statistik->ringkasan($acuan),

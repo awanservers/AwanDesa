@@ -197,6 +197,10 @@ class LogAktivitasController extends Controller
             'penduduk_import_dibatalkan' => 'membatalkan import penduduk',
             'penduduk_import_gagal' => 'import penduduknya gagal',
             'penduduk_diekspor' => 'mengekspor data penduduk',
+            'penduduk_dicetak' => 'mencetak daftar penduduk',
+            'keluarga_dicetak' => 'mencetak daftar keluarga',
+            'perangkat_dicetak' => 'mencetak daftar perangkat desa',
+            'pengaduan_dicetak' => 'mencetak daftar pengaduan',
             'peristiwa_dicatat' => 'mencatat peristiwa penduduk'
                 .($objek ? " {$objek}" : ''),
             'peristiwa_dikoreksi' => 'mengoreksi peristiwa penduduk'

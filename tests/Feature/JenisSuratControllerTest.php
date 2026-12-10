@@ -101,7 +101,7 @@ class JenisSuratControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Surat/Jenis/Form')
                 ->where('jenis', null)
-                ->has('placeholder', 20)
+                ->has('placeholder', 22)
                 ->where('placeholder.0.nama', 'nama'));
 
         $this->actingAs($pengelola)->get("/admin/surat/jenis/{$jenis->id}/ubah")

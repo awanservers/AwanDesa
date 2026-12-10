@@ -14,11 +14,11 @@ import {
     AksiCepatBeranda,
     type IzinBeranda,
 } from '@/components/aksi-cepat-beranda';
+import { JamBeranda } from '@/components/jam-beranda';
 import {
     DaftarJumlah,
     GrafikKategori,
     angka,
-    tanggalIndonesia,
     type RingkasanStatistik,
 } from '@/components/grafik-statistik';
 import {
@@ -38,6 +38,7 @@ interface DashboardProps {
         penduduk_lihat: boolean;
     };
     modul?: RingkasanModul | null;
+    waktu_server?: string;
 }
 
 interface KartuRingkas {
@@ -60,6 +61,7 @@ export default function Dashboard({
     nama_desa,
     izin,
     modul,
+    waktu_server,
 }: DashboardProps) {
     const kosong =
         ringkasan.total_aktif === 0 && ringkasan.total_keluarga === 0;
@@ -124,9 +126,7 @@ export default function Dashboard({
                     <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                         {nama_desa ? `Desa ${nama_desa}` : 'Beranda'}
                     </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {tanggalIndonesia(ringkasan.tanggal_acuan)}
-                    </p>
+                    <JamBeranda waktuServer={waktu_server} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <AksiCepatBeranda izin={izin} ringkas />
@@ -182,7 +182,10 @@ export default function Dashboard({
                         ))}
                     </dl>
 
-                    <RingkasanModulBeranda modul={modul} />
+                    <RingkasanModulBeranda
+                        modul={modul}
+                        sembunyikan={['penduduk', 'keluarga', 'wilayah']}
+                    />
 
                     {perDusun.length > 0 && (
                         <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">

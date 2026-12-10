@@ -152,17 +152,19 @@ export default function Cetak(props: Props) {
                 arsip/manual cukup di ikon bantuan, tidak memenuhi
                 layar. */}
             <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur print:hidden">
-                <div className="mx-auto flex w-full max-w-[210mm] flex-wrap items-center gap-2 px-4 py-2.5 sm:gap-3">
+                <div className="mx-auto flex w-full max-w-[210mm] flex-wrap items-center gap-2 px-4 py-2.5 sm:flex-nowrap sm:gap-3">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="shrink-0"
+                        aria-label="Kembali"
                         onClick={kembali}
                     >
                         <ArrowLeftIcon aria-hidden="true" />
-                        Kembali
+                        <span className="hidden lg:inline">Kembali</span>
                     </Button>
-                    <div className="min-w-40 flex-1">
+                    <div className="min-w-0 flex-1">
                         <h1 className="truncate text-base font-bold tracking-tight">
                             {props.jenis_nama ?? 'Surat'}
                         </h1>
@@ -174,15 +176,15 @@ export default function Cetak(props: Props) {
                         </p>
                     </div>
                     {props.dari_arsip && (
-                        <Badge variant="outline">Cetakan arsip</Badge>
+                        <Badge variant="outline" className="hidden shrink-0 xl:inline-flex">Cetakan arsip</Badge>
                     )}
                     {dibatalkan && (
-                        <Badge variant="destructive">Dibatalkan</Badge>
+                        <Badge variant="destructive" className="shrink-0">Dibatalkan</Badge>
                     )}
                     <div
                         role="radiogroup"
                         aria-label="Ukuran kertas"
-                        className="flex overflow-hidden rounded-lg border border-border"
+                        className="flex shrink-0 overflow-hidden rounded-lg border border-border"
                     >
                         {(['A4', 'F4'] as Kertas[]).map((pilihan) => (
                             <button
@@ -208,19 +210,28 @@ export default function Cetak(props: Props) {
                     <Button
                         type="button"
                         size="sm"
+                        className="shrink-0 whitespace-nowrap"
                         disabled={qrUrl === null && !qrGagal}
                         onClick={() => window.print()}
                     >
                         <PrinterIcon aria-hidden="true" />
-                        {qrUrl === null && !qrGagal
-                            ? 'Menyiapkan QR...'
-                            : 'Cetak / Simpan PDF'}
+                        {qrUrl === null && !qrGagal ? (
+                            'Menyiapkan QR...'
+                        ) : (
+                            <>
+                                <span className="lg:hidden">Cetak</span>
+                                <span className="hidden lg:inline">
+                                    Cetak / Simpan PDF
+                                </span>
+                            </>
+                        )}
                     </Button>
                     {props.boleh_buat && (
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon"
+                            className="shrink-0"
                             asChild
                         >
                             <Link
@@ -236,6 +247,7 @@ export default function Cetak(props: Props) {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="shrink-0"
                         aria-label="Bantuan cetak"
                         aria-expanded={bantuan}
                         title="Bantuan cetak"

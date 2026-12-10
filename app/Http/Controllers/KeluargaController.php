@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Dusun;
 use App\Models\Keluarga;
 use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\CetakDaftar;
 use App\Support\OpsiWilayah;
-use App\Support\PolaCari;
 use App\Support\PelanggaranUnik;
+use App\Support\PolaCari;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
@@ -36,12 +40,101 @@ class KeluargaController extends Controller
 
     public function index(Request $request): Response
     {
-        $filter = [
+        $filter = $this->filter($request);
+        $halaman = $this->kueriDaftar($filter)
+            ->paginate(25)->withQueryString();
+        $user = $request->user();
+
+        return Inertia::render('Keluarga/Index', [
+            'keluarga' => [
+                'data' => collect($halaman->items())
+                    ->map(fn (Keluarga $k): array => $this->barisDaftar($k))->all(),
+                'links' => $halaman->linkCollection()->all(),
+                'total' => $halaman->total(),
+                'per_page' => $halaman->perPage(),
+                'current_page' => $halaman->currentPage(),
+                'last_page' => $halaman->lastPage(),
+            ],
+            'filter' => $filter,
+            'wilayah' => OpsiWilayah::daftar(),
+            'izin' => [
+                'tambah' => $user->can('keluarga.tambah'),
+                'ubah' => $user->can('keluarga.ubah'),
+                'hapus' => $user->can('keluarga.hapus'),
+            ],
+        ]);
+    }
+
+    /**
+     * Cetak daftar keluarga hasil filter yang sama dengan daftar:
+     * kop desa, kertas terang A4/F4, nomor KK hanya tersamar.
+     */
+    public function cetak(Request $request): Response
+    {
+        $filter = $this->filter($request);
+        $keluarga = $this->kueriDaftar($filter)->get();
+        CetakDaftar::audit($request, 'keluarga_dicetak', $keluarga->count(), $filter);
+
+        $saring = [];
+        if ($filter['q'] !== '') {
+            $saring[] = 'Kata cari: '.$filter['q'];
+        }
+        foreach ([
+            ['dusun_id', Dusun::class, 'Dusun'],
+            ['rw_id', Rw::class, 'RW'],
+            ['rt_id', Rt::class, 'RT'],
+        ] as [$kunci, $model, $label]) {
+            if ($filter[$kunci] !== '' && ctype_digit($filter[$kunci])) {
+                $nama = $model::query()->whereKey((int) $filter[$kunci])->value('nama');
+                if ($nama !== null) {
+                    $saring[] = $label.': '.$nama;
+                }
+            }
+        }
+
+        return CetakDaftar::halaman([
+            'judul' => 'Daftar Keluarga',
+            'kembali_href' => '/admin/keluarga',
+            'kembali_label' => 'Kembali ke daftar keluarga',
+            'orientasi' => 'mendatar',
+            'saring' => $saring,
+            'keterangan_jumlah' => $keluarga->count().' keluarga · '
+                .$keluarga->sum('anggota_count').' anggota',
+            'kolom' => [
+                ['kunci' => 'kepala', 'label' => 'Kepala Keluarga'],
+                ['kunci' => 'nomor_kk', 'label' => 'Nomor KK (tersamar)'],
+                ['kunci' => 'anggota', 'label' => 'Anggota', 'rata' => 'tengah'],
+                ['kunci' => 'alamat', 'label' => 'Alamat'],
+                ['kunci' => 'wilayah', 'label' => 'Dusun / RW / RT'],
+            ],
+            'baris' => $keluarga->map(fn (Keluarga $k): array => [
+                'kepala' => $k->kepalaKeluarga?->nama ?? 'Belum ada kepala keluarga',
+                'nomor_kk' => Penduduk::samarkan($k->nomor_kk) ?? '-',
+                'anggota' => (int) $k->anggota_count,
+                'alamat' => $k->alamat ?: '-',
+                'wilayah' => collect([$k->dusun?->nama, $k->rw?->nama, $k->rt?->nama])
+                    ->filter()->implode(' / ') ?: '-',
+            ])->all(),
+        ]);
+    }
+
+    /** @return array{q: string, dusun_id: string, rw_id: string, rt_id: string} */
+    private function filter(Request $request): array
+    {
+        return [
             'q' => trim((string) $request->query('q', '')),
             'dusun_id' => (string) $request->query('dusun_id', ''),
             'rw_id' => (string) $request->query('rw_id', ''),
             'rt_id' => (string) $request->query('rt_id', ''),
         ];
+    }
+
+    /**
+     * @param  array{q: string, dusun_id: string, rw_id: string, rt_id: string}  $filter
+     * @return Builder<Keluarga>
+     */
+    private function kueriDaftar(array $filter): Builder
+    {
         $query = Keluarga::query()
             ->with(['kepalaKeluarga:id,nama', 'dusun', 'rw', 'rt'])
             ->withCount('anggota');
@@ -63,27 +156,8 @@ class KeluargaController extends Controller
                 $query->where($kolom, (int) $filter[$kolom]);
             }
         }
-        $halaman = $query->orderBy('id')->paginate(25)->withQueryString();
-        $user = $request->user();
 
-        return Inertia::render('Keluarga/Index', [
-            'keluarga' => [
-                'data' => collect($halaman->items())
-                    ->map(fn (Keluarga $k): array => $this->barisDaftar($k))->all(),
-                'links' => $halaman->linkCollection()->all(),
-                'total' => $halaman->total(),
-                'per_page' => $halaman->perPage(),
-                'current_page' => $halaman->currentPage(),
-                'last_page' => $halaman->lastPage(),
-            ],
-            'filter' => $filter,
-            'wilayah' => OpsiWilayah::daftar(),
-            'izin' => [
-                'tambah' => $user->can('keluarga.tambah'),
-                'ubah' => $user->can('keluarga.ubah'),
-                'hapus' => $user->can('keluarga.hapus'),
-            ],
-        ]);
+        return $query->orderBy('id');
     }
 
     public function create(Request $request): Response

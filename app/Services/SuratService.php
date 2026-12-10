@@ -281,7 +281,8 @@ class SuratService
     /**
      * Nilai field tambahan sesuai definisi jenis; kunci di luar
      * definisi dibuang, yang wajib tidak boleh kosong, tipe tanggal
-     * harus Y-m-d sah dan tipe angka harus numerik. Nilai disimpan
+     * harus Y-m-d sah, tipe jam HH:MM sah, tipe angka numerik, dan
+     * NIK pelapor 16 digit. Nilai disimpan
      * mentah (tanggal tetap Y-m-d) agar render yang memformatnya.
      *
      * @param  array<string, mixed>  $data
@@ -319,6 +320,20 @@ class SuratService
                 $this->gagal(
                     "isian_tambahan.{$kunci}",
                     "{$label} harus tanggal yang sah.",
+                );
+            }
+            if ($tipe === 'jam'
+                && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $nilai) !== 1) {
+                $this->gagal(
+                    "isian_tambahan.{$kunci}",
+                    "{$label} harus jam yang sah, misalnya 08:30.",
+                );
+            }
+            if ($kunci === 'nik_pelapor'
+                && preg_match('/^\d{16}$/', $nilai) !== 1) {
+                $this->gagal(
+                    "isian_tambahan.{$kunci}",
+                    "{$label} harus 16 digit angka.",
                 );
             }
             if ($tipe === 'angka' && ! is_numeric(str_replace(['.', ','], ['', '.'], $nilai))) {

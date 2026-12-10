@@ -1,5 +1,5 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { PencilIcon, Trash2Icon } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { PencilIcon, PrinterIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
@@ -13,7 +13,7 @@ import { DialogHapus } from '@/components/dialog-hapus';
 import { InputTanggal } from '@/components/input-tanggal';
 import { PilihBerkas } from '@/components/pilih-berkas';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import {
     Dialog,
@@ -404,6 +404,10 @@ export default function Index() {
         ) : null;
     }
 
+    const parameterCetak = new URLSearchParams(
+        Object.entries(filter).filter(([, nilai]) => nilai !== ''),
+    ).toString();
+
     return (
         <AdminLayout judul="Perangkat Desa">
             <Head title="Perangkat Desa" />
@@ -419,11 +423,20 @@ export default function Index() {
                         selesai tetap tersimpan sebagai riwayat.
                     </p>
                 </div>
-                {izin.tambah && perangkat.length > 0 && (
-                    <Button type="button" onClick={bukaTambah}>
-                        Tambah Perangkat
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                    <Link
+                        href={`/admin/perangkat/cetak${parameterCetak ? `?${parameterCetak}` : ''}`}
+                        className={buttonVariants({ variant: 'outline' })}
+                    >
+                        <PrinterIcon aria-hidden="true" />
+                        Cetak
+                    </Link>
+                    {izin.tambah && perangkat.length > 0 && (
+                        <Button type="button" onClick={bukaTambah}>
+                            Tambah Perangkat
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <FilterBar className="mt-6">

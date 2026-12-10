@@ -4,6 +4,7 @@ import {
     AksiCepatBeranda,
     type IzinBeranda,
 } from '@/components/aksi-cepat-beranda';
+import { JamBeranda } from '@/components/jam-beranda';
 import {
     RingkasanModulBeranda,
     type RingkasanModul,
@@ -16,11 +17,14 @@ interface BerandaProps {
         inventaris_lihat?: boolean;
     };
     modul?: RingkasanModul | null;
+    waktu_server?: string;
 }
 
-export default function Beranda({ izin, modul }: BerandaProps) {
+export default function Beranda({ izin, modul, waktu_server }: BerandaProps) {
     const adaAksi = izin.penduduk_tambah || izin.surat_tambah;
-    const adaModul = Boolean(modul?.pengaduan || modul?.inventaris);
+    const adaModul = Boolean(
+        modul && Object.values(modul).some((nilai) => nilai !== null),
+    );
 
     return (
         <AdminLayout judul="Beranda">
@@ -28,6 +32,7 @@ export default function Beranda({ izin, modul }: BerandaProps) {
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 Beranda
             </h1>
+            <JamBeranda waktuServer={waktu_server} />
             <p className="mt-1 text-sm text-muted-foreground">
                 Selamat datang. Ringkasan pekerjaan Anda ada di bawah.
             </p>

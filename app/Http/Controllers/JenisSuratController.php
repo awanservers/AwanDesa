@@ -54,6 +54,8 @@ class JenisSuratController extends Controller
         'tanggal_surat' => 'Tanggal surat',
         'nomor_surat' => 'Nomor surat',
         'nama_kepala_desa' => 'Nama kepala desa',
+        'hari_meninggal' => 'Hari meninggal (dari tanggal meninggal)',
+        'hari_lahir_bayi' => 'Hari lahir bayi (dari tanggal lahir bayi)',
     ];
 
     public function index(): Response
@@ -267,7 +269,7 @@ class JenisSuratController extends Controller
             // {{isian_<kunci>}} tidak akan pernah cocok grammar render.
             'field_tambahan.*.kunci' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_]+$/'],
             'field_tambahan.*.label' => ['required', 'string', 'max:100'],
-            'field_tambahan.*.tipe' => ['required', Rule::in(['teks', 'tanggal', 'angka'])],
+            'field_tambahan.*.tipe' => ['required', Rule::in(['teks', 'tanggal', 'angka', 'jam'])],
             'field_tambahan.*.wajib' => ['nullable', 'boolean'],
             'izinkan_nonaktif' => ['nullable', 'boolean'],
             'aktif' => ['nullable', 'boolean'],
@@ -286,7 +288,7 @@ class JenisSuratController extends Controller
             'field_tambahan.*.kunci.regex' => 'Kunci field hanya boleh huruf kecil, angka, dan garis bawah, misalnya nama_usaha.',
             'field_tambahan.*.label.required' => 'Label field tambahan wajib diisi.',
             'field_tambahan.*.tipe.required' => 'Tipe field tambahan wajib dipilih.',
-            'field_tambahan.*.tipe.in' => 'Tipe field tambahan harus teks, tanggal, atau angka.',
+            'field_tambahan.*.tipe.in' => 'Tipe field tambahan harus teks, tanggal, angka, atau jam.',
             'urutan.integer' => 'Urutan harus berupa angka.',
         ]);
 

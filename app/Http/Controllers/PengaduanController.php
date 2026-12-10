@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Pengaduan;
 use App\Support\Audit;
+use App\Support\CetakDaftar;
 use App\Support\FotoPenduduk;
 use App\Support\PathFoto;
 use App\Support\PolaCari;
+use App\Support\RenderSurat;
+use App\Support\WaktuSurat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,6 +74,55 @@ class PengaduanController extends Controller
             'izin' => [
                 'ubah' => $request->user()->can('pengaduan.ubah'),
             ],
+        ]);
+    }
+
+    /**
+     * Cetak daftar pengaduan hasil filter yang sama dengan daftar:
+     * kop desa, kertas terang A4/F4. Nomor HP, isi pengaduan, dan
+     * catatan internal tidak ikut tercetak.
+     */
+    public function cetak(Request $request): Response
+    {
+        $filter = $this->filter($request);
+        $pengaduan = $this->kueri($filter)->get();
+        CetakDaftar::audit($request, 'pengaduan_dicetak', $pengaduan->count(), $filter);
+
+        $saring = [];
+        if ($filter['q'] !== '') {
+            $saring[] = 'Kata cari: '.$filter['q'];
+        }
+        if ($filter['status'] !== '') {
+            $saring[] = 'Status: '.Pengaduan::STATUS[$filter['status']];
+        }
+        if ($filter['kategori'] !== '') {
+            $saring[] = 'Kategori: '.Pengaduan::KATEGORI[$filter['kategori']];
+        }
+
+        return CetakDaftar::halaman([
+            'judul' => 'Daftar Pengaduan Warga',
+            'kembali_href' => '/admin/pengaduan',
+            'kembali_label' => 'Kembali ke daftar pengaduan',
+            'orientasi' => 'mendatar',
+            'saring' => $saring,
+            'keterangan_jumlah' => $pengaduan->count().' pengaduan',
+            'kolom' => [
+                ['kunci' => 'tanggal', 'label' => 'Tanggal Masuk'],
+                ['kunci' => 'nama', 'label' => 'Pengadu'],
+                ['kunci' => 'kategori', 'label' => 'Kategori'],
+                ['kunci' => 'judul', 'label' => 'Judul'],
+                ['kunci' => 'status', 'label' => 'Status'],
+            ],
+            'baris' => $pengaduan->map(fn (Pengaduan $p): array => [
+                'tanggal' => $p->created_at === null ? '-'
+                    : RenderSurat::formatTanggalIndonesia(
+                        WaktuSurat::keJakarta($p->created_at),
+                    ),
+                'nama' => $p->nama,
+                'kategori' => $p->labelKategori(),
+                'judul' => $p->judul,
+                'status' => $p->labelStatus(),
+            ])->all(),
         ]);
     }
 

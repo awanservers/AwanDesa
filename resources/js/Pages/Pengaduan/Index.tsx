@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { EyeIcon } from 'lucide-react';
+import { EyeIcon, PrinterIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
@@ -10,7 +10,7 @@ import {
     FilterPilih,
     FilterReset,
 } from '@/components/filter-bar';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import { PaginationDariLaravel } from '@/components/ui/pagination';
 import {
@@ -115,19 +115,32 @@ export default function Index() {
         { nilai: 'selesai', label: 'Selesai', angka: jumlah.selesai },
     ];
 
+    const parameterCetak = new URLSearchParams(
+        Object.entries(filter).filter(([, nilai]) => nilai !== ''),
+    ).toString();
+
     return (
         <AdminLayout judul="Pengaduan Warga">
             <Head title="Pengaduan Warga" />
 
-            <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                    Pengaduan Warga
-                </h1>
-                <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                    Pengaduan yang masuk dari form publik website desa.
-                    Isinya tidak tampil publik; nama dan nomor HP pengadu
-                    hanya untuk petugas yang berizin.
-                </p>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                        Pengaduan Warga
+                    </h1>
+                    <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
+                        Pengaduan yang masuk dari form publik website desa.
+                        Isinya tidak tampil publik; nama dan nomor HP pengadu
+                        hanya untuk petugas yang berizin.
+                    </p>
+                </div>
+                <Link
+                    href={`/admin/pengaduan/cetak${parameterCetak ? `?${parameterCetak}` : ''}`}
+                    className={buttonVariants({ variant: 'outline' })}
+                >
+                    <PrinterIcon aria-hidden="true" />
+                    Cetak
+                </Link>
             </div>
 
             {flash.status && (

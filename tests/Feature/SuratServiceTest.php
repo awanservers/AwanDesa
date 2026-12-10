@@ -251,7 +251,15 @@ class SuratServiceTest extends TestCase
             'penduduk_id' => $meninggal->id,
             'isian_tambahan' => [
                 'tanggal_meninggal' => '2026-12-01',
+                'jam_meninggal' => '08:30',
                 'tempat_meninggal' => 'Bogor',
+                'sebab_meninggal' => 'sakit',
+                'nama_pelapor' => 'Budi Pelapor',
+                'nik_pelapor' => '3201010101900001',
+                'tanggal_lahir_pelapor' => '1990-01-01',
+                'pekerjaan_pelapor' => 'Petani',
+                'alamat_pelapor' => 'Jl. Kenanga No. 2',
+                'hubungan_pelapor' => 'Anak kandung',
             ],
         ]);
         $this->assertSame(Surat::STATUS_TERBIT, $kematian->status);
@@ -520,7 +528,15 @@ class SuratServiceTest extends TestCase
             'isian_manual' => $manual,
             'isian_tambahan' => [
                 'tanggal_meninggal' => '2026-12-01',
+                'jam_meninggal' => '08:30',
                 'tempat_meninggal' => 'Bogor',
+                'sebab_meninggal' => 'sakit',
+                'nama_pelapor' => 'Budi Pelapor',
+                'nik_pelapor' => '3201010101900001',
+                'tanggal_lahir_pelapor' => '1990-01-01',
+                'pekerjaan_pelapor' => 'Petani',
+                'alamat_pelapor' => 'Jl. Kenanga No. 2',
+                'hubungan_pelapor' => 'Anak kandung',
             ],
         ]);
         $this->assertSame(Surat::STATUS_TERBIT, $kematian->status);
@@ -558,7 +574,15 @@ class SuratServiceTest extends TestCase
                 'penduduk_id' => $pindah->id,
                 'isian_tambahan' => [
                     'tanggal_meninggal' => '2026-12-01',
+                    'jam_meninggal' => '08:30',
                     'tempat_meninggal' => 'Bogor',
+                    'sebab_meninggal' => 'sakit',
+                    'nama_pelapor' => 'Budi Pelapor',
+                    'nik_pelapor' => '3201010101900001',
+                    'tanggal_lahir_pelapor' => '1990-01-01',
+                    'pekerjaan_pelapor' => 'Petani',
+                    'alamat_pelapor' => 'Jl. Kenanga No. 2',
+                    'hubungan_pelapor' => 'Anak kandung',
                 ],
             ]);
             $this->fail('Surat kematian untuk penduduk pindah harus ditolak.');

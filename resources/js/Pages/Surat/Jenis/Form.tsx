@@ -426,6 +426,7 @@ export default function Form() {
                                                 Tanggal
                                             </option>
                                             <option value="angka">Angka</option>
+                                            <option value="jam">Jam</option>
                                         </NativeSelect>
                                     </Kolom>
                                     <div className="flex flex-wrap items-end gap-1">

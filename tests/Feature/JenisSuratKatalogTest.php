@@ -21,7 +21,7 @@ class JenisSuratKatalogTest extends TestCase
         'jenis_kelamin', 'agama', 'pekerjaan', 'status_perkawinan',
         'alamat', 'dusun', 'rw', 'rt', 'keperluan', 'nama_desa',
         'kecamatan', 'kabupaten', 'tanggal_surat', 'nomor_surat',
-        'nama_kepala_desa',
+        'nama_kepala_desa', 'hari_meninggal', 'hari_lahir_bayi',
     ];
 
     public function test_sinkronkan_membuat_delapan_jenis_baku_dan_idempoten(): void
@@ -66,7 +66,7 @@ class JenisSuratKatalogTest extends TestCase
                 $this->assertArrayHasKey('label', $definisi, $jenis->kunci_baku);
                 $this->assertContains(
                     $definisi['tipe'] ?? null,
-                    ['teks', 'tanggal', 'angka'],
+                    ['teks', 'tanggal', 'angka', 'jam'],
                     $jenis->kunci_baku,
                 );
                 $this->assertIsBool($definisi['wajib'] ?? null, $jenis->kunci_baku);

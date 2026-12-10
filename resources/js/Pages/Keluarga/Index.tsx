@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { EyeIcon, PencilIcon, PrinterIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
@@ -118,6 +118,10 @@ export default function Index() {
         });
     }
 
+    const parameterCetak = new URLSearchParams(
+        Object.entries(filter).filter(([, nilai]) => nilai !== ''),
+    ).toString();
+
     return (
         <AdminLayout judul="Keluarga">
             <Head title="Keluarga" />
@@ -131,11 +135,20 @@ export default function Index() {
                         daftar ini dan hanya tampil utuh pada halaman detail.
                     </p>
                 </div>
-                {izin.tambah && (
-                    <Link href="/admin/keluarga/tambah" className={buttonVariants()}>
-                        Tambah Keluarga
+                <div className="flex flex-wrap gap-2">
+                    <Link
+                        href={`/admin/keluarga/cetak${parameterCetak ? `?${parameterCetak}` : ''}`}
+                        className={buttonVariants({ variant: 'outline' })}
+                    >
+                        <PrinterIcon aria-hidden="true" />
+                        Cetak
                     </Link>
-                )}
+                    {izin.tambah && (
+                        <Link href="/admin/keluarga/tambah" className={buttonVariants()}>
+                            Tambah Keluarga
+                        </Link>
+                    )}
+                </div>
             </div>
 
             {flash.status && (
