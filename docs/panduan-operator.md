@@ -235,6 +235,47 @@ email, serta jam layanan pada Pengaturan Desa. Setelah
 menerbitkan atau mengubah konten, buka alamat publiknya untuk
 memastikan tampilannya benar.
 
+## Pengaduan warga (menu Pengaduan)
+
+Warga dapat menyampaikan pengaduan lewat form publik
+**Pengaduan** di website desa (menu Pengaduan, alamat
+`/pengaduan`) tanpa login: nama, nomor HP, kategori
+(Infrastruktur, Kebersihan, Keamanan, Pelayanan, Lainnya),
+judul dan isi pengaduan, serta foto lampiran bila ada.
+Pengaduan **tidak tampil di website**; nama dan nomor HP
+pengadu hanya terlihat di panel oleh akun berizin pengaduan.
+Foto lampiran disimpan privat dan hanya dapat dibuka dari
+panel. Form dibatasi jumlah kirimannya per alamat internet
+dan per nomor HP, dan memakai captcha bila Turnstile aktif
+(lihat bagian captcha di bawah), untuk menahan kiriman spam.
+
+Menu **Pengaduan** di panel tampil untuk akun berizin
+pengaduan; peran **Operator Pengaduan** sudah berisi izin
+lihat dan ubah. Angka pada menu menunjukkan jumlah pengaduan
+berstatus **Baru** yang belum ditangani. Di menu ini:
+
+- Daftar pengaduan dapat disaring menurut status, kategori,
+  dan kata kunci (nama, judul, isi, atau nomor HP). Pengaduan
+  baru tampil lebih dulu.
+- Buka satu pengaduan untuk melihat isi lengkap, foto
+  lampiran, serta nama dan nomor HP pengadu. Tombol
+  **Telepon** dan **WhatsApp** menghubungi pengadu kembali;
+  gunakan hanya untuk menindaklanjuti pengaduannya.
+- Ubah status **Baru** menjadi **Diproses** saat mulai
+  ditangani dan **Selesai** bila tuntas; status dapat
+  dikembalikan bila ternyata belum selesai. Isi **catatan
+  tindak lanjut** untuk catatan internal perangkat desa;
+  catatan ini tidak pernah tampil ke warga atau publik.
+- Setiap perubahan status dan catatan tercatat di audit log.
+
+Data pengadu adalah data pribadi: jangan menyalin nama atau
+nomor HP pengadu ke grup chat umum, dan jangan memberi peran
+Operator Pengaduan kepada akun yang tidak bertugas menangani
+pengaduan. Pengaduan tidak dapat dihapus dari panel; yang
+sudah tuntas cukup ditandai Selesai agar riwayatnya utuh.
+Pengaduan beserta foto lampirannya ikut backup dan restore,
+dan aman dari update aplikasi.
+
 ## Pengaturan desa
 
 Menu **Pengaturan Desa** berisi identitas desa: nama, kecamatan,
@@ -250,6 +291,77 @@ menghasilkan nomor seperti `470/001/Ds-Persemakmura/XII/2026`.
 Identitas ini tampil pada kop surat, jadi periksa ejaannya sebelum
 surat pertama diterbitkan. Simpan setelah mengubah; draf isian
 yang belum tersimpan tidak menimpa data server yang lebih baru.
+
+### Captcha Turnstile (opsional)
+
+Di menu yang sama ada kolom **site key** dan **secret key**
+captcha Cloudflare Turnstile. Captcha ini opsional: kosongkan
+keduanya bila tidak dipakai, dan halaman login serta form
+pengaduan berjalan seperti biasa (batas percobaan login dan
+batas kirim pengaduan tetap berlaku). Bila keduanya diisi,
+halaman login dan form pengaduan menampilkan kotak captcha
+dan kiriman tanpa captcha yang lolos ditolak. Kunci didapat
+dari dashboard Cloudflare Turnstile; daftarkan domain desa
+sebagai hostname widgetnya. Secret key tidak pernah ditampilkan
+kembali di layar sesudah disimpan; untuk menggantinya isi
+secret baru, dan untuk mematikan captcha kosongkan kedua
+kolom lalu simpan. Bila jaringan ke Cloudflare sedang
+bermasalah, login dan pengaduan ditolak sementara dengan pesan
+coba lagi; captcha tidak diam-diam dilewati.
+
+Kunci yang baru diisi atau diubah **diperiksa dulu ke
+Cloudflare sebelum disimpan**. Bila secret key tidak valid
+(misalnya salah ketik atau tertukar dengan site key), simpan
+ditolak dengan pesan yang jelas dan kunci lama tidak berubah,
+jadi admin tidak terkunci di luar oleh captcha yang tidak akan
+pernah lolos. Bila server tidak dapat menghubungi Cloudflare
+saat menyimpan, pengaturan lain tetap tersimpan tetapi kunci
+captcha tidak diubah dan muncul peringatan; coba simpan kunci
+captcha lagi nanti. Mematikan captcha (mengosongkan kedua
+kolom) selalu bisa, termasuk saat jaringan bermasalah.
+
+Penting soal pindah server dan restore: secret key tersimpan
+**terenkripsi dengan kunci aplikasi (APP_KEY) server ini**.
+Backup tidak memuat `.env`, jadi bila backup direstore ke
+server lain yang APP_KEY-nya berbeda, secret lama tidak dapat
+dibaca dan captcha menolak login maupun pengaduan sampai
+secret diisi ulang di Pengaturan Desa. Agar tidak terkunci di
+luar: sebelum pindah server atau restore ke server lain,
+kosongkan dulu kedua kunci Turnstile (atau samakan APP_KEY
+server tujuan dengan server asal), lalu isi kembali secret
+key sesudah restore selesai dan admin dapat masuk.
+
+#### Terkunci captcha: pemulihan darurat lewat phpMyAdmin
+
+Bila admin tetap tidak bisa masuk karena captcha (misalnya
+kunci terlanjur salah dari versi lama, secret dicabut di
+dashboard Cloudflare, atau APP_KEY berubah sesudah restore),
+captcha dapat dimatikan langsung dari database hosting:
+
+1. Masuk cPanel/DirectAdmin hosting, buka **phpMyAdmin**, lalu
+   pilih database AwanDesa (nama database ada di berkas `.env`
+   pada `DB_DATABASE`, dapat dilihat lewat File Manager).
+2. Buka tabel **`pengaturan_desa`** (isinya hanya satu baris),
+   klik **Edit** pada baris itu.
+3. Kosongkan kolom **`turnstile_site_key`** dan
+   **`turnstile_secret_key`** (hapus isinya; bila ada pilihan
+   NULL, centang NULL), lalu klik **Go**/Simpan.
+4. Buka halaman login lagi: kotak captcha sudah hilang dan
+   admin dapat masuk seperti biasa. Sesudah masuk, isi kembali
+   pasangan kunci yang benar di menu Pengaturan Desa bila
+   captcha masih ingin dipakai.
+
+Cara yang sama lewat tab **SQL** phpMyAdmin, jalankan perintah
+ini satu kali:
+
+```sql
+UPDATE pengaturan_desa
+SET turnstile_site_key = NULL, turnstile_secret_key = NULL;
+```
+
+Jangan mengubah kolom lain di tabel itu. Bila phpMyAdmin tidak
+tersedia, minta penyedia hosting menjalankan perintah SQL di
+atas pada database AwanDesa.
 
 ## Kategori master
 
@@ -269,7 +381,11 @@ Menu **Akun Pengguna** hanya untuk admin.
 - Buat akun per operator dengan peran secukupnya:
   **Operator Kependudukan** untuk data penduduk/keluarga/import,
   **Operator Surat** untuk layanan surat, **Operator Website**
-  untuk menu Konten website publik, peran lain sesuai tugasnya.
+  untuk menu Konten website publik, **Operator Pengaduan**
+  untuk menangani pengaduan warga, peran lain sesuai tugasnya.
+  Data pengadu (nama dan nomor HP) sensitif, jadi peran
+  Operator Pengaduan hanya untuk petugas yang memang menangani
+  pengaduan; peran lama tidak otomatis mendapat akses itu.
   Izin hapus data kependudukan, hapus konten, backup, dan update
   sengaja tidak termasuk paket operator.
 - Nonaktifkan atau reset kata sandi akun operator yang berhenti
@@ -290,6 +406,11 @@ Menu **Akun Pengguna** hanya untuk admin.
   bila memang perlu, setelah membuat backup kondisi terbaru,
   dan pastikan tidak ada operator lain yang sedang bekerja.
   Paket dari versi aplikasi yang lebih baru ditolak.
+- Backup memuat seluruh database dan berkas unggahan, termasuk
+  pengaduan warga beserta foto lampiran privatnya dan konten
+  website. Backup tidak memuat `.env`; bila restore dilakukan
+  ke server dengan APP_KEY berbeda, secret Turnstile harus
+  diisi ulang (lihat bagian captcha Turnstile).
 
 ## Update aplikasi (admin)
 
@@ -308,6 +429,13 @@ Menu **Akun Pengguna** hanya untuk admin.
    konten; beri peran **Operator Website** kepada operator yang
    mengelola website. Sambutan, foto sampul, dan jam layanan
    mulai kosong dan diisi dari menu Konten serta Pengaturan Desa.
+   Pada update ke versi 0.4.0, menu **Pengaduan** muncul untuk
+   admin dan form pengaduan warga tampil di website publik;
+   beri peran **Operator Pengaduan** kepada petugas yang
+   menangani pengaduan (akun peran lama tidak otomatis dapat
+   melihat data pengadu). Captcha Turnstile mulai mati dan
+   hanya aktif bila admin mengisi site key dan secret key di
+   Pengaturan Desa.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan
