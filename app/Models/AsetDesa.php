@@ -31,29 +31,117 @@ class AsetDesa extends Model
 
     public const KONDISI_RUSAK_BERAT = 'rusak_berat';
 
-    /** Slug kategori => label tampil. */
+    /**
+     * Slug kategori => label tampil, mengikuti golongan aset
+     * tetap resmi (OpenSID): tanah; peralatan dan mesin (termasuk
+     * elektronik dan kendaraan); gedung dan bangunan; jalan,
+     * irigasi dan jaringan; aset tetap lainnya; konstruksi dalam
+     * pengerjaan. Slug terpanjang konstruksi_dalam_pengerjaan
+     * (28 karakter) muat di kolom kategori varchar(30).
+     */
     public const KATEGORI = [
         'tanah' => 'Tanah',
-        'bangunan' => 'Bangunan',
-        'kendaraan' => 'Kendaraan',
-        'elektronik' => 'Peralatan elektronik',
-        'peralatan' => 'Peralatan & mebel (massal)',
-        'lainnya' => 'Lainnya',
+        'peralatan_mesin' => 'Peralatan dan Mesin',
+        'gedung_bangunan' => 'Gedung dan Bangunan',
+        'jalan_irigasi_jaringan' => 'Jalan, Irigasi dan Jaringan',
+        'aset_tetap_lainnya' => 'Aset Tetap Lainnya',
+        'konstruksi_dalam_pengerjaan' => 'Konstruksi dalam Pengerjaan',
+    ];
+
+    public const PENCATATAN_SATUAN = 'satuan';
+
+    public const PENCATATAN_MASSAL = 'massal';
+
+    /**
+     * Slug pencatatan => label tampil. Satuan: satu data satu
+     * barang berkode inventaris sendiri (mis. 3 laptop = 3 data),
+     * jumlah terkunci 1. Massal: barang semerk tanpa nomor seri
+     * (mis. kursi atau meja) boleh satu data dengan jumlah banyak.
+     */
+    public const PENCATATAN = [
+        self::PENCATATAN_SATUAN => 'Satuan',
+        self::PENCATATAN_MASSAL => 'Massal',
     ];
 
     /**
-     * Kategori satu data satu barang: tiap barang punya kode
-     * inventaris sendiri (mis. 3 laptop = 3 data), jumlah
-     * terkunci 1. Kategori lain boleh massal (mis. kursi
-     * semerk satu data dengan jumlah banyak).
+     * Kategori yang selalu satuan, tidak boleh massal: tanah,
+     * gedung dan bangunan, jalan/irigasi/jaringan, dan konstruksi
+     * dalam pengerjaan tiap bidang/gedung/ruas/proyek berkode
+     * sendiri. Hanya peralatan_mesin dan aset_tetap_lainnya yang
+     * boleh dipilih massal.
      */
-    public const KATEGORI_SATUAN = [
-        'elektronik', 'kendaraan', 'tanah', 'bangunan',
+    public const KATEGORI_TERKUNCI_SATUAN = [
+        'tanah', 'gedung_bangunan', 'jalan_irigasi_jaringan',
+        'konstruksi_dalam_pengerjaan',
     ];
 
-    public static function satuan(string $kategori): bool
-    {
-        return in_array($kategori, self::KATEGORI_SATUAN, true);
+    /**
+     * Aset ini dicatat satuan (jumlah harus 1) bila pencatatannya
+     * satuan atau kategorinya terkunci satuan. Pencatatan kosong
+     * (data lama) dianggap satuan.
+     */
+    public static function satuan(
+        string $kategori,
+        ?string $pencatatan = null,
+    ): bool {
+        return $pencatatan !== self::PENCATATAN_MASSAL
+            || in_array($kategori, self::KATEGORI_TERKUNCI_SATUAN, true);
+    }
+
+    /**
+     * Petakan kategori slug lama (v0.5.x) dan pencatatan kosong
+     * ke kategori resmi + pencatatan sekarang, tanpa mengubah
+     * data lain. Dipakai migrasi kategori OpenSID dan restore
+     * backup lama; baris yang sudah kategori resmi dengan
+     * pencatatan sah dikembalikan apa adanya (idempoten).
+     * Kategori tak dikenal masuk aset_tetap_lainnya agar data
+     * tidak hilang.
+     *
+     * @return array{kategori: string, pencatatan: string}
+     */
+    public static function petakanKategoriLama(
+        string $kategori,
+        int $jumlah,
+        ?string $pencatatan = null,
+    ): array {
+        $massalBilaBanyak = $jumlah > 1
+            ? self::PENCATATAN_MASSAL : self::PENCATATAN_SATUAN;
+
+        return match ($kategori) {
+            // Elektronik dan kendaraan kini peralatan_mesin
+            // satuan; peralatan (mebel massal lama) massal.
+            'elektronik', 'kendaraan' => [
+                'kategori' => 'peralatan_mesin',
+                'pencatatan' => self::PENCATATAN_SATUAN,
+            ],
+            'peralatan' => [
+                'kategori' => 'peralatan_mesin',
+                'pencatatan' => self::PENCATATAN_MASSAL,
+            ],
+            'lainnya' => [
+                'kategori' => 'peralatan_mesin',
+                'pencatatan' => $massalBilaBanyak,
+            ],
+            'bangunan' => [
+                'kategori' => 'gedung_bangunan',
+                'pencatatan' => self::PENCATATAN_SATUAN,
+            ],
+            'tanah', 'gedung_bangunan', 'jalan_irigasi_jaringan',
+            'konstruksi_dalam_pengerjaan' => [
+                'kategori' => $kategori,
+                'pencatatan' => self::PENCATATAN_SATUAN,
+            ],
+            'peralatan_mesin', 'aset_tetap_lainnya' => [
+                'kategori' => $kategori,
+                'pencatatan' => array_key_exists(
+                    (string) $pencatatan, self::PENCATATAN,
+                ) ? (string) $pencatatan : $massalBilaBanyak,
+            ],
+            default => [
+                'kategori' => 'aset_tetap_lainnya',
+                'pencatatan' => $massalBilaBanyak,
+            ],
+        };
     }
 
     /** Slug kondisi => label tampil. */
@@ -70,7 +158,7 @@ class AsetDesa extends Model
     ];
 
     protected $fillable = [
-        'kode', 'nama', 'kategori', 'jumlah', 'satuan', 'kondisi',
+        'kode', 'nama', 'kategori', 'pencatatan', 'jumlah', 'satuan', 'kondisi',
         'lokasi', 'penanggung_jawab', 'tahun_perolehan',
         'sumber_perolehan', 'nilai_perolehan', 'foto_path',
         'keterangan', 'status', 'alasan_penghapusan',
@@ -79,6 +167,7 @@ class AsetDesa extends Model
 
     /** @var array<string, mixed> */
     protected $attributes = [
+        'pencatatan' => self::PENCATATAN_SATUAN,
         'jumlah' => 1,
         'satuan' => 'unit',
         'kondisi' => self::KONDISI_BAIK,
@@ -108,6 +197,12 @@ class AsetDesa extends Model
     public function labelKategori(): string
     {
         return self::KATEGORI[$this->kategori] ?? $this->kategori;
+    }
+
+    public function labelPencatatan(): string
+    {
+        return self::PENCATATAN[$this->pencatatan]
+            ?? (string) $this->pencatatan;
     }
 
     public function labelKondisi(): string
