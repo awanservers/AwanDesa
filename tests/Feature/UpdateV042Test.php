@@ -72,7 +72,7 @@ class UpdateV042Test extends TestCase
                 ->component('Pengaturan/LogAktivitas')
                 ->where('log.total', 10));
 
-        $this->assertSame('0.7.3', config('awandesa.versi'));
+        $this->assertSame('0.7.4', config('awandesa.versi'));
     }
 
     public function test_distinct_pengguna_memakai_indeks(): void
