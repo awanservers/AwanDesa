@@ -53,6 +53,9 @@ class PengaturanDesaController extends Controller
                 'versi' => (int) $pengaturan->versi,
             ],
             'dapat_ubah' => $request->user()->can('pengaturan.ubah'),
+            'tab' => in_array($request->query('tab'), ['kop', 'keamanan', 'publik'], true)
+                ? $request->query('tab')
+                : 'identitas',
         ]);
     }
 
