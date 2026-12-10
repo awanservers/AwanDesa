@@ -16,6 +16,7 @@ use App\Http\Controllers\Konten\KategoriArtikelController;
 use App\Http\Controllers\Konten\PengumumanController;
 use App\Http\Controllers\Konten\SambutanController;
 use App\Http\Controllers\PendudukController;
+use App\Http\Controllers\PengaduanController;
 use App\Http\Controllers\Pengaturan\AkunController;
 use App\Http\Controllers\Pengaturan\KategoriController;
 use App\Http\Controllers\Pengaturan\TemaController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Publik\ArtikelController as ArtikelPublikController;
 use App\Http\Controllers\Publik\BerandaController;
 use App\Http\Controllers\Publik\GaleriController as GaleriPublikController;
 use App\Http\Controllers\Publik\KontakController as KontakPublikController;
+use App\Http\Controllers\Publik\PengaduanController as PengaduanPublikController;
 use App\Http\Controllers\Publik\PengumumanController as PengumumanPublikController;
 use App\Http\Controllers\Publik\ProfilController;
 use App\Http\Controllers\Publik\SitemapController;
@@ -65,6 +67,13 @@ Route::get('/pengumuman', PengumumanPublikController::class)
 Route::get('/statistik', StatistikPublikController::class)
     ->name('publik.statistik');
 Route::get('/kontak', KontakPublikController::class)->name('publik.kontak');
+// Form pengaduan warga (v0.4.0): kiriman tidak tampil publik,
+// dibatasi per IP + nomor HP; captcha Turnstile bila aktif.
+Route::get('/pengaduan', [PengaduanPublikController::class, 'index'])
+    ->name('publik.pengaduan');
+Route::post('/pengaduan', [PengaduanPublikController::class, 'store'])
+    ->middleware('throttle:pengaduan')
+    ->name('publik.pengaduan.kirim');
 // Hanya URL publik terbit; robots.txt melarang /admin dan login.
 Route::get('/sitemap.xml', SitemapController::class)->name('publik.sitemap');
 
@@ -403,6 +412,22 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         ->middleware('can:konten.ubah')->name('konten.pengumuman.update');
     Route::delete('/konten/pengumuman/{pengumuman}', [PengumumanController::class, 'destroy'])
         ->middleware('can:konten.hapus')->name('konten.pengumuman.destroy');
+
+    // Pengaduan warga (v0.4.0): daftar dan detail berizin
+    // pengaduan.lihat, foto lampiran privat lewat rute berizin yang
+    // sama, ubah status/catatan berizin pengaduan.ubah. Id dibatasi
+    // angka agar tidak tertangkap kata lain.
+    Route::get('/pengaduan', [PengaduanController::class, 'index'])
+        ->middleware('can:pengaduan.lihat')->name('pengaduan.index');
+    Route::get('/pengaduan/{pengaduan}', [PengaduanController::class, 'show'])
+        ->whereNumber('pengaduan')
+        ->middleware('can:pengaduan.lihat')->name('pengaduan.show');
+    Route::get('/pengaduan/{pengaduan}/foto', [PengaduanController::class, 'foto'])
+        ->whereNumber('pengaduan')
+        ->middleware('can:pengaduan.lihat')->name('pengaduan.foto');
+    Route::match(['put', 'patch'], '/pengaduan/{pengaduan}', [PengaduanController::class, 'update'])
+        ->whereNumber('pengaduan')
+        ->middleware('can:pengaduan.ubah')->name('pengaduan.update');
 
     // Sambutan + foto sampul beranda: satu halaman pengaturan,
     // menyimpan adalah aksi ubah. POST untuk unggah foto multipart.
