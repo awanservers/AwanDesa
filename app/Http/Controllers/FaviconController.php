@@ -19,7 +19,7 @@ class FaviconController extends Controller
 {
     public function png(Request $request, int $ukuran): Response
     {
-        abort_unless(in_array($ukuran, [16, 32, 180, 512], true), 404);
+        abort_unless(in_array($ukuran, [16, 32, 48, 180, 512], true), 404);
 
         return response($this->buatPng($ukuran), 200, [
             'Content-Type' => 'image/png',
@@ -50,7 +50,22 @@ class FaviconController extends Controller
             ? @imagecreatefromstring((string) file_get_contents($sumber))
             : false;
         if ($gambar === false) {
-            $gambar = imagecreatefrompng(public_path('favicon-512.png'));
+            // Sumber bawaan di resources/ ikut paket update;
+            // public/favicon-512.png hanya ada di zip instalasi.
+            foreach ([resource_path('favicon/favicon-512.png'),
+                public_path('favicon-512.png')] as $cadangan) {
+                if (is_file($cadangan)) {
+                    $gambar = @imagecreatefrompng($cadangan);
+                    if ($gambar !== false) {
+                        break;
+                    }
+                }
+            }
+        }
+        if ($gambar === false) {
+            // Tidak pernah 500: kanvas navy polos tetap kelihatan.
+            $gambar = imagecreatetruecolor(64, 64);
+            imagefill($gambar, 0, 0, imagecolorallocate($gambar, 18, 38, 63));
         }
 
         // Pangkas tepi putih/transparan logo (logo desa berlatar
