@@ -90,7 +90,7 @@ class PengaturanDesaTest extends TestCase
         $this->assertSame('Sukamaju', $pengaturan->nama_desa);
         $this->assertSame('Budi Santoso', $pengaturan->nama_kepala_desa);
         $this->assertTrue($pengaturan->terpasang_at->equalTo($terpasangAt));
-        $this->assertSame('0.5.3', $pengaturan->versi_terpasang);
+        $this->assertSame('0.6.0', $pengaturan->versi_terpasang);
         $this->assertNull($pengaturan->logo_path);
         $this->assertDatabaseCount('pengaturan_desa', 1);
         $this->assertDatabaseHas('audit_log', [
