@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Galeri;
 use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
+use App\Models\Pengaduan;
 use App\Models\PengaturanDesa;
 use App\Models\Permission;
 use App\Models\Surat;
@@ -267,6 +268,84 @@ class BackupTest extends TestCase
         $this->assertSame(
             'konten/beranda/sampul.jpg',
             PengaturanDesa::current()->foto_sampul_beranda_path
+        );
+    }
+
+    public function test_backup_dan_restore_memuat_pengaduan_dan_foto_privatnya(): void
+    {
+        // Pengaduan warga v0.4.0: baris tabel pengaduan dan foto
+        // lampiran privat prefix pengaduan/foto wajib ikut backup
+        // dan pulih utuh sesudah restore.
+        File::ensureDirectoryExists("{$this->akar}/privat/pengaduan/foto");
+        File::put(
+            "{$this->akar}/privat/pengaduan/foto/lampiran-acak.jpg",
+            'foto-pengaduan-asli'
+        );
+        $pengaduan = Pengaduan::factory()->create([
+            'nama' => 'Budi Pengadu',
+            'hp' => '+6281234567890',
+            'kategori' => 'infrastruktur',
+            'judul' => 'Jalan berlubang',
+            'foto_path' => 'pengaduan/foto/lampiran-acak.jpg',
+            'status' => Pengaduan::STATUS_DIPROSES,
+            'catatan_internal' => 'Sudah disurvei perangkat desa.',
+        ]);
+        $admin = User::factory()->admin()->create();
+        $nama = $this->buatBackup();
+
+        // Paket memuat tabel pengaduan dan foto privatnya, terenkripsi.
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open("{$this->akar}/backup/{$nama}"));
+        $entri = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            $entri[] = $stat['name'];
+            $this->assertNotSame(
+                0,
+                $stat['encryption_method'],
+                "Entri {$stat['name']} tidak terenkripsi"
+            );
+        }
+        $zip->setPassword('sandi-rahasia-123');
+        $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+        $zip->close();
+        $this->assertContains('database/pengaduan.json', $entri);
+        $this->assertContains('pengaduan', $manifest['tabel']);
+        $this->assertContains(
+            'berkas/privat/pengaduan/foto/lampiran-acak.jpg',
+            $entri
+        );
+
+        // Rusak keadaan: baris terhapus, foto hilang, lalu ada
+        // pengaduan lain yang tidak ada di paket.
+        Pengaduan::query()->delete();
+        File::delete("{$this->akar}/privat/pengaduan/foto/lampiran-acak.jpg");
+        Pengaduan::factory()->create(['judul' => 'Pengaduan sesudah backup']);
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('pengaduan', 1);
+        $this->assertDatabaseHas('pengaduan', [
+            'id' => $pengaduan->id,
+            'nama' => 'Budi Pengadu',
+            'hp' => '+6281234567890',
+            'foto_path' => 'pengaduan/foto/lampiran-acak.jpg',
+            'status' => Pengaduan::STATUS_DIPROSES,
+            'catatan_internal' => 'Sudah disurvei perangkat desa.',
+        ]);
+        $this->assertSame(
+            'foto-pengaduan-asli',
+            File::get("{$this->akar}/privat/pengaduan/foto/lampiran-acak.jpg")
+        );
+        // Foto pengaduan tetap privat: tidak muncul di disk publik.
+        $this->assertFileDoesNotExist(
+            "{$this->akar}/publik/pengaduan/foto/lampiran-acak.jpg"
         );
     }
 
