@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     DownloadIcon,
     EyeIcon,
+    ImageIcon,
     PencilIcon,
     PlusIcon,
     PrinterIcon,
@@ -34,6 +35,8 @@ interface BarisAset {
     nama: string;
     kategori: string;
     kategori_label: string;
+    pencatatan: string;
+    pencatatan_label: string;
     jumlah: number;
     satuan: string;
     kondisi: string;
@@ -42,7 +45,7 @@ interface BarisAset {
     nilai_perolehan: number;
     status: string;
     status_label: string;
-    ada_foto: boolean;
+    foto_url: string | null;
 }
 
 interface Filter {
@@ -117,7 +120,7 @@ function DaftarRingkasan({
                         key={item.nilai}
                         className="flex items-baseline justify-between gap-3 py-1.5"
                     >
-                        <span className="min-w-0">
+                        <span className="min-w-0 break-words">
                             {item.label}
                             <span className="block text-xs text-muted-foreground tabular-nums">
                                 {`${item.jumlah_aset} aset · ${item.total_unit} unit`}
@@ -449,24 +452,28 @@ export default function Index() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="min-w-36 sm:min-w-44">Aset</TableHead>
-                                <TableHead className="hidden whitespace-normal md:table-cell">
+                                <TableHead className="px-2 py-2 sm:px-3">
+                                    Aset
+                                </TableHead>
+                                <TableHead className="hidden max-w-36 px-2 py-2 whitespace-normal sm:px-3 md:table-cell">
                                     Kategori
                                 </TableHead>
-                                <TableHead className="hidden whitespace-normal lg:table-cell">
+                                <TableHead className="hidden px-2 py-2 whitespace-normal sm:px-3 lg:table-cell">
                                     Jumlah
                                 </TableHead>
-                                <TableHead>Kondisi</TableHead>
-                                <TableHead className="hidden whitespace-normal lg:table-cell">
+                                <TableHead className="px-2 py-2 sm:px-3">
+                                    Kondisi
+                                </TableHead>
+                                <TableHead className="hidden max-w-36 px-2 py-2 whitespace-normal sm:px-3 lg:table-cell">
                                     Lokasi
                                 </TableHead>
-                                <TableHead className="hidden text-right whitespace-normal md:table-cell">
+                                <TableHead className="hidden px-2 py-2 text-right whitespace-normal sm:px-3 md:table-cell">
                                     Nilai perolehan
                                 </TableHead>
-                                <TableHead className="hidden whitespace-normal xl:table-cell">
+                                <TableHead className="hidden px-2 py-2 whitespace-normal sm:px-3 lg:table-cell">
                                     Status
                                 </TableHead>
-                                <TableHead className="text-right">
+                                <TableHead className="px-2 py-2 text-right sm:px-3">
                                     Aksi
                                 </TableHead>
                             </TableRow>
@@ -474,56 +481,84 @@ export default function Index() {
                         <TableBody>
                             {aset.data.map((baris) => (
                                 <TableRow key={baris.id}>
-                                    <TableCell className="min-w-36 font-medium whitespace-normal break-words sm:min-w-44">
-                                        <Link
-                                            href={`/admin/inventaris/${baris.id}`}
-                                            className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
-                                        >
-                                            {baris.nama}
-                                        </Link>
-                                        <span className="block text-sm font-normal text-muted-foreground tabular-nums">
-                                            {`${baris.kode} · ${baris.jumlah} ${baris.satuan}${baris.ada_foto ? ' · berfoto' : ''}`}
-                                        </span>
-                                        <span className="block text-sm font-normal text-muted-foreground tabular-nums md:hidden">
-                                            {`${formatRupiah(baris.nilai_perolehan)}${baris.lokasi ? ` · ${baris.lokasi}` : ''}`}
-                                        </span>
+                                    <TableCell className="min-w-0 px-2 py-2 font-medium whitespace-normal sm:min-w-52 sm:px-3">
+                                        <div className="flex min-w-0 items-center gap-2.5">
+                                            {baris.foto_url ? (
+                                                <img
+                                                    src={baris.foto_url}
+                                                    alt=""
+                                                    width={40}
+                                                    height={40}
+                                                    loading="lazy"
+                                                    className="size-8 shrink-0 rounded-md border border-border object-cover sm:size-10"
+                                                />
+                                            ) : (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="flex size-8 shrink-0 items-center sm:size-10 justify-center rounded-md border border-border bg-muted text-muted-foreground"
+                                                >
+                                                    <ImageIcon className="size-5" />
+                                                </span>
+                                            )}
+                                            <div className="min-w-0">
+                                                <Link
+                                                    href={`/admin/inventaris/${baris.id}`}
+                                                    className="text-primary break-words underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+                                                >
+                                                    {baris.nama}
+                                                </Link>
+                                                <span className="block text-xs font-normal break-words text-muted-foreground tabular-nums">
+                                                    {baris.kode}
+                                                </span>
+                                                <span className="block text-xs font-normal text-muted-foreground tabular-nums md:hidden">
+                                                    {formatRupiah(
+                                                        baris.nilai_perolehan,
+                                                    )}
+                                                </span>
+                                            </div>
+                                        </div>
                                     </TableCell>
-                                    <TableCell className="hidden whitespace-normal break-words md:table-cell">
+                                    <TableCell className="hidden max-w-36 px-2 py-2 whitespace-normal break-words sm:px-3 md:table-cell">
                                         {baris.kategori_label}
                                     </TableCell>
-                                    <TableCell className="hidden whitespace-normal tabular-nums lg:table-cell">
+                                    <TableCell className="hidden px-2 py-2 whitespace-nowrap tabular-nums sm:px-3 lg:table-cell">
                                         {`${baris.jumlah} ${baris.satuan}`}
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="px-2 py-2 sm:px-3">
                                         <BadgeKondisiAset
                                             kondisi={baris.kondisi}
                                             label={baris.kondisi_label}
                                         />
                                     </TableCell>
-                                    <TableCell className="hidden whitespace-normal break-words lg:table-cell">
+                                    <TableCell
+                                        className="hidden max-w-36 truncate px-2 py-2 sm:px-3 lg:table-cell"
+                                        title={baris.lokasi ?? undefined}
+                                    >
                                         {baris.lokasi ?? '-'}
                                     </TableCell>
-                                    <TableCell className="hidden text-right whitespace-normal tabular-nums md:table-cell">
+                                    <TableCell className="hidden px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 md:table-cell">
                                         {formatRupiah(baris.nilai_perolehan)}
                                     </TableCell>
-                                    <TableCell className="hidden xl:table-cell">
+                                    <TableCell className="hidden px-2 py-2 sm:px-3 lg:table-cell">
                                         <BadgeStatusAset
                                             status={baris.status}
                                             label={baris.status_label}
                                         />
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="px-2 py-2 sm:px-3">
                                         <AksiBaris>
                                             <TombolAksiBaris
                                                 label={`Detail aset ${baris.nama}`}
                                                 ikon={EyeIcon}
                                                 href={`/admin/inventaris/${baris.id}`}
+                                                className="size-8 min-h-8"
                                             />
                                             {izin.ubah && (
                                                 <TombolAksiBaris
                                                     label={`Ubah aset ${baris.nama}`}
                                                     ikon={PencilIcon}
                                                     href={`/admin/inventaris/${baris.id}/ubah`}
+                                                    className="size-8 min-h-8"
                                                 />
                                             )}
                                         </AksiBaris>
