@@ -26,7 +26,7 @@ class InventarisSkemaTest extends TestCase
     {
         $this->assertTrue(Schema::hasTable('aset_desa'));
         $this->assertTrue(Schema::hasColumns('aset_desa', [
-            'kode', 'nama', 'kategori', 'jumlah', 'satuan', 'kondisi',
+            'kode', 'nama', 'kategori', 'pencatatan', 'jumlah', 'satuan', 'kondisi',
             'lokasi', 'penanggung_jawab', 'tahun_perolehan',
             'sumber_perolehan', 'nilai_perolehan', 'foto_path',
             'keterangan', 'status', 'alasan_penghapusan',
@@ -39,10 +39,12 @@ class InventarisSkemaTest extends TestCase
         $aset = AsetDesa::create([
             'kode' => 'AST-001',
             'nama' => 'Laptop kantor desa',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
         ]);
 
         $this->assertSame(AsetDesa::STATUS_AKTIF, $aset->status);
+        $this->assertSame(AsetDesa::PENCATATAN_SATUAN, $aset->pencatatan);
+        $this->assertSame('Satuan', $aset->labelPencatatan());
         $this->assertSame(AsetDesa::KONDISI_BAIK, $aset->kondisi);
         $this->assertSame(1, $aset->jumlah);
         $this->assertSame('unit', $aset->satuan);
@@ -50,7 +52,7 @@ class InventarisSkemaTest extends TestCase
         $this->assertNull($aset->foto_path);
         $this->assertNull($aset->alasan_penghapusan);
         $this->assertNull($aset->tanggal_penghapusan);
-        $this->assertSame('Peralatan & mebel (massal)', $aset->labelKategori());
+        $this->assertSame('Peralatan dan Mesin', $aset->labelKategori());
         $this->assertSame('Baik', $aset->labelKondisi());
         $this->assertSame('Aktif', $aset->labelStatus());
     }
@@ -58,7 +60,11 @@ class InventarisSkemaTest extends TestCase
     public function test_kategori_kondisi_dan_status_baku_sesuai_spesifikasi(): void
     {
         $this->assertSame(
-            ['tanah', 'bangunan', 'kendaraan', 'elektronik', 'peralatan', 'lainnya'],
+            [
+                'tanah', 'peralatan_mesin', 'gedung_bangunan',
+                'jalan_irigasi_jaringan', 'aset_tetap_lainnya',
+                'konstruksi_dalam_pengerjaan',
+            ],
             array_keys(AsetDesa::KATEGORI),
         );
         $this->assertSame(
@@ -69,6 +75,18 @@ class InventarisSkemaTest extends TestCase
             ['aktif', 'dihapuskan'],
             array_keys(AsetDesa::STATUS),
         );
+        $this->assertSame(
+            ['satuan', 'massal'],
+            array_keys(AsetDesa::PENCATATAN),
+        );
+        // Kategori terkunci selalu satuan; peralatan_mesin dan
+        // aset_tetap_lainnya mengikuti pencatatan yang dipilih.
+        foreach (AsetDesa::KATEGORI_TERKUNCI_SATUAN as $kategori) {
+            $this->assertTrue(AsetDesa::satuan($kategori, 'massal'), $kategori);
+        }
+        $this->assertTrue(AsetDesa::satuan('peralatan_mesin', 'satuan'));
+        $this->assertFalse(AsetDesa::satuan('peralatan_mesin', 'massal'));
+        $this->assertFalse(AsetDesa::satuan('aset_tetap_lainnya', 'massal'));
     }
 
     public function test_kode_dinormalisasi_dan_unik_tidak_peka_huruf(): void
@@ -76,7 +94,7 @@ class InventarisSkemaTest extends TestCase
         $aset = AsetDesa::create([
             'kode' => '  ast-001 ',
             'nama' => 'Meja kantor',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
         ]);
 
         // Kode tersimpan ternormalisasi huruf besar, jadi keunikan
@@ -89,7 +107,7 @@ class InventarisSkemaTest extends TestCase
         AsetDesa::create([
             'kode' => 'Ast-001',
             'nama' => 'Meja lain',
-            'kategori' => 'peralatan',
+            'kategori' => 'peralatan_mesin',
         ]);
     }
 
