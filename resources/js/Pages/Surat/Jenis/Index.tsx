@@ -1,6 +1,13 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import {
+    BanIcon,
+    CircleCheckIcon,
+    PencilIcon,
+    Trash2Icon,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
@@ -231,59 +238,45 @@ export default function Index() {
                                         {item.baku ? 'Baku' : 'Buatan desa'}
                                     </Badge>
                                 </span>
-                                <span className="flex flex-wrap gap-1">
-                                    <Link
+                                <AksiBaris className="justify-start">
+                                    <TombolAksiBaris
+                                        label={`Ubah jenis surat ${item.nama}`}
+                                        ikon={PencilIcon}
                                         href={`/admin/surat/jenis/${item.id}/ubah`}
-                                        className={buttonVariants({
-                                            variant: 'outline',
-                                            size: 'sm',
-                                        })}
-                                    >
-                                        Ubah
-                                    </Link>
+                                    />
                                     {item.aktif ? (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
+                                        <TombolAksiBaris
+                                            label={`Nonaktifkan jenis surat ${item.nama}`}
+                                            ikon={BanIcon}
                                             onClick={() =>
                                                 setTargetKonfirmasi({
                                                     aksi: 'nonaktifkan',
                                                     jenis: item,
                                                 })
                                             }
-                                        >
-                                            Nonaktifkan
-                                        </Button>
+                                        />
                                     ) : (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
+                                        <TombolAksiBaris
+                                            label={`Aktifkan jenis surat ${item.nama}`}
+                                            ikon={CircleCheckIcon}
                                             disabled={memproses}
-                                            onClick={() =>
-                                                ubahAktif(item, true)
-                                            }
-                                        >
-                                            Aktifkan
-                                        </Button>
+                                            onClick={() => ubahAktif(item, true)}
+                                        />
                                     )}
                                     {item.jumlah_surat === 0 && (
-                                        <Button
-                                            type="button"
+                                        <TombolAksiBaris
+                                            label={`Hapus jenis surat ${item.nama}`}
+                                            ikon={Trash2Icon}
                                             variant="destructive-outline"
-                                            size="sm"
                                             onClick={() =>
                                                 setTargetKonfirmasi({
                                                     aksi: 'hapus',
                                                     jenis: item,
                                                 })
                                             }
-                                        >
-                                            Hapus
-                                        </Button>
+                                        />
                                     )}
-                                </span>
+                                </AksiBaris>
                             </li>
                         ))}
                     </ul>
