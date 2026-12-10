@@ -117,7 +117,7 @@ function DaftarRingkasan({
                                 unit
                             </span>
                         </span>
-                        <span className="shrink-0 font-medium tabular-nums">
+                        <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">
                             {formatRupiah(item.total_nilai)}
                         </span>
                     </li>
@@ -260,8 +260,10 @@ export default function Index() {
                         <h2 className="text-sm font-semibold">
                             Total aset aktif
                         </h2>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">
-                            {formatRupiah(ringkasan.total.total_nilai)}
+                        <p className="mt-1 text-sm font-normal text-muted-foreground tabular-nums">
+                            Total nilai perolehan:{' '}
+                            {formatRupiah(ringkasan.total.total_nilai)}{' '}
+                            (harga saat diperoleh, bukan nilai sekarang)
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground tabular-nums">
                             {ringkasan.total.jumlah_aset} aset tercatat ·{' '}
@@ -269,12 +271,12 @@ export default function Index() {
                         </p>
                     </section>
                     <DaftarRingkasan
-                        judul="Per kondisi (aset aktif)"
+                        judul="Per kondisi (aset aktif, nilai perolehan)"
                         baris={ringkasan.kondisi}
                     />
                 </div>
                 <DaftarRingkasan
-                    judul="Per kategori (aset aktif)"
+                    judul="Per kategori (aset aktif, nilai perolehan)"
                     baris={ringkasan.kategori}
                 />
             </div>
