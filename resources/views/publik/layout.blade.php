@@ -546,9 +546,6 @@
                 @endif
                 <div>
                     <h2>{{ $namaDesa }}</h2>
-                    @if ($wilayah !== '')
-                        <p>{{ $wilayah }}</p>
-                    @endif
                     <p>Portal informasi dan layanan resmi pemerintah desa untuk warga.</p>
                     <p>Berita desa, pengumuman resmi, agenda kegiatan, dan informasi layanan warga dalam satu tempat.</p>
                 </div>
