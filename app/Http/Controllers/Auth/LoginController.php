@@ -82,7 +82,7 @@ class LoginController extends Controller
                 $tujuan = $padanan.($query ? '?'.$query : '');
             }
 
-            return redirect($tujuan);
+            return redirect(AlamatPanelLama::skemaSesuaiAppUrl($tujuan));
         }
 
         return redirect()->route('beranda');
