@@ -192,8 +192,9 @@ export default function Backup() {
                 Backup &amp; Restore
             </h1>
             <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                Backup berisi database dan berkas unggahan (foto penduduk
-                dan logo), terenkripsi kata sandi pilihan Anda. Berkas
+                Backup berisi database dan berkas unggahan (foto penduduk,
+                foto pengaduan warga, konten website, dan logo),
+                terenkripsi kata sandi pilihan Anda. Berkas
                 .env tidak ikut. Versi terpasang: {versi_terpasang}.
             </p>
 
