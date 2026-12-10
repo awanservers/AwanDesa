@@ -18,10 +18,16 @@ const LABEL_KOLOM: Record<string, string> = {
     status_domisili_id: 'Status domisili',
     golongan_darah_id: 'Golongan darah',
     disabilitas_id: 'Disabilitas',
+    keluarga_id: 'Keluarga',
+    keluarga: 'Keluarga',
     dusun_id: 'Dusun',
+    dusun: 'Dusun',
     rw_id: 'RW',
+    rw: 'RW',
     rt_id: 'RT',
+    rt: 'RT',
     alamat: 'Alamat',
+    domisili_luar: 'Domisili luar desa',
     telepon: 'Telepon',
     nama_ayah: 'Nama ayah',
     nama_ibu: 'Nama ibu',
@@ -58,12 +64,23 @@ function rincian(item: RiwayatPeristiwa): string[] {
     if (data.kepala_pengganti_id !== undefined) {
         baris.push('Kepala keluarga diganti anggota aktif keluarga ini');
     }
-    const perubahan = data.perubahan;
-    if (perubahan && typeof perubahan === 'object') {
+    // Selisih lama -> baru: perubahan data di data.perubahan,
+    // domisili/KK pindah datang di data.domisili. Kolom yang sama
+    // di keduanya hanya tampil sekali.
+    const kolomTampil = new Set<string>();
+    for (const sumber of [data.domisili, data.perubahan]) {
+        if (!sumber || typeof sumber !== 'object') {
+            continue;
+        }
         for (const [kolom, selisih] of Object.entries(
-            perubahan as Record<string, unknown>,
+            sumber as Record<string, unknown>,
         )) {
-            if (Array.isArray(selisih) && selisih.length === 2) {
+            if (
+                !kolomTampil.has(kolom) &&
+                Array.isArray(selisih) &&
+                selisih.length === 2
+            ) {
+                kolomTampil.add(kolom);
                 baris.push(
                     `${LABEL_KOLOM[kolom] ?? kolom}: ${teksNilai(selisih[0])} menjadi ${teksNilai(selisih[1])}`,
                 );
