@@ -49,7 +49,10 @@ class PengaduanController extends KontrolerPublik
         // Jawab seolah sukses agar bot tidak belajar, tanpa
         // menyimpan apa pun dan tanpa membakar verifikasi captcha.
         $jebakan = $request->input('alamat_web');
-        if (is_string($jebakan) && trim($jebakan) !== '') {
+        // Array/objek di kolom honeypot juga tanda bot: manusia
+        // tidak pernah mengisi kolom tersembunyi ini.
+        if ($jebakan !== null
+            && (! is_string($jebakan) || trim($jebakan) !== '')) {
             return redirect()->route('publik.pengaduan')
                 ->with('sukses', self::PESAN_SUKSES);
         }
@@ -103,6 +106,8 @@ class PengaduanController extends KontrolerPublik
         $galatCaptcha = $turnstile->periksa(
             is_string($token) ? $token : null,
             $request->ip(),
+            'pengaduan',
+            $request->getHost(),
         );
         if ($galatCaptcha !== null) {
             throw ValidationException::withMessages([
