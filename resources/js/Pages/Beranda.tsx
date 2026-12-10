@@ -8,12 +8,11 @@ import AdminLayout from '@/layouts/AdminLayout';
 
 interface BerandaProps {
     izin: IzinBeranda;
-    surat_terbit: number | null;
 }
 
-export default function Beranda({ izin, surat_terbit }: BerandaProps) {
+export default function Beranda({ izin }: BerandaProps) {
     const adaAksi =
-        izin.penduduk_tambah || izin.surat_tambah || surat_terbit !== null;
+        izin.penduduk_tambah || izin.surat_tambah;
 
     return (
         <AdminLayout judul="Beranda">
@@ -27,7 +26,7 @@ export default function Beranda({ izin, surat_terbit }: BerandaProps) {
                 wilayah, dan layanan surat sesuai izin akun Anda.
             </p>
 
-            <AksiCepatBeranda izin={izin} suratTerbit={surat_terbit} />
+            <AksiCepatBeranda izin={izin} />
 
             {!adaAksi && (
                 <p className="mt-6 max-w-2xl rounded-md border border-border bg-muted px-3 py-2 text-sm">
