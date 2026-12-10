@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import AdminLayout from '@/layouts/AdminLayout';
+import { formatRupiah } from '@/lib/tipe-data';
 import type { PropsBersama } from '@/types';
 
 interface AsetForm {
@@ -87,6 +88,19 @@ export default function Form() {
         hapus_foto: false,
     });
     const galat = form.errors;
+    // Pratinjau langsung nilai per unit barang massal: kolom nilai
+    // adalah TOTAL semua unit, jadi petugas langsung melihat hasil
+    // bagiannya dan tidak salah mengisi harga satuan sebagai total
+    // (atau sebaliknya).
+    const jumlahAngka = Number(form.data.jumlah);
+    const nilaiAngka = Number(form.data.nilai_perolehan);
+    const pratinjauPerUnit =
+        Number.isFinite(jumlahAngka) &&
+        jumlahAngka > 1 &&
+        Number.isFinite(nilaiAngka) &&
+        nilaiAngka > 0
+            ? Math.round(nilaiAngka / jumlahAngka)
+            : null;
 
     function simpan(event: FormEvent) {
         event.preventDefault();
@@ -413,6 +427,19 @@ export default function Form() {
                                     )
                                 }
                             />
+                            {pratinjauPerUnit !== null && (
+                                <p
+                                    role="status"
+                                    className="mt-1 text-sm text-muted-foreground"
+                                >
+                                    Pratinjau: {formatRupiah(pratinjauPerUnit)}{' '}
+                                    per {form.data.satuan || 'unit'} ×{' '}
+                                    {jumlahAngka} {form.data.satuan || 'unit'}{' '}
+                                    = total {formatRupiah(nilaiAngka)}. Bila
+                                    yang Anda ketahui harga satuannya, kalikan
+                                    dulu dengan jumlah sebelum diisi di sini.
+                                </p>
+                            )}
                         </Kolom>
                         <Kolom
                             id="keterangan"
