@@ -3,6 +3,7 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
+import { TabMenu, tulisTabKeUrl } from '@/components/tab-menu';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/ui/data-state';
 import {
@@ -46,6 +47,7 @@ interface Dusun {
 }
 
 interface WilayahProps {
+    tab: Jenis;
     dusun: Dusun[];
     izin: { tambah: boolean; ubah: boolean; hapus: boolean };
     [key: string]: unknown;
@@ -68,8 +70,9 @@ interface TargetHapus {
 }
 
 export default function Index() {
-    const { dusun, izin } =
+    const { tab: tabAwal, dusun, izin } =
         usePage<PropsBersama & WilayahProps>().props;
+    const [tab, setTab] = useState<Jenis>(tabAwal);
     const [targetForm, setTargetForm] = useState<TargetForm | null>(null);
     const [targetHapus, setTargetHapus] = useState<TargetHapus | null>(null);
     const [menghapus, setMenghapus] = useState(false);
@@ -192,6 +195,18 @@ export default function Index() {
     const galatInduk =
         galat.dusun_id ?? galat.rw_id ?? galat.induk_id;
 
+    const jumlahRw = dusun.reduce((total, item) => total + item.rw.length, 0);
+    const jumlahRt = dusun.reduce(
+        (total, item) =>
+            total + item.rw.reduce((sub, rw) => sub + rw.rt.length, 0),
+        0,
+    );
+
+    function pilihTab(tujuan: string) {
+        setTab(tujuan as Jenis);
+        tulisTabKeUrl(tujuan, 'dusun');
+    }
+
     return (
         <AdminLayout judul="Wilayah">
             <Head title="Wilayah" />
@@ -216,6 +231,17 @@ export default function Index() {
                 )}
             </div>
 
+            <TabMenu
+                label="Tingkat wilayah"
+                aktif={tab}
+                onPilih={pilihTab}
+                items={[
+                    { nilai: 'dusun', label: 'Dusun', jumlah: dusun.length },
+                    { nilai: 'rw', label: 'RW', jumlah: jumlahRw },
+                    { nilai: 'rt', label: 'RT', jumlah: jumlahRt },
+                ]}
+            />
+
             {dusun.length === 0 ? (
                 <div className="mt-6 rounded-lg border border-border">
                     <DataState
@@ -238,10 +264,10 @@ export default function Index() {
                         }
                     />
                 </div>
-            ) : (
+            ) : tab === 'dusun' ? (
                 <div className="mt-6 flex flex-col gap-4">
                     {dusun.map((item) => {
-                        const jumlahRt = item.rw.reduce(
+                        const rtDusun = item.rw.reduce(
                             (total, rw) => total + rw.rt.length,
                             0,
                         );
@@ -249,115 +275,162 @@ export default function Index() {
                             <section
                                 key={item.id}
                                 aria-label={`Dusun ${item.nama}`}
-                                className="rounded-lg border border-border bg-card text-card-foreground"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-card-foreground"
                             >
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-                                    <div className="min-w-0">
-                                        <h2 className="truncate text-lg font-bold">
-                                            Dusun {item.nama}
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground">
-                                            {item.rw.length} RW, {jumlahRt} RT
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-1">
-                                        {izin.tambah && (
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() =>
-                                                    bukaTambah('rw', item.id)
-                                                }
-                                            >
-                                                Tambah RW
-                                            </Button>
-                                        )}
-                                        {tombolAksi(
-                                            'dusun',
-                                            item.id,
-                                            item.nama,
-                                            null,
-                                            `Dusun ${item.nama}`,
-                                        )}
-                                    </div>
-                                </div>
-
-                                {item.rw.length === 0 ? (
-                                    <p className="px-4 py-4 text-sm text-muted-foreground">
-                                        Belum ada RW di dusun ini.
+                                <div className="min-w-0">
+                                    <h2 className="truncate text-lg font-bold">
+                                        Dusun {item.nama}
+                                    </h2>
+                                    <p className="text-sm text-muted-foreground">
+                                        {item.rw.length} RW, {rtDusun} RT
                                     </p>
-                                ) : (
-                                    <ul className="flex flex-col">
-                                        {item.rw.map((rw) => (
-                                            <li
-                                                key={rw.id}
-                                                className="border-b border-border px-4 py-3 last:border-b-0"
-                                            >
-                                                <div className="flex flex-wrap items-center justify-between gap-2 pl-2 sm:pl-6">
-                                                    <h3 className="font-semibold">
-                                                        RW {rw.nama}
-                                                        <span className="ml-2 text-sm font-normal text-muted-foreground">
-                                                            {rw.rt.length} RT
-                                                        </span>
-                                                    </h3>
-                                                    <div className="flex flex-wrap items-center gap-1">
-                                                        {izin.tambah && (
-                                                            <Button
-                                                                type="button"
-                                                                variant="secondary"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    bukaTambah(
-                                                                        'rt',
-                                                                        rw.id,
-                                                                    )
-                                                                }
-                                                            >
-                                                                Tambah RT
-                                                            </Button>
-                                                        )}
-                                                        {tombolAksi(
-                                                            'rw',
-                                                            rw.id,
-                                                            rw.nama,
-                                                            item.id,
-                                                            `RW ${rw.nama}`,
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                {rw.rt.length === 0 ? (
-                                                    <p className="mt-1 pl-2 text-sm text-muted-foreground sm:pl-6">
-                                                        Belum ada RT di RW ini.
-                                                    </p>
-                                                ) : (
-                                                    <ul className="mt-2 flex flex-col gap-1 pl-4 sm:pl-12">
-                                                        {rw.rt.map((rt) => (
-                                                            <li
-                                                                key={rt.id}
-                                                                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1"
-                                                            >
-                                                                <span className="font-medium">
-                                                                    RT {rt.nama}
-                                                                </span>
-                                                                {tombolAksi(
-                                                                    'rt',
-                                                                    rt.id,
-                                                                    rt.nama,
-                                                                    rw.id,
-                                                                    `RT ${rt.nama}`,
-                                                                )}
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1">
+                                    {izin.tambah && (
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() =>
+                                                bukaTambah('rw', item.id)
+                                            }
+                                        >
+                                            Tambah RW
+                                        </Button>
+                                    )}
+                                    {tombolAksi(
+                                        'dusun',
+                                        item.id,
+                                        item.nama,
+                                        null,
+                                        `Dusun ${item.nama}`,
+                                    )}
+                                </div>
                             </section>
                         );
                     })}
+                </div>
+            ) : tab === 'rw' ? (
+                <div className="mt-6 flex flex-col gap-6">
+                    {dusun.map((item) => (
+                        <section
+                            key={item.id}
+                            aria-label={`RW di Dusun ${item.nama}`}
+                        >
+                            <h2 className="text-base font-bold">
+                                Dusun {item.nama}
+                                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                    {item.rw.length} RW
+                                </span>
+                            </h2>
+                            {item.rw.length === 0 ? (
+                                <p className="mt-2 text-sm text-muted-foreground">
+                                    Belum ada RW di dusun ini.
+                                </p>
+                            ) : (
+                                <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-card text-card-foreground">
+                                    {item.rw.map((rw) => (
+                                        <li
+                                            key={rw.id}
+                                            className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
+                                        >
+                                            <span className="font-semibold">
+                                                RW {rw.nama}
+                                                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                                    {rw.rt.length} RT · Dusun{' '}
+                                                    {item.nama}
+                                                </span>
+                                            </span>
+                                            <span className="flex flex-wrap items-center gap-1">
+                                                {izin.tambah && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            bukaTambah(
+                                                                'rt',
+                                                                rw.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        Tambah RT
+                                                    </Button>
+                                                )}
+                                                {tombolAksi(
+                                                    'rw',
+                                                    rw.id,
+                                                    rw.nama,
+                                                    item.id,
+                                                    `RW ${rw.nama}`,
+                                                )}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
+                    ))}
+                </div>
+            ) : (
+                <div className="mt-6 flex flex-col gap-6">
+                    {dusun.map((item) => (
+                        <section
+                            key={item.id}
+                            aria-label={`RT di Dusun ${item.nama}`}
+                            className="flex flex-col gap-4"
+                        >
+                            <h2 className="text-base font-bold">
+                                Dusun {item.nama}
+                            </h2>
+                            {item.rw.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">
+                                    Belum ada RW di dusun ini, jadi belum ada
+                                    RT.
+                                </p>
+                            ) : (
+                                item.rw.map((rw) => (
+                                    <div key={rw.id}>
+                                        <h3 className="text-sm font-semibold text-muted-foreground">
+                                            RW {rw.nama} · Dusun {item.nama}
+                                            <span className="ml-2 font-normal">
+                                                {rw.rt.length} RT
+                                            </span>
+                                        </h3>
+                                        {rw.rt.length === 0 ? (
+                                            <p className="mt-1 text-sm text-muted-foreground">
+                                                Belum ada RT di RW ini.
+                                            </p>
+                                        ) : (
+                                            <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-card text-card-foreground">
+                                                {rw.rt.map((rt) => (
+                                                    <li
+                                                        key={rt.id}
+                                                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-1"
+                                                    >
+                                                        <span className="font-medium">
+                                                            RT {rt.nama}
+                                                            <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                                                RW {rw.nama},
+                                                                Dusun {item.nama}
+                                                            </span>
+                                                        </span>
+                                                        {tombolAksi(
+                                                            'rt',
+                                                            rt.id,
+                                                            rt.nama,
+                                                            rw.id,
+                                                            `RT ${rt.nama}`,
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+                                ))
+                            )}
+                        </section>
+                    ))}
                 </div>
             )}
 

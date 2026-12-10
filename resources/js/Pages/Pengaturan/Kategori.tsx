@@ -8,6 +8,7 @@ import {
 import { useState, type FormEvent } from 'react';
 
 import { TombolAksiBaris } from '@/components/aksi-baris';
+import { TabMenu, tulisTabKeUrl } from '@/components/tab-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,6 +40,7 @@ interface GrupJenis {
 }
 
 interface KategoriProps {
+    tab: string;
     jenis: GrupJenis[];
     izin: { ubah: boolean };
     [key: string]: unknown;
@@ -58,7 +60,9 @@ interface TargetKonfirmasi {
 }
 
 export default function KategoriMaster() {
-    const { jenis, izin } = usePage<PropsBersama & KategoriProps>().props;
+    const { tab: tabAwal, jenis, izin } =
+        usePage<PropsBersama & KategoriProps>().props;
+    const [tab, setTab] = useState(tabAwal);
     const [targetForm, setTargetForm] = useState<TargetForm | null>(null);
     const [targetKonfirmasi, setTargetKonfirmasi] =
         useState<TargetKonfirmasi | null>(null);
@@ -173,30 +177,24 @@ export default function KategoriMaster() {
                 </p>
             </div>
 
-            {/* Jangkar ke tiap kelompok: halaman berisi delapan kelompok
-                panjang, jadi operator tidak perlu menggulir dari atas.
-                Satu baris yang bisa digeser mendatar di HP dan menempel
-                di bawah bilah atas saat halaman digulir. */}
-            <nav
-                aria-label="Kelompok kategori"
-                className="sticky top-16 z-20 mt-6 rounded-md border border-border bg-background px-2 py-2"
-            >
-                <ul className="flex gap-1 overflow-x-auto">
-                    {jenis.map((grup) => (
-                        <li key={grup.jenis} className="shrink-0">
-                            <a
-                                href={`#kategori-${grup.jenis}`}
-                                className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap hover:bg-accent hover:text-accent-foreground"
-                            >
-                                {grup.label}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
-            </nav>
+            <TabMenu
+                label="Kelompok kategori"
+                aktif={tab}
+                onPilih={(tujuan) => {
+                    setTab(tujuan);
+                    tulisTabKeUrl(tujuan, jenis[0]?.jenis ?? '');
+                }}
+                items={jenis.map((grup) => ({
+                    nilai: grup.jenis,
+                    label: grup.label,
+                    jumlah: grup.kategori.length,
+                }))}
+            />
 
             <div className="mt-6 flex flex-col gap-8">
-                {jenis.map((grup) => (
+                {jenis
+                    .filter((grup) => grup.jenis === tab)
+                    .map((grup) => (
                     <section
                         key={grup.jenis}
                         id={`kategori-${grup.jenis}`}

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Lonceng notifikasi v0.7.1: pengaduan baru dan aset terlambat
+ * Lonceng notifikasi v0.7.2: pengaduan baru dan aset terlambat
  * hanya untuk pemegang izinnya, update tersedia hanya admin
  * bila rilis resmi lebih baru terdeteksi.
  */
