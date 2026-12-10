@@ -127,7 +127,8 @@ class LogAktivitasController extends Controller
     /** Modul dari awalan aksi, mis. penduduk_diubah -> penduduk. */
     private function modulDariAksi(string $aksi): string
     {
-        $modul = explode('_', $aksi)[0];
+        // Aksi lama memakai titik (Backup.buat), baru garis bawah.
+        $modul = strtolower(preg_split('/[._]/', $aksi)[0]);
 
         return match ($modul) {
             'dusun', 'rw', 'rt' => 'wilayah',
@@ -151,6 +152,8 @@ class LogAktivitasController extends Controller
             'akun' => 'Akun Pengguna',
             'wilayah' => 'Wilayah',
             'backup' => 'Backup & Restore',
+            'inventaris' => 'Inventaris Aset',
+            'restore' => 'Backup & Restore',
             'update' => 'Update Aplikasi',
             default => ucwords(str_replace('_', ' ', $modul)),
         };
