@@ -10,10 +10,12 @@ use Dotenv\Dotenv;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class InstallerTest extends TestCase
@@ -336,6 +338,102 @@ class InstallerTest extends TestCase
         // Terkunci permanen setelah selesai.
         $this->get('/install')->assertForbidden();
         $this->post('/install', $this->payload())->assertForbidden();
+    }
+
+    public function test_installer_turnstile_opsional_berpasangan_dan_secret_terenkripsi(): void
+    {
+        $this->pakaiSqlite();
+        $secret = '0x4AAAAAAA-secret-installer-rahasia';
+
+        $this->get('/install')->assertOk()
+            ->assertSee('turnstile_site_key', false)
+            ->assertSee('turnstile_secret_key', false);
+
+        // Hanya satu kunci terisi ditolak dan secret tidak di-flash.
+        $this->from('/install')->post('/install', $this->payload([
+            'turnstile_secret_key' => $secret,
+        ]))->assertRedirect('/install')
+            ->assertSessionHasErrors('turnstile_site_key');
+        $this->assertArrayNotHasKey(
+            'turnstile_secret_key',
+            session('_old_input', [])
+        );
+
+        // Cloudflare menerima secret, menolak token dummy pemeriksa.
+        Http::fake([
+            'challenges.cloudflare.com/*' => Http::response([
+                'success' => false,
+                'error-codes' => ['invalid-input-response'],
+            ]),
+        ]);
+        $respons = $this->post('/install', $this->payload([
+            'turnstile_site_key' => '0x4AAAAAAA-site-installer',
+            'turnstile_secret_key' => $secret,
+        ]));
+        $respons->assertOk()->assertDontSee($secret);
+
+        $pengaturan = PengaturanDesa::query()->firstOrFail();
+        $this->assertSame('0x4AAAAAAA-site-installer', $pengaturan->turnstile_site_key);
+        // Secret terbaca kembali dengan APP_KEY final di .env hasil
+        // pemasangan, dan nilai mentah di database bukan teks polos.
+        $env = Dotenv::parse((string) file_get_contents($this->envPath));
+        $this->assertSame($env['APP_KEY'], config('app.key'));
+        $this->assertSame($secret, $pengaturan->turnstile_secret_key);
+        $mentah = DB::connection('installer')->table('pengaturan_desa')
+            ->value('turnstile_secret_key');
+        $this->assertStringNotContainsString($secret, (string) $mentah);
+    }
+
+    public function test_installer_secret_turnstile_tidak_valid_ditolak_tidak_terpasang(): void
+    {
+        $this->pakaiSqlite();
+        $secret = 'secret-installer-salah-ketik';
+        Http::fake([
+            'challenges.cloudflare.com/*' => Http::response([
+                'success' => false,
+                'error-codes' => ['invalid-input-secret'],
+            ]),
+        ]);
+
+        $respons = $this->from('/install')->post('/install', $this->payload([
+            'turnstile_site_key' => '0x4AAAAAAA-site-installer',
+            'turnstile_secret_key' => $secret,
+        ]));
+
+        $respons->assertRedirect('/install')
+            ->assertSessionHasErrors('turnstile_secret_key');
+        $pesan = (string) session('errors')->first('turnstile_secret_key');
+        $this->assertStringContainsString('Secret key', $pesan);
+        $this->assertStringContainsString('tidak valid', $pesan);
+        $this->assertArrayNotHasKey(
+            'turnstile_secret_key',
+            session('_old_input', [])
+        );
+        // Belum terpasang: admin tidak terkunci captcha sejak awal.
+        $this->assertFileDoesNotExist($this->envPath);
+        $this->assertFileDoesNotExist($this->lockPath);
+    }
+
+    public function test_installer_jaringan_putus_terpasang_tanpa_captcha_dengan_peringatan(): void
+    {
+        $this->pakaiSqlite();
+        Http::fake(fn () => throw new ConnectionException('jaringan putus'));
+
+        $respons = $this->post('/install', $this->payload([
+            'turnstile_site_key' => '0x4AAAAAAA-site-installer',
+            'turnstile_secret_key' => '0x4AAAAAAA-secret-installer-rahasia',
+        ]));
+
+        // Pemasangan tidak terblokir jaringan, tetapi kunci yang
+        // belum terperiksa tidak diaktifkan.
+        $respons->assertOk()
+            ->assertSee('captcha', false)
+            ->assertSee('tidak diaktifkan', false)
+            ->assertSee('Pengaturan Desa', false);
+        $pengaturan = PengaturanDesa::query()->firstOrFail();
+        $this->assertNull($pengaturan->turnstile_site_key);
+        $this->assertNull($pengaturan->turnstile_secret_key);
+        $this->assertFalse($pengaturan->turnstileAktif());
     }
 
     public function test_validasi_admin_dan_desa_dan_sandi_tidak_di_flash(): void
