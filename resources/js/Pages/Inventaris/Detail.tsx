@@ -115,8 +115,7 @@ export default function Detail() {
                         {aset.nama}
                     </h1>
                     <p className="mt-2 text-muted-foreground tabular-nums">
-                        Kode {aset.kode} · {aset.kategori_label} ·{' '}
-                        {aset.jumlah} {aset.satuan}
+                        {`Kode ${aset.kode} · ${aset.kategori_label} · ${aset.jumlah} ${aset.satuan}`}
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -173,10 +172,7 @@ export default function Detail() {
                         {aset.alasan_penghapusan ?? '-'}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Tanggal penghapusan:{' '}
-                        {formatTanggal(aset.tanggal_penghapusan)}. Catatan
-                        aset tetap disimpan untuk audit dan tidak masuk
-                        ringkasan aset aktif.
+                        {`Tanggal penghapusan: ${formatTanggal(aset.tanggal_penghapusan)}. Catatan aset tetap disimpan untuk audit dan tidak masuk ringkasan aset aktif.`}
                     </p>
                 </section>
             )}
@@ -195,7 +191,7 @@ export default function Detail() {
                             {aset.kategori_label}
                         </BarisInfo>
                         <BarisInfo label="Jumlah">
-                            {aset.jumlah} {aset.satuan}
+                            {`${aset.jumlah} ${aset.satuan}`}
                         </BarisInfo>
                         <BarisInfo label="Kondisi">
                             {aset.kondisi_label}
@@ -214,9 +210,7 @@ export default function Detail() {
                         </BarisInfo>
                         <BarisInfo label="Nilai perolehan (harga saat diperoleh, bukan nilai sekarang)">
                             <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                                {formatRupiah(aset.nilai_perolehan)}
-                                {aset.jumlah > 1 &&
-                                    ` total ${aset.jumlah} ${aset.satuan}, per unit ${formatRupiah(Math.round(aset.nilai_perolehan / aset.jumlah))}`}
+                                {`${formatRupiah(aset.nilai_perolehan)}${aset.jumlah > 1 ? ` total ${aset.jumlah} ${aset.satuan}, per unit ${formatRupiah(Math.round(aset.nilai_perolehan / aset.jumlah))}` : ''}`}
                             </span>
                         </BarisInfo>
                         <BarisInfo label="Status">
@@ -416,7 +410,7 @@ export default function Detail() {
                             {konfirmasiHapus ? (
                                 <div className="mt-3 grid gap-2">
                                     <p className="text-sm font-medium">
-                                        Yakin hapus permanen aset {aset.kode}?
+                                        {`Yakin hapus permanen aset ${aset.kode}?`}
                                     </p>
                                     <div className="flex flex-wrap gap-2">
                                         <Button
