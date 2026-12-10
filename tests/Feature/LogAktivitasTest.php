@@ -182,5 +182,16 @@ class LogAktivitasTest extends TestCase
         $detail = collect($data)->firstWhere(
             'ringkasan', 'Andrew Putra mengembalikan Genset Balai Desa');
         $this->assertArrayHasKey('Nama peminjam', $detail['perubahan']);
+        // Filter Bagian label manusia, bukan nilai teknis aksi.
+        $modul = $this->actingAs($admin)
+            ->get('/admin/pengaturan/log-aktivitas')
+            ->viewData('page')['props']['modul'];
+        $label = array_column($modul, 'label');
+        $this->assertContains('Backup & Restore', $label);
+        $this->assertContains('Inventaris Aset', $label);
+        foreach ($label as $satu) {
+            $this->assertStringNotContainsString('.', $satu);
+            $this->assertStringNotContainsString('_', $satu);
+        }
     }
 }

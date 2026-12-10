@@ -31,7 +31,7 @@ function BarisKop({ bagian }: { bagian: string[] }) {
             {bagian.map((satu, indeks) => (
                 <span
                     key={`${satu}-${indeks}`}
-                    className="max-w-full [overflow-wrap:anywhere]"
+                    className="max-w-full break-words"
                 >
                     {satu}
                     {indeks < bagian.length - 1 ? ',' : ''}

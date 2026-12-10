@@ -37,6 +37,14 @@ class FaviconTest extends TestCase
         $this->assertStringContainsString(
             "'resources/favicon'",
             (string) file_get_contents(base_path('scripts/buat-paket-update.php')));
+        // Paket update membawa favicon statis berwarna agar berkas
+        // putih lama di server tertimpa saat update terpasang.
+        $pembuat = (string) file_get_contents(
+            base_path('scripts/buat-paket-update.php'));
+        foreach (['public/favicon.ico', 'public/favicon-512.png',
+            'public/apple-touch-icon.png'] as $berkas) {
+            $this->assertStringContainsString("'{$berkas}'", $pembuat);
+        }
         // Berkas statis bawaan untuk peramban yang menebak alamat.
         foreach (['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
             'apple-touch-icon.png'] as $berkas) {
