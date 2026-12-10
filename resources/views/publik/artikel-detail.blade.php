@@ -86,7 +86,6 @@
         color: var(--tinta); font-weight: 600; text-decoration: none;
     }
     .kategori-daftar a:hover { color: var(--aksen-gelap); }
-    .kategori-daftar .jumlah { color: var(--tinta-lembut); font-size: 13px; font-weight: 700; }
 
     .artikel-lain-kisi {
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
@@ -181,7 +180,6 @@
                             <li>
                                 <a href="{{ route('publik.artikel', ['kategori' => $kategori['slug']]) }}">
                                     <span>{{ $kategori['nama'] }}</span>
-                                    <span class="jumlah">{{ $kategori['jumlah'] }}</span>
                                 </a>
                             </li>
                         @endforeach

@@ -22,20 +22,23 @@
 <style>
     .saringan-kategori { margin-top: 28px; }
     .saringan-kategori ul {
-        display: flex; flex-wrap: wrap; gap: 8px;
-        margin: 0; padding: 0; list-style: none;
+        display: flex; flex-wrap: nowrap; gap: 8px;
+        margin: 0; padding: 2px 2px 6px; list-style: none;
+        overflow-x: auto; scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
     }
+    .saringan-kategori ul::-webkit-scrollbar { display: none; }
+    .saringan-kategori li { flex: 0 0 auto; }
     .saringan-kategori a {
         display: inline-flex; align-items: center; gap: 8px;
         min-height: 44px; padding: 8px 14px; border-radius: 8px;
         border: 1px solid var(--garis); background: #ffffff;
-        color: var(--tinta); font-weight: 600; text-decoration: none;
+        color: var(--tinta); font-weight: 600; text-decoration: none; white-space: nowrap;
     }
     .saringan-kategori a:hover { background: var(--aksen-muda); color: var(--aksen-gelap); }
     .saringan-kategori a[aria-current="true"] {
         background: var(--aksen); border-color: var(--aksen); color: #ffffff;
     }
-    .saringan-kategori .jumlah { font-size: 13px; font-weight: 700; opacity: .85; }
 
     .kategori { font-weight: 700; color: var(--aksen); font-size: 14px; }
     .artikel-utama {
@@ -106,7 +109,6 @@
                             <a href="{{ route('publik.artikel', ['kategori' => $satu['slug']]) }}"
                                 @if ($kategori_aktif?->slug === $satu['slug']) aria-current="true" @endif>
                                 {{ $satu['nama'] }}
-                                <span class="jumlah">{{ $satu['jumlah'] }}</span>
                             </a>
                         </li>
                     @endforeach
