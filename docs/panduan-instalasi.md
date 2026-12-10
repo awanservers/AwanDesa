@@ -1,7 +1,7 @@
-# Panduan Instalasi AwanDesa di cPanel / DirectAdmin
+# Panduan Instalasi AwanDesa di cPanel / DirectAdmin / aaPanel
 
 AwanDesa dipasang dari satu berkas zip rilis, misalnya
-`AwanDesa-v0.4.2.zip`. Server tidak memerlukan Node, Composer, atau
+`AwanDesa-v0.5.0.zip`. Server tidak memerlukan Node, Composer, atau
 queue worker. Semua kebutuhan aplikasi sudah ada di dalam zip.
 
 Waktu pemasangan sekitar 15 menit bila database dan domain sudah
@@ -12,12 +12,18 @@ siap.
 - PHP 8.2 atau lebih baru.
 - Ekstensi PHP: pdo_mysql, mbstring, xml, curl, zip, gd, intl,
   bcmath, fileinfo, tokenizer, openssl, ctype, dom, json, sodium.
-  Di cPanel ekstensi dipilih lewat menu **Select PHP Version**,
-  di DirectAdmin lewat **Select PHP version** pada akun pengguna.
+  Ekstensi sodium wajib ada: tanda tangan paket update diverifikasi
+  dengannya. Di cPanel ekstensi dipilih lewat menu **Select PHP
+  Version**, di DirectAdmin lewat **Select PHP version** pada akun
+  pengguna, di aaPanel lewat **App Store > PHP > Install
+  extensions**.
 - Database MySQL atau MariaDB kosong.
 - Domain atau subdomain dengan HTTPS aktif. Aktifkan sertifikat
-  gratis (AutoSSL di cPanel, Let's Encrypt di DirectAdmin) sebelum
-  mulai, agar kata sandi tidak terkirim tanpa enkripsi.
+  gratis (AutoSSL di cPanel, Let's Encrypt di DirectAdmin/aaPanel)
+  sebelum mulai, agar kata sandi tidak terkirim tanpa enkripsi.
+  Di belakang Cloudflare Tunnel, HTTPS diakhiri Cloudflare dan
+  diteruskan ke server lokal; aplikasi mengenali skema aslinya dari
+  loopback/bridge Docker tunnel (lihat bagian aaPanel).
 - Batas unggahan PHP (`upload_max_filesize` dan `post_max_size`)
   disarankan minimal 16 MB, memori PHP minimal 256 MB. Installer
   memberi peringatan bila lebih kecil.
@@ -43,7 +49,7 @@ aplikasi lain.
 1. Buka **File Manager**, masuk ke folder `public_html` domain yang
    akan dipakai. Untuk subdomain, masuk ke folder document root
    subdomain tersebut.
-2. Unggah `AwanDesa-v0.4.2.zip`, lalu ekstrak di folder itu
+2. Unggah `AwanDesa-v0.5.0.zip`, lalu ekstrak di folder itu
    (klik kanan, **Extract**). Setelah ekstrak, folder berisi antara
    lain `app`, `public`, `storage`, `vendor`, dan `.htaccess`.
    Hapus berkas zip setelah ekstrak selesai.
@@ -146,6 +152,70 @@ membuat akun admin, menghapus token pemasangan, lalu mengunci
 installer permanen. Halaman `/install` sesudah itu menjawab 403
 dan memang harus begitu.
 
+## Alternatif: aaPanel (Nginx) + Cloudflare Tunnel
+
+Bagian ini menggantikan langkah 1-6 untuk VPS aaPanel dengan
+Nginx, termasuk bila domain diteruskan lewat Cloudflare Tunnel.
+Ikuti urutan di bagian ini, lalu lanjutkan ke Langkah 7: periksa
+hasil di bawahnya.
+
+1. **Website**: di aaPanel buka **Website > Add site**, isi domain
+   (misalnya `domain-situs.example`), pilih PHP 8.2 atau lebih baru,
+   dan buat database MariaDB beserta penggunanya sekalian (atau buat
+   terpisah di menu **Databases**). Catat nama database, username,
+   dan kata sandinya; beri pengguna itu hak penuh atas databasenya.
+2. **Ekstrak zip** ke folder situs (misalnya
+   `/www/wwwroot/domain-situs.example`) lewat **Files** (File Manager
+   aaPanel): unggah `AwanDesa-v0.5.0.zip`, ekstrak, hapus zipnya.
+   Pastikan ekstensi PHP pada Syarat hosting aktif, termasuk
+   **sodium** (**App Store > PHP > Install extensions**). Periksa
+   pemilik hasil ekstrak di **Files**: folder 755/berkas 644 dan
+   pemiliknya pengguna `www` (pengguna yang menjalankan PHP/Nginx
+   aaPanel). Bila hasil ekstrak milik `root`, ubah pemiliknya
+   menjadi `www` lewat menu izin/pemilik di **Files** aaPanel;
+   terutama `storage` beserta isinya dan `bootstrap/cache` harus
+   dapat ditulis `www`, kalau tidak installer gagal menulis
+   `.env`, sesi, dan cache. Jangan memakai izin 777.
+3. **Running directory**: pada pengaturan situs aaPanel, arahkan
+   direktori jalan (running directory) ke folder `public` hasil
+   ekstrak, yaitu `/public`. Hanya folder itu yang boleh diakses
+   web.
+4. **Rewrite**: pada pengaturan situs bagian **URL rewrite**, pilih
+   aturan **laravel5** agar semua permintaan diteruskan ke
+   `public/index.php`. Tanpa ini halaman selain beranda menjawab
+   404.
+5. **Cloudflare Tunnel**: buat public hostname untuk domain situs
+   dengan layanan tujuan HTTP ke Nginx lokal. Bila `cloudflared`
+   berjalan di kontainer Docker, tujuannya alamat gateway host dari
+   kontainer, misalnya `http://172.17.0.1:80`; bila `cloudflared`
+   berjalan langsung di host, pakai `http://127.0.0.1:80`. HTTPS
+   diakhiri Cloudflare; aplikasi mempercayai header
+   `X-Forwarded-For`/`X-Forwarded-Proto` hanya dari loopback,
+   bridge Docker `172.16.0.0/12`, dan rentang Cloudflare, jadi
+   alamat aplikasi terbaca `https://` sebagaimana mestinya.
+   Header `X-Forwarded-Host`/`X-Forwarded-Port` tidak dipercaya.
+   Jangan membuka port asal (origin) ke publik atau jaringan lain
+   melewati tunnel: kepercayaan itu melekat pada alamat pengirim
+   lokal, jadi siapa pun yang dapat mengirim langsung ke origin
+   dari loopback/bridge yang sama dapat memalsukan header
+   forwarded.
+6. **Token pemasangan**: buat `storage/app/token-pemasangan.txt`
+   berisi token acak minimal 32 karakter lewat File Manager aaPanel
+   (langkah 5 di atas).
+7. **Installer**: buka `https://domain-situs.example/install`,
+   masukkan token, lalu ikuti langkahnya. Alamat aplikasi yang
+   terisi awal harus sudah `https://domain-situs.example`; tombol
+   **Tes koneksi** harus menjawab hasil pemeriksaan database
+   (berhasil, akses ditolak, atau server tidak dapat dihubungi),
+   bukan gagal jaringan. Layar selesai menampilkan username admin
+   yang baru dibuat; catat sebelum menutupnya.
+8. **Verifikasi**: sesudah pemasangan, periksa dari browser:
+   `https://domain-situs.example/install` menjawab **403**
+   (installer terkunci), `https://domain-situs.example/.env`
+   menjawab **403 atau 404** dan tidak menampilkan isi berkas,
+   halaman publik tampil di alamat utama, dan login di `/login`
+   masuk ke panel `/admin` tanpa terdampar di halaman login.
+
 ## Langkah 7: periksa hasil
 
 Periksa dulu dari browser bahwa berkas sensitif tidak dapat dibaca
@@ -174,7 +244,7 @@ halaman masuk di `/login`:
    lewat `https://domain-desa.example/login` dengan akun admin;
    panel operator di `https://domain-desa.example/admin` harus
    tampil (Beranda/Dashboard), dan nomor versi aplikasi terlihat
-   di bagian bawah menu samping, misalnya "AwanDesa versi 0.4.2".
+   di bagian bawah menu samping, misalnya "AwanDesa versi 0.5.0".
 2. Buka menu **Wilayah** dan buat dusun pertama, atau buka
    **Penduduk**, lalu **Import**, unduh template Excel resmi, dan
    coba import data contoh dari template tersebut.
@@ -193,7 +263,10 @@ halaman masuk di `/login`:
 6. Buka alamat publik `https://domain-desa.example/pengaduan`
    dan pastikan form pengaduan warga tampil; menu **Pengaduan**
    di panel menampung kirimannya dan tidak tampil publik.
-7. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
+7. Buka menu **Inventaris** di panel dan pastikan daftar aset
+   desa tampil (masih kosong pada pemasangan baru). Inventaris
+   hanya ada di panel dan tidak tampil di website publik.
+8. Buka **Backup & Restore**, buat backup pertama dengan kata sandi
    backup, unduh berkasnya, dan simpan di luar server. Lakukan ini
    sebelum data warga asli dimasukkan.
 
@@ -201,8 +274,9 @@ halaman masuk di `/login`:
 
 - Buat akun terpisah untuk tiap operator di menu **Akun Pengguna**
   dengan peran secukupnya, misalnya **Operator Website** untuk
-  pengelola menu Konten website publik dan **Operator
-  Pengaduan** untuk petugas yang menangani pengaduan warga.
+  pengelola menu Konten website publik, **Operator
+  Pengaduan** untuk petugas yang menangani pengaduan warga, dan
+  **Operator Inventaris** untuk petugas pencatat aset desa.
   Jangan berbagi akun admin.
 - Ingatkan operator bahwa alamat utama domain adalah website
   publik; pekerjaan data dilakukan di panel `/admin` setelah
@@ -228,10 +302,75 @@ tanpa spasi di awal/akhir, dan token yang diketik sama persis.
 Setelah beberapa kali gagal, installer membatasi percobaan;
 tunggu beberapa menit lalu coba lagi.
 
-**Koneksi database gagal.** Nama database dan username di shared
-hosting hampir selalu berawalan nama akun. Host biasanya
-`localhost`, bukan nama domain. Pastikan pengguna sudah
-ditambahkan ke database dengan All Privileges.
+**Koneksi database gagal.** Pesan tes koneksi membedakan dua hal:
+"akses ditolak" berarti server database terjangkau tetapi nama
+database/username/kata sandi salah atau pengguna belum diberi hak
+All Privileges; "tidak dapat dihubungi" berarti host/port salah
+atau layanan MySQL/MariaDB tidak berjalan. Nama database dan
+username di shared hosting hampir selalu berawalan nama akun. Host
+biasanya `localhost`, bukan nama domain.
+
+**Alamat aplikasi terbaca http padahal domain https (tunnel/proxy).**
+Pastikan permintaan sampai ke aplikasi lewat loopback, bridge
+Docker `172.16.0.0/12`, atau Cloudflare (misalnya `cloudflared`
+di Docker mengarah ke gateway host), bukan proxy publik atau
+rentang privat lain yang header forwarded-nya sengaja tidak
+dipercaya aplikasi demi mencegah pemalsuan IP. Bila proxy/tunnel
+memang berada di rentang privat lain (misalnya LAN
+`192.168.0.0/16`), aktifkan secara sadar sesudah pemasangan
+dengan menambahkan baris
+`AWANDESA_PROXY_PRIVAT_TAMBAHAN=192.168.0.0/16` ke `.env` lewat
+File Manager (CIDR privat dipisah koma bila lebih dari satu;
+jangan isi `*` atau rentang publik, nilai seperti itu diabaikan).
+Isi alamat aplikasi di installer dengan alamat `https://` resmi
+domain; sesudah terpasang aplikasi memaksa skema URL mengikuti
+APP_URL.
+
+**Instalasi lama di belakang tunnel: APP_URL masih http dan cookie
+sesi belum Secure.** Instalasi yang dipasang sebelum pengenalan
+HTTPS tunnel diperbaiki (atau alamat di installer terlanjur diisi
+`http://`) dapat tersimpan di `.env` sebagai
+`APP_URL=http://domain-situs.example` dan
+`SESSION_SECURE_COOKIE=false`, padahal domain publiknya
+`https://` lewat Cloudflare Tunnel. Akibatnya tautan dan redirect
+aplikasi dapat terbaca `http://` dan cookie sesi tidak bertanda
+Secure. Update aplikasi tidak mengubah `.env` lama, jadi koreksi
+ini perlu dilakukan sekali secara manual. Hanya lakukan bila
+domain resmi memang dibuka lewat `https://` (tunnel/Cloudflare);
+untuk akses lokal `http://` tanpa TLS jangan diubah, karena
+cookie Secure tidak terkirim lewat http dan login tidak akan
+bertahan. Langkah aman mengedit `.env`:
+
+1. Unduh/salin `.env` (di folder aplikasi, sejajar `artisan`,
+   bukan di `public`) lewat File Manager panel dan simpan
+   salinannya di luar server sebagai cadangan. Isinya memuat kata
+   sandi database dan `APP_KEY`; jangan kirim isinya ke chat/grup
+   dan jangan tinggalkan salinan cadangan di folder situs.
+2. Buka `.env` dengan editor File Manager panel, lalu ubah hanya
+   dua baris ini (tambahkan baris kedua bila belum ada; pastikan
+   masing-masing hanya ada satu baris, tanpa spasi di sekitar `=`
+   dan tanpa tanda kutip):
+
+   ```dotenv
+   APP_URL=https://domain-situs.example
+   SESSION_SECURE_COOKIE=true
+   ```
+
+   Ganti `domain-situs.example` dengan domain resmi situs, tanpa
+   `/admin` dan tanpa garis miring di akhir. Baris lain, terutama
+   `APP_KEY` dan `DB_*`, jangan diubah.
+3. Simpan berkasnya. Bila ada berkas `bootstrap/cache/config.php`,
+   hapus berkas itu lewat File Manager agar konfigurasi lama yang
+   tersimpan di cache tidak menimpa `.env` baru; aplikasi membaca
+   `.env` baru pada permintaan berikutnya.
+4. Keluar dari panel lalu masuk lagi lewat
+   `https://domain-situs.example/login` (sesi lama mungkin perlu
+   login ulang). Pastikan masuk ke `/admin` tanpa diarahkan ke
+   alamat `http://`, dan `https://domain-situs.example/.env`
+   tetap menjawab 403 atau 404. Sesudah itu selalu buka panel
+   lewat domain `https://` resmi, bukan alamat asal http lokal.
+   Bila login malah berputar, kembalikan `.env` dari salinan
+   cadangan dan periksa kembali hostname tunnel-nya.
 
 **Tampilan tanpa gaya (CSS tidak termuat).** Document root atau
 `.htaccess` belum benar. Ulangi langkah 3 dan pastikan folder
