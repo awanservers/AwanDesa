@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Surat;
 use App\Support\RenderSurat;
 use App\Support\WaktuSurat;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
@@ -24,8 +26,15 @@ use Illuminate\Http\Response;
  */
 class VerifikasiSuratController extends Controller
 {
-    public function __invoke(?string $kode = null): Response
+    public function __invoke(Request $request, ?string $kode = null): Response|RedirectResponse
     {
+        // Form kode manual di halaman verifikasi: warga mengetik
+        // kode tercetak di kaki surat bila QR tidak bisa dipindai.
+        $kodeManual = trim((string) $request->query('kode', ''));
+        if ($kode === null && $kodeManual !== '') {
+            return redirect()->route('verifikasi-surat', ['kode' => $kodeManual]);
+        }
+
         $surat = $this->cari($kode);
 
         if ($surat === null) {

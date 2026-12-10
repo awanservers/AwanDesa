@@ -55,7 +55,7 @@ interface DetailProps {
  * cetakan arsip di layar cetak.
  */
 export default function Detail() {
-    const { surat, izin, flash } =
+    const { surat, izin } =
         usePage<PropsBersama & DetailProps>().props;
     const [dialogBatal, setDialogBatal] = useState(false);
     const [alasan, setAlasan] = useState('');
@@ -147,9 +147,17 @@ export default function Detail() {
                     </p>
                     <div className="mt-3 flex flex-wrap gap-1">
                         <Badge
-                            variant={dibatalkan ? 'destructive' : 'sukses'}
+                            variant={
+                                surat.status === 'terbit'
+                                    ? 'sukses'
+                                    : 'destructive'
+                            }
                         >
-                            {dibatalkan ? 'Dibatalkan' : 'Terbit'}
+                            {surat.status === 'terbit'
+                                ? 'Terbit'
+                                : dibatalkan
+                                  ? 'Dibatalkan'
+                                  : 'Tidak dikenal'}
                         </Badge>
                         {surat.sumber_manual && (
                             <Badge variant="outline">Sumber manual</Badge>
@@ -172,7 +180,8 @@ export default function Detail() {
                     {izin.ubah && !dibatalkan && (
                         <Button
                             type="button"
-                            variant="destructive"
+                            variant="outline"
+                            className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => {
                                 setGalatBatal(undefined);
                                 setDialogBatal(true);
@@ -184,14 +193,6 @@ export default function Detail() {
                 </div>
             </div>
 
-            {flash.status && (
-                <p
-                    role="status"
-                    className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm"
-                >
-                    {flash.status}
-                </p>
-            )}
 
             {dibatalkan && (
                 <p

@@ -53,6 +53,18 @@
         .baris:last-child { padding-bottom: 0; }
         dt { color: #43524a; font-size: 13.5px; }
         dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+        .form-kode { margin-top: 18px; padding-top: 18px; border-top: 1px solid #e3e9e4; }
+        .form-kode label { display: block; font-weight: 600; margin-bottom: 6px; }
+        .form-kode .baris-form { display: flex; gap: 8px; flex-wrap: wrap; }
+        .form-kode input {
+            flex: 1 1 220px; min-height: 44px; padding: 10px 12px;
+            border: 1px solid #b9c4bb; border-radius: 8px; font: inherit;
+        }
+        .form-kode button {
+            min-height: 44px; padding: 10px 18px; border: 0; border-radius: 8px;
+            background: #1e6b3c; color: #ffffff; font: inherit; font-weight: 700;
+            cursor: pointer;
+        }
         footer { margin-top: 18px; color: #43524a; font-size: 14px; }
         footer p { margin: 0; }
         @media (min-width: 480px) {
@@ -117,6 +129,15 @@
                 </div>
             </dl>
         @endif
+
+        <form class="form-kode" method="get" action="{{ route('verifikasi-surat') }}">
+            <label for="kode">Periksa surat lain</label>
+            <div class="baris-form">
+                <input id="kode" name="kode" type="text" autocomplete="off"
+                       placeholder="Ketik kode verifikasi di kaki surat">
+                <button type="submit">Periksa</button>
+            </div>
+        </form>
     </main>
 
     <footer>
