@@ -7,6 +7,7 @@ use App\Models\Penduduk;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\OpsiWilayah;
+use App\Support\PolaCari;
 use App\Support\PelanggaranUnik;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -47,12 +48,11 @@ class KeluargaController extends Controller
         if ($filter['q'] !== '') {
             // Alamat dan nama kepala boleh sebagian; nomor KK hanya
             // cocok persis 16 digit agar tidak menjadi oracle tebakan.
-            $cari = '%'.str_replace(['%', '_'], ['\%', '\_'], $filter['q']).'%';
+            $cari = $filter['q'];
             $kkPersis = preg_match('/^\d{16}$/', $filter['q']) === 1;
             $query->where(function (Builder $q) use ($cari, $filter, $kkPersis): void {
-                $q->where('alamat', 'like', $cari)
-                    ->orWhereHas('kepalaKeluarga', fn (Builder $k) => $k
-                        ->where('nama', 'like', $cari));
+                PolaCari::cocok($q, 'alamat', $cari);
+                $q->orWhereHas('kepalaKeluarga', fn (Builder $k) => PolaCari::cocok($k, 'nama', $cari));
                 if ($kkPersis) {
                     $q->orWhere('nomor_kk', $filter['q']);
                 }
@@ -199,10 +199,10 @@ class KeluargaController extends Controller
                 }
             });
         if ($q !== '') {
-            $cari = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
+            $cari = $q;
             $nikPersis = $bolehNik && preg_match('/^\d{16}$/', $q) === 1;
             $query->where(function (Builder $sub) use ($cari, $q, $nikPersis): void {
-                $sub->where('nama', 'like', $cari);
+                PolaCari::cocok($sub, 'nama', $cari);
                 if ($nikPersis) {
                     $sub->orWhere('nik', $q);
                 }
