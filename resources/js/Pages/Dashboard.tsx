@@ -111,7 +111,7 @@ export default function Dashboard({
             nilai: angka(totalPeristiwa),
             keterangan:
                 totalPeristiwa > 0
-                    ? 'Kelahiran, kematian, dan pindah'
+                    ? 'Kelahiran, kematian, pindah, dan perubahan data'
                     : 'Belum ada peristiwa tercatat',
             ikon: CalendarClockIcon,
         },

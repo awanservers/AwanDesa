@@ -489,10 +489,15 @@ class PeristiwaTest extends TestCase
                 ->where('keluarga.tanpa_kepala_sejak', now()->format('Y-m-d')));
 
         // Menunjuk kepala baru lewat ubah keluarga menghapus tanda.
+        // Simpan ubahan menegakkan kelengkapan, jadi wilayah yang
+        // belum terisi pada data lama ikut dilengkapi.
         $anggota = Penduduk::where('keluarga_id', $keluarga->id)
             ->where('status_aktif', 'aktif')->firstOrFail();
         $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
             'kepala_keluarga_id' => $anggota->id,
+            'dusun_id' => $anggota->dusun_id,
+            'rw_id' => $anggota->rw_id,
+            'rt_id' => $anggota->rt_id,
             'versi' => $keluarga->fresh()->versi,
         ])->assertSessionHasNoErrors();
         $this->assertNull($keluarga->fresh()->tanpa_kepala_sejak);

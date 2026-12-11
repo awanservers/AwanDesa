@@ -200,9 +200,9 @@ export default function Form() {
         setMencariKeluarga(true);
         setGalatCariKeluarga(false);
         const penunda = window.setTimeout(() => {
-            cariServer<PilihanKeluarga>(
-                `/admin/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
-            )
+            cariServer<PilihanKeluarga>('/admin/penduduk/cari-keluarga', {
+                q: kataCariKeluarga.trim(),
+            })
                 .then(setHasilKeluarga)
                 .catch(() => setGalatCariKeluarga(true))
                 .finally(() => setMencariKeluarga(false));
@@ -755,7 +755,7 @@ export default function Form() {
                                             setKataCariKeluarga(e.target.value);
                                             form.clearErrors('keluarga_id');
                                         }}
-                                        placeholder="Ketik nama kepala atau alamat"
+                                        placeholder="Nama kepala, alamat, atau nomor KK lengkap 16 digit"
                                         aria-invalid={Boolean(galat.keluarga_id)}
                                     />
                                     {mencariKeluarga && (

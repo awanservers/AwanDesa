@@ -103,8 +103,12 @@ class DashboardController extends Controller
             ];
         }
         if ($user->can('perangkat.lihat') && Schema::hasTable('perangkat_desa')) {
+            // Aktif di Beranda berarti masih menjabat hari ini
+            // Jakarta; yang masa jabatannya lewat dihitung
+            // terpisah agar tidak terbaca sebagai perangkat aktif.
             $modul['perangkat'] = [
-                'aktif' => PerangkatDesa::query()->where('status', 'aktif')->count(),
+                'aktif' => PerangkatDesa::query()->masihMenjabat()->count(),
+                'masa_lewat' => PerangkatDesa::query()->masaJabatanLewat()->count(),
                 'total' => PerangkatDesa::query()->count(),
             ];
         }

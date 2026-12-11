@@ -134,7 +134,7 @@ class PublikProfilArtikelGaleriTest extends TestCase
         $this->desa();
 
         $this->get('/profil')->assertOk()
-            ->assertSee('Belum ada perangkat desa aktif');
+            ->assertSee('Belum ada perangkat desa yang masih menjabat');
     }
 
     public function test_daftar_artikel_hanya_terbit_dengan_tautan_detail_dan_waktu_jakarta(): void

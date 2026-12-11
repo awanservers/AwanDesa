@@ -56,7 +56,7 @@ class PerangkatDesaTest extends TestCase
         $this->actingAs($lihatSaja)->delete("/admin/perangkat/{$perangkat->id}", [
             'alasan_hapus' => 'data ganda',
         ])->assertForbidden();
-        $this->actingAs($lihatSaja)->get('/admin/perangkat/cari-penduduk?q=a')->assertForbidden();
+        $this->actingAs($lihatSaja)->postJson('/admin/perangkat/cari-penduduk', ['q' => 'a'])->assertForbidden();
     }
 
     public function test_crud_perangkat_audit_dan_kunci_versi(): void
@@ -255,7 +255,7 @@ class PerangkatDesaTest extends TestCase
         Penduduk::factory()->create(['nama' => 'Budi Warga']);
         Penduduk::factory()->create(['nama' => 'Ani Warga', 'status_aktif' => 'pindah']);
 
-        $respons = $this->actingAs($admin)->getJson('/admin/perangkat/cari-penduduk?q=Budi');
+        $respons = $this->actingAs($admin)->postJson('/admin/perangkat/cari-penduduk', ['q' => 'Budi']);
         $respons->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.nama', 'Budi Warga');
         $this->assertArrayNotHasKey('nik', $respons->json('0'));
@@ -438,23 +438,23 @@ class PerangkatDesaTest extends TestCase
         $tanpaLihat = User::factory()
             ->operatorDenganIzin(['perangkat.tambah'])->create();
         $respons = $this->actingAs($tanpaLihat)
-            ->getJson('/admin/perangkat/cari-penduduk?q=Budi');
+            ->postJson('/admin/perangkat/cari-penduduk', ['q' => 'Budi']);
         $respons->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.nik_masked', null);
         // Pencarian dengan NIK persis tidak menemukan apa pun tanpa
         // izin penduduk.lihat.
         $this->actingAs($tanpaLihat)
-            ->getJson('/admin/perangkat/cari-penduduk?q=3201010101800001')
+            ->postJson('/admin/perangkat/cari-penduduk', ['q' => '3201010101800001'])
             ->assertOk()->assertJsonCount(0);
 
         $denganLihat = User::factory()
             ->operatorDenganIzin(['perangkat.tambah', 'penduduk.lihat'])->create();
         $this->actingAs($denganLihat)
-            ->getJson('/admin/perangkat/cari-penduduk?q=3201010101800001')
+            ->postJson('/admin/perangkat/cari-penduduk', ['q' => '3201010101800001'])
             ->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.id', $penduduk->id);
         $respons = $this->actingAs($denganLihat)
-            ->getJson('/admin/perangkat/cari-penduduk?q=Budi');
+            ->postJson('/admin/perangkat/cari-penduduk', ['q' => 'Budi']);
         $this->assertNotNull($respons->json('0.nik_masked'));
     }
 

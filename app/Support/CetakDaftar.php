@@ -29,7 +29,6 @@ class CetakDaftar
     public static function halaman(array $data): Response
     {
         $pengaturan = PengaturanDesa::current();
-        $kepala = PerangkatDesa::kepalaDesaAktif();
 
         return Inertia::render('Cetak/Daftar', [
             ...$data,
@@ -38,8 +37,11 @@ class CetakDaftar
                 WaktuSurat::sekarang(),
             ),
             'penandatangan' => [
-                'nama' => $kepala?->nama
-                    ?: (trim((string) $pengaturan->nama_kepala_desa) ?: null),
+                // Kepala masa lewat tidak dipakai; fallback manual
+                // nama pengaturan berbeda tetap dihormati.
+                'nama' => PerangkatDesa::namaKepalaDesaSah(
+                    $pengaturan->nama_kepala_desa,
+                ),
                 'jabatan' => 'Kepala Desa',
             ],
         ]);

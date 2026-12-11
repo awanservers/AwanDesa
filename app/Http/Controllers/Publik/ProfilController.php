@@ -13,20 +13,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Profil publik desa (fase 3 task 6): identitas desa dan perangkat
- * desa aktif. Hanya nama, jabatan, dan foto perangkat yang diteruskan
+ * desa yang masih menjabat. Hanya nama, jabatan, dan foto perangkat yang diteruskan
  * ke view; relasi penduduk tidak pernah dimuat sehingga NIK, telepon
  * pribadi, dan alamat rumah tidak dapat bocor ke halaman ini.
  *
  * Foto perangkat tersimpan di disk privat (sama seperti foto
  * penduduk), jadi disajikan lewat rute publik khusus yang hanya
- * melayani perangkat berstatus aktif. Perangkat nonaktif, tanpa
+ * melayani perangkat yang masih menjabat. Perangkat nonaktif,
+ * yang masa jabatannya sudah lewat, tanpa
  * foto, atau tidak dikenal menjawab 404.
  */
 class ProfilController extends KontrolerPublik
 {
     public function __invoke(): View
     {
-        $perangkat = PerangkatDesa::query()->aktif()
+        $perangkat = PerangkatDesa::query()->masihMenjabat()
             ->orderBy('urutan')->orderBy('jabatan')->orderBy('nama')
             ->get(['id', 'nama', 'jabatan', 'jabatan_normalisasi', 'foto'])
             ->map(fn (PerangkatDesa $p): array => [
@@ -42,8 +43,12 @@ class ProfilController extends KontrolerPublik
                     : null,
             ])->all();
 
+        // Sambutan dan atribusi kepala masa jabatan lewat sudah
+        // disembunyikan terpusat di KontrolerPublik::dataLayout().
+        $layout = $this->dataLayout('profil');
+
         return view('publik.profil', [
-            ...$this->dataLayout('profil'),
+            ...$layout,
             'kepala_desa' => collect($perangkat)
                 ->firstWhere('kepala_desa', true),
             'perangkat_lain' => collect($perangkat)
@@ -60,7 +65,7 @@ class ProfilController extends KontrolerPublik
      */
     public function fotoPerangkat(int $perangkat): Response|BinaryFileResponse|StreamedResponse
     {
-        $baris = PerangkatDesa::query()->aktif()
+        $baris = PerangkatDesa::query()->masihMenjabat()
             ->whereKey($perangkat)
             ->first(['id', 'foto']);
 

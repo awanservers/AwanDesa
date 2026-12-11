@@ -41,6 +41,7 @@ interface Perangkat {
     mulai: string | null;
     selesai: string | null;
     status: string;
+    masa_lewat: boolean;
     urutan: number;
     penduduk: { id: number; nama: string } | null;
     akun: { id: number; name: string; username: string } | null;
@@ -68,10 +69,16 @@ interface CalonPenduduk {
 
 interface PerangkatProps {
     perangkat: Perangkat[];
+    jumlah_masa_lewat: number;
     filter: { q: string; status: string };
     saran_jabatan: SaranJabatan[];
     akun: Akun[];
-    izin: { tambah: boolean; ubah: boolean; hapus: boolean };
+    izin: {
+        tambah: boolean;
+        ubah: boolean;
+        hapus: boolean;
+        penduduk_lihat: boolean;
+    };
     [key: string]: unknown;
 }
 
@@ -111,7 +118,7 @@ function normalisasi(teks: string): string {
 }
 
 export default function Index() {
-    const { perangkat, filter, saran_jabatan, akun, izin } =
+    const { perangkat, jumlah_masa_lewat, filter, saran_jabatan, akun, izin } =
         usePage<PropsBersama & PerangkatProps>().props;
     const [cari, setCari] = useState(filter);
     const [memuat, setMemuat] = useState(false);
@@ -133,7 +140,10 @@ export default function Index() {
         useState<CalonPenduduk | null>(null);
 
     const adaFilter = filter.q !== '' || filter.status !== '';
-    const aktif = perangkat.filter((item) => item.status === 'aktif');
+    const aktif = perangkat.filter(
+        (item) => item.status === 'aktif' && !item.masa_lewat,
+    );
+    const masaLewat = perangkat.filter((item) => item.masa_lewat);
     const nonaktif = perangkat.filter((item) => item.status !== 'aktif');
     const jabatanWajibTunggal = JABATAN_TUNGGAL_WAJIB.includes(
         normalisasi(form.data.jabatan),
@@ -148,12 +158,9 @@ export default function Index() {
         setMencariPenduduk(true);
         setGalatCariPenduduk(false);
         const penunda = window.setTimeout(() => {
-            const parameter = new URLSearchParams({
+            cariServer<CalonPenduduk>('/admin/perangkat/cari-penduduk', {
                 q: kataPenduduk.trim(),
-            });
-            cariServer<CalonPenduduk>(
-                `/admin/perangkat/cari-penduduk?${parameter.toString()}`,
-            )
+            })
                 .then(setHasilPenduduk)
                 .catch(() => setGalatCariPenduduk(true))
                 .finally(() => setMencariPenduduk(false));
@@ -178,6 +185,12 @@ export default function Index() {
         filter,
         muatUlang,
     );
+
+    function aturUlangFilter() {
+        const kosong = { q: '', status: '' };
+        setCari(kosong);
+        muatUlang(kosong);
+    }
 
     function bukaTambah() {
         form.setData({ ...FORM_KOSONG });
@@ -325,12 +338,18 @@ export default function Index() {
                         {item.nama}
                         <Badge
                             variant={
-                                item.status === 'aktif'
-                                    ? 'sukses'
-                                    : 'outline'
+                                item.masa_lewat
+                                    ? 'destructive'
+                                    : item.status === 'aktif'
+                                      ? 'sukses'
+                                      : 'outline'
                             }
                         >
-                            {item.status === 'aktif' ? 'Aktif' : 'Nonaktif'}
+                            {item.masa_lewat
+                                ? 'Masa jabatan lewat'
+                                : item.status === 'aktif'
+                                  ? 'Aktif'
+                                  : 'Nonaktif'}
                         </Badge>
                     </p>
                     <p className="text-sm text-muted-foreground">
@@ -343,6 +362,19 @@ export default function Index() {
                             ? ` sampai ${formatTanggal(item.selesai)}`
                             : ''}
                     </p>
+                    {item.masa_lewat && (
+                        <p
+                            role="alert"
+                            className="mt-1 text-sm font-medium text-destructive"
+                        >
+                            Masa jabatan sudah lewat pada{' '}
+                            {formatTanggal(item.selesai)}. Perangkat ini
+                            tidak tampil di Profil publik dan tidak bisa
+                            menjadi penandatangan surat. Perpanjang
+                            tanggal selesai lewat Ubah, atau nonaktifkan
+                            datanya.
+                        </p>
+                    )}
                     {(item.penduduk || item.akun) && (
                         <p className="text-sm text-muted-foreground">
                             {item.penduduk &&
@@ -457,16 +489,35 @@ export default function Index() {
                     <option value="aktif">Aktif</option>
                     <option value="nonaktif">Nonaktif</option>
                 </FilterPilih>
-                {adaFilter && (
-                    <FilterReset
-                        onClick={() => {
-                            const kosong = { q: '', status: '' };
-                            setCari(kosong);
-                            muatUlang(kosong);
-                        }}
-                    />
-                )}
+                {adaFilter && <FilterReset onClick={aturUlangFilter} />}
             </FilterBar>
+
+            {jumlah_masa_lewat > 0 && (
+                <p
+                    role="alert"
+                    className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                    {jumlah_masa_lewat} perangkat masa jabatannya sudah
+                    lewat. Mereka tidak tampil di Beranda dan Profil
+                    publik dan tidak bisa menjadi penandatangan surat
+                    sampai masa jabatannya diperpanjang atau datanya
+                    dinonaktifkan lewat tombol Ubah pada barisnya.
+                    {masaLewat.length < jumlah_masa_lewat && (
+                        <>
+                            {' '}
+                            Barisnya sedang tersembunyi filter.{' '}
+                            <button
+                                type="button"
+                                onClick={aturUlangFilter}
+                                className="font-medium underline underline-offset-2"
+                            >
+                                Atur ulang filter untuk melihatnya
+                            </button>
+                            .
+                        </>
+                    )}
+                </p>
+            )}
 
             <div className="mt-6">
                 {memuat ? (
@@ -507,7 +558,8 @@ export default function Index() {
                     </div>
                 ) : (
                     <div className="flex flex-col gap-4">
-                        {kelompok('Perangkat aktif', aktif)}
+                        {kelompok('Masih menjabat', aktif)}
+                        {kelompok('Masa jabatan lewat', masaLewat)}
                         {kelompok('Riwayat masa tugas', nonaktif)}
                     </div>
                 )}
@@ -532,6 +584,23 @@ export default function Index() {
                             Jabatan dapat ditulis sendiri. Tautan penduduk
                             dan akun boleh dikosongkan.
                         </DialogDescription>
+                        {targetForm !== null &&
+                            targetForm !== 'baru' &&
+                            targetForm.masa_lewat && (
+                                <p
+                                    role="alert"
+                                    className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                                >
+                                    Masa jabatan {targetForm.nama} sudah
+                                    lewat pada{' '}
+                                    {formatTanggal(targetForm.selesai)}.
+                                    Perpanjang tanggal selesai di bawah
+                                    ini, atau ubah status menjadi
+                                    nonaktif. Selama masa lewat, ia tidak
+                                    tampil di Profil publik dan tidak bisa
+                                    menjadi penandatangan surat.
+                                </p>
+                            )}
                     </DialogHeader>
                     <form
                         onSubmit={kirim}
@@ -707,7 +776,11 @@ export default function Index() {
                                         onChange={(e) =>
                                             setKataPenduduk(e.target.value)
                                         }
-                                        placeholder="Ketik nama penduduk untuk mencari"
+                                        placeholder={
+                                            izin.penduduk_lihat
+                                                ? 'Ketik nama, atau NIK lengkap 16 digit'
+                                                : 'Ketik nama penduduk untuk mencari'
+                                        }
                                     />
                                     {mencariPenduduk && (
                                         <p className="text-sm text-muted-foreground">

@@ -38,11 +38,11 @@ class WilayahController extends Controller
                 'rw' => $dusun->rw->map(fn (Rw $rw): array => [
                     'id' => $rw->id,
                     'dusun_id' => $rw->dusun_id,
-                    'nama' => $rw->nama,
+                    'nama' => NamaWilayah::normalisasi('rw', $rw->nama),
                     'rt' => $rw->rt->map(fn (Rt $rt): array => [
                         'id' => $rt->id,
                         'rw_id' => $rt->rw_id,
-                        'nama' => $rt->nama,
+                        'nama' => NamaWilayah::normalisasi('rt', $rt->nama),
                     ])->all(),
                 ])->all(),
             ])
@@ -66,10 +66,10 @@ class WilayahController extends Controller
     public function storeDusun(Request $request): RedirectResponse
     {
         $nama = $this->validasiNama($request, 100);
-        $this->pastikanNamaUnik(Dusun::class, null, null, $nama, null);
+        $this->pastikanNamaUnik(Dusun::class, 'dusun', null, null, $nama, null);
 
         $dusun = DB::transaction(function () use ($request, $nama): Dusun {
-            $dusun = $this->simpan(fn (): Dusun => Dusun::create(['nama' => $nama]));
+            $dusun = $this->simpan(fn (): Dusun => Dusun::create(['nama' => $nama]), jenis: 'dusun');
             Audit::catat($request->user(), 'dusun_dibuat', $dusun, [
                 'nama' => [null, $dusun->nama],
             ]);
@@ -83,13 +83,13 @@ class WilayahController extends Controller
     public function updateDusun(Request $request, Dusun $dusun): RedirectResponse
     {
         $nama = $this->validasiNama($request, 100);
-        $this->pastikanNamaUnik(Dusun::class, null, null, $nama, $dusun->id);
+        $this->pastikanNamaUnik(Dusun::class, 'dusun', null, null, $nama, $dusun->id);
 
         DB::transaction(function () use ($request, $dusun, $nama): void {
             $terkunci = Dusun::query()->whereKey($dusun->getKey())
                 ->lockForUpdate()->firstOrFail();
             $lama = $terkunci->nama;
-            $this->simpan(fn (): bool => $terkunci->update(['nama' => $nama]));
+            $this->simpan(fn (): bool => $terkunci->update(['nama' => $nama]), jenis: 'dusun');
             if ($lama !== $nama) {
                 Audit::catat($request->user(), 'dusun_diubah', $terkunci, [
                     'nama' => [$lama, $nama],
@@ -127,13 +127,14 @@ class WilayahController extends Controller
     public function storeRw(Request $request): RedirectResponse
     {
         [$dusunId, $nama] = $this->validasiAnak($request, 'dusun_id', 'dusun', 'Dusun');
-        $this->pastikanNamaUnik(Rw::class, 'dusun_id', $dusunId, $nama, null);
+        $this->pastikanNamaUnik(Rw::class, 'rw', 'dusun_id', $dusunId, $nama, null);
 
         $rw = DB::transaction(function () use ($request, $dusunId, $nama): Rw {
             $rw = $this->simpan(
                 fn (): Rw => Rw::create(['dusun_id' => $dusunId, 'nama' => $nama]),
                 'dusun_id',
                 'Dusun',
+                'rw',
             );
             Audit::catat($request->user(), 'rw_dibuat', $rw, [
                 'nama' => [null, $rw->nama],
@@ -149,7 +150,7 @@ class WilayahController extends Controller
     public function updateRw(Request $request, Rw $rw): RedirectResponse
     {
         [$dusunId, $nama] = $this->validasiAnak($request, 'dusun_id', 'dusun', 'Dusun');
-        $this->pastikanNamaUnik(Rw::class, 'dusun_id', $dusunId, $nama, $rw->id);
+        $this->pastikanNamaUnik(Rw::class, 'rw', 'dusun_id', $dusunId, $nama, $rw->id);
 
         DB::transaction(function () use ($request, $rw, $dusunId, $nama): void {
             $terkunci = Rw::query()->whereKey($rw->getKey())
@@ -159,6 +160,7 @@ class WilayahController extends Controller
                 fn (): bool => $terkunci->update(['dusun_id' => $dusunId, 'nama' => $nama]),
                 'dusun_id',
                 'Dusun',
+                'rw',
             );
             $terkunci->load('dusun');
             $perubahan = $this->selisih($sebelum, [
@@ -201,13 +203,14 @@ class WilayahController extends Controller
     public function storeRt(Request $request): RedirectResponse
     {
         [$rwId, $nama] = $this->validasiAnak($request, 'rw_id', 'rw', 'RW');
-        $this->pastikanNamaUnik(Rt::class, 'rw_id', $rwId, $nama, null);
+        $this->pastikanNamaUnik(Rt::class, 'rt', 'rw_id', $rwId, $nama, null);
 
         $rt = DB::transaction(function () use ($request, $rwId, $nama): Rt {
             $rt = $this->simpan(
                 fn (): Rt => Rt::create(['rw_id' => $rwId, 'nama' => $nama]),
                 'rw_id',
                 'RW',
+                'rt',
             );
             Audit::catat($request->user(), 'rt_dibuat', $rt, [
                 'nama' => [null, $rt->nama],
@@ -224,7 +227,7 @@ class WilayahController extends Controller
     public function updateRt(Request $request, Rt $rt): RedirectResponse
     {
         [$rwId, $nama] = $this->validasiAnak($request, 'rw_id', 'rw', 'RW');
-        $this->pastikanNamaUnik(Rt::class, 'rw_id', $rwId, $nama, $rt->id);
+        $this->pastikanNamaUnik(Rt::class, 'rt', 'rw_id', $rwId, $nama, $rt->id);
 
         DB::transaction(function () use ($request, $rt, $rwId, $nama): void {
             $terkunci = Rt::query()->whereKey($rt->getKey())
@@ -238,6 +241,7 @@ class WilayahController extends Controller
                 fn (): bool => $terkunci->update(['rw_id' => $rwId, 'nama' => $nama]),
                 'rw_id',
                 'RW',
+                'rt',
             );
             $terkunci->load('rw.dusun');
             $perubahan = $this->selisih($sebelum, [
@@ -342,14 +346,13 @@ class WilayahController extends Controller
      */
     private function pastikanNamaUnik(
         string $model,
+        string $jenis,
         ?string $kolomInduk,
         ?int $indukId,
         string $nama,
         ?int $abaikanId,
     ): void {
-        $query = $model::query()
-            ->whereRaw('LOWER(TRIM(nama)) = ?', [mb_strtolower(trim($nama))]);
-
+        $query = $model::query();
         if ($kolomInduk !== null) {
             $query->where($kolomInduk, $indukId);
         }
@@ -357,9 +360,17 @@ class WilayahController extends Controller
             $query->whereKeyNot($abaikanId);
         }
 
-        if ($query->exists()) {
+        // Bandingkan bentuk kanonis agar data lama "1" tetap
+        // dianggap sama dengan "001" (dan beda huruf/spasi tepi).
+        $kanonis = NamaWilayah::kanonis($jenis, $nama);
+        $bentrok = $query->pluck('nama')->contains(
+            fn ($tersimpan): bool => NamaWilayah::kanonis(
+                $jenis, (string) $tersimpan) === $kanonis,
+        );
+
+        if ($bentrok) {
             throw ValidationException::withMessages([
-                'nama' => 'Nama tersebut sudah dipakai pada induk yang sama.',
+                'nama' => $this->pesanNamaDipakai($jenis),
             ]);
         }
     }
@@ -377,13 +388,14 @@ class WilayahController extends Controller
         callable $aksi,
         ?string $kolomInduk = null,
         ?string $labelInduk = null,
+        ?string $jenis = null,
     ): mixed {
         try {
             return $aksi();
         } catch (QueryException $e) {
             if ($this->pelanggaranUnik($e)) {
                 throw ValidationException::withMessages([
-                    'nama' => 'Nama tersebut sudah dipakai pada induk yang sama.',
+                    'nama' => $this->pesanNamaDipakai($jenis),
                 ]);
             }
             // Induk dihapus bersamaan setelah validasi exists lolos.
@@ -394,6 +406,17 @@ class WilayahController extends Controller
             }
             throw $e;
         }
+    }
+
+    /**
+     * Pesan nama dobel per jenis: dusun bernama, bukan bernomor,
+     * jadi tidak menyebut nomor 1 dan 001.
+     */
+    private function pesanNamaDipakai(?string $jenis): string
+    {
+        return $jenis === 'dusun'
+            ? 'Nama dusun tersebut sudah dipakai.'
+            : 'Nama atau nomor tersebut sudah dipakai pada induk yang sama. Nomor 1 dan 001 dianggap sama.';
     }
 
     private function pelanggaranForeignKey(QueryException $e): bool

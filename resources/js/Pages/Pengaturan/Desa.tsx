@@ -211,6 +211,57 @@ function bacaDraf(
     return data;
 }
 
+/**
+ * Pola website yang sama dengan aturan server `url:http,https`:
+ * skema http/https, host boleh tanpa titik (mis. localhost) atau
+ * alamat IP, tanpa spasi di path/query. Server tetap memvalidasi
+ * ulang dengan aturan yang sama saat simpan.
+ */
+const POLA_WEBSITE =
+    /^https?:\/\/(?:[^\s/@]+@)?(?:\[[0-9a-fA-F:]+\]|(?:[\p{L}\p{N}\p{S}\p{M}_-]+\.)*[\p{L}\p{N}\p{M}_-]+\.?)(?::[0-9]+)?(?:\/[^\s]*)?$/u;
+
+/**
+ * Validasi sebaris sebelum simpan untuk kolom yang paling sering
+ * salah ketik. Pesannya sama dengan pesan server; server tetap
+ * memvalidasi ulang saat simpan. Draf tidak dibuang oleh galat ini.
+ */
+function validasiSebaris(
+    data: DataForm,
+): Partial<Record<KolomTeks, string>> {
+    const galat: Partial<Record<KolomTeks, string>> = {};
+    if (data.nama_desa.trim() === '') {
+        galat.nama_desa = 'Nama desa wajib diisi.';
+    }
+    if (data.kecamatan.trim() === '') {
+        galat.kecamatan = 'Kecamatan wajib diisi.';
+    }
+    if (data.kabupaten.trim() === '') {
+        galat.kabupaten = 'Kabupaten wajib diisi.';
+    }
+    if (data.provinsi.trim() === '') {
+        galat.provinsi = 'Provinsi wajib diisi.';
+    }
+    const email = data.email.trim();
+    if (email !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        galat.email = 'Format email desa tidak valid.';
+    }
+    const telepon = data.telepon.trim();
+    if (telepon !== '' && !/^[0-9+() .-]+$/.test(telepon)) {
+        galat.telepon =
+            'Telepon hanya boleh berisi angka, spasi, tanda +, kurung, titik, dan tanda hubung.';
+    }
+    const kodePos = data.kode_pos.trim();
+    if (kodePos !== '' && !/^\d{5}$/.test(kodePos)) {
+        galat.kode_pos = 'Kode pos harus terdiri dari 5 digit angka.';
+    }
+    const website = data.website.trim();
+    if (website !== '' && !POLA_WEBSITE.test(website)) {
+        galat.website =
+            'Format website desa tidak valid (awali dengan https://).';
+    }
+    return galat;
+}
+
 export default function Desa() {
     const { pengaturan, dapat_ubah, tab: tabAwal, auth } =
         usePage<PropsBersama & DesaProps>().props;
@@ -222,7 +273,21 @@ export default function Desa() {
     const [pratinjauLogo, setPratinjauLogo] = useState<string | null>(null);
     const [kunciLogo, setKunciLogo] = useState(0);
     const drafDimuat = useRef(false);
-    const galat = form.errors as Partial<Record<string, string>>;
+    const [tersentuh, setTersentuh] = useState<Set<KolomTeks>>(new Set());
+    const [cobaSimpan, setCobaSimpan] = useState(false);
+    const galatSebarisSemua = validasiSebaris(form.data);
+    const galatSebaris: Partial<Record<string, string>> = {};
+    for (const [kolom, pesan] of Object.entries(galatSebarisSemua)) {
+        if (cobaSimpan || tersentuh.has(kolom as KolomTeks)) {
+            galatSebaris[kolom] = pesan;
+        }
+    }
+    // Galat server menang untuk kolom yang sama; galat sebaris
+    // mengisi sisanya dan ikut penanda galat tab lain.
+    const galat: Partial<Record<string, string>> = {
+        ...galatSebaris,
+        ...(form.errors as Partial<Record<string, string>>),
+    };
 
     // Draf lokal sederhana terikat akun pembuatnya: isian teks yang
     // belum disimpan tetap ada bila halaman tertutup. Draf hanya
@@ -308,11 +373,29 @@ export default function Desa() {
         window.localStorage.removeItem(kunciDraf);
         form.setData(dataAwal(pengaturan));
         form.clearErrors();
+        setTersentuh(new Set());
+        setCobaSimpan(false);
         setAdaDraf(false);
     }
 
     function kirim(event: FormEvent) {
         event.preventDefault();
+        const kolomGalat = Object.keys(galatSebarisSemua) as KolomTeks[];
+        if (kolomGalat.length > 0) {
+            // Jangan kirim; isian dan draf tetap utuh, galat tampil
+            // sebaris dan tab lain berpenanda galat.
+            setCobaSimpan(true);
+            toast.error(
+                'Ada isian yang belum benar. Periksa kolom yang ditandai, lalu simpan lagi.',
+            );
+            const diTabIni = kolomGalat.find(
+                (kolom) => TAB_KOLOM[kolom] === tab,
+            );
+            if (diTabIni) {
+                document.getElementById(diTabIni)?.focus();
+            }
+            return;
+        }
         form.post('/admin/pengaturan/desa', {
             forceFormData: true,
             preserveScroll: true,
@@ -429,11 +512,14 @@ export default function Desa() {
                 </p>
             )}
 
-            <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-                <form onSubmit={kirim} noValidate>
+            {/* Kolom dasar dikunci minmax(0,1fr): URL/email panjang
+                di pratinjau kop tidak boleh melebarkan halaman HP
+                sampai tombol Simpan terpotong kanan. */}
+            <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <form onSubmit={kirim} noValidate className="min-w-0">
                     <fieldset
                         disabled={!dapat_ubah || form.processing}
-                        className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5"
+                        className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5"
                     >
                         {tab === 'kop' && (
                             <p className="text-sm text-muted-foreground">
@@ -479,10 +565,18 @@ export default function Desa() {
                                         inputMode={bidang.inputMode}
                                         required={bidang.wajib}
                                         value={form.data[bidang.kolom]}
-                                        onChange={(e) =>
+                                        onChange={(e) => {
                                             form.setData(
                                                 bidang.kolom,
                                                 e.target.value,
+                                            );
+                                            form.clearErrors(bidang.kolom);
+                                        }}
+                                        onBlur={() =>
+                                            setTersentuh((sebelum) =>
+                                                new Set(sebelum).add(
+                                                    bidang.kolom,
+                                                ),
                                             )
                                         }
                                         aria-invalid={Boolean(
@@ -708,7 +802,7 @@ export default function Desa() {
                     mengecil mengikuti lebar kolom. */}
                 <section
                     aria-label="Pratinjau kop surat"
-                    className="rounded-xl border border-border bg-card p-4 text-card-foreground xl:sticky xl:top-24"
+                    className="min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground xl:sticky xl:top-24"
                 >
                     <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Pratinjau kop surat

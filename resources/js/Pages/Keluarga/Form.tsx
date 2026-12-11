@@ -160,15 +160,12 @@ export default function Form() {
         setMencari(true);
         setGalatCari(false);
         const penunda = window.setTimeout(() => {
-            const parameter = new URLSearchParams({
+            cariServer<CalonAnggota>('/admin/keluarga/cari-anggota', {
                 q: cariAnggota.trim(),
-            });
-            if (keluarga) {
-                parameter.set('keluarga_id', String(keluarga.id));
-            }
-            cariServer<CalonAnggota>(
-                `/admin/keluarga/cari-anggota?${parameter.toString()}`,
-            )
+                ...(keluarga
+                    ? { keluarga_id: String(keluarga.id) }
+                    : {}),
+            })
                 .then((hasil) => {
                     setHasilCari(hasil);
                     setDikenal((sebelum) => ({
@@ -266,9 +263,10 @@ export default function Form() {
                 {judul}
             </h1>
             <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-                Keluarga boleh belum memiliki nomor KK. Kepala keluarga
-                dipilih dari anggota yang dicentang. Isian tersimpan sebagai
-                draf untuk akun Anda, kecuali nomor KK.
+                Nomor KK boleh kosong, tetapi bila diisi harus belum
+                dipakai keluarga lain. Kepala keluarga, dusun, RW, RT,
+                dan minimal kepala sebagai anggota wajib diisi. Isian
+                tersimpan sebagai draf untuk akun Anda, kecuali nomor KK.
             </p>
 
             <form onSubmit={kirim} noValidate className="mt-6 flex flex-col gap-6">
@@ -282,7 +280,7 @@ export default function Form() {
                             id="nomor_kk"
                             label="Nomor KK (opsional)"
                             galat={galat.nomor_kk}
-                            bantuan="16 digit angka. Kosongkan bila belum ada KK."
+                            bantuan="16 digit angka dan belum dipakai keluarga lain. Kosongkan bila belum ada KK."
                         >
                             <Input
                                 id="nomor_kk"
@@ -316,7 +314,6 @@ export default function Form() {
                             wilayah={wilayah}
                             nilai={form.data}
                             galat={galat}
-                            labelKosong="Tidak diisi"
                             onUbah={(nilai) =>
                                 form.setData({ ...form.data, ...nilai })
                             }
@@ -333,6 +330,30 @@ export default function Form() {
                         />
                         Keluarga berdomisili di luar desa
                     </label>
+                    {/* Peringatan hanya bila nilai lama yang sudah
+                        terisi berubah; melengkapi alamat atau wilayah
+                        lama yang kosong bukan perubahan yang perlu
+                        diperingatkan. */}
+                    {keluarga &&
+                        (((keluarga.alamat ?? '') !== '' &&
+                            form.data.alamat !== keluarga.alamat) ||
+                            (keluarga.dusun_id !== null &&
+                                form.data.dusun_id !==
+                                    String(keluarga.dusun_id)) ||
+                            (keluarga.rw_id !== null &&
+                                form.data.rw_id !== String(keluarga.rw_id)) ||
+                            (keluarga.rt_id !== null &&
+                                form.data.rt_id !== String(keluarga.rt_id))) && (
+                            <p
+                                role="status"
+                                className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm leading-relaxed"
+                            >
+                                Alamat atau wilayah keluarga berubah.
+                                Alamat dan wilayah tiap anggota tidak ikut
+                                berubah; ubah data anggota satu per satu
+                                bila mereka ikut pindah.
+                            </p>
+                        )}
                 </section>
 
                 <section
@@ -343,8 +364,10 @@ export default function Form() {
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         Calon anggota adalah penduduk aktif yang belum
                         terdaftar dalam keluarga, ditambah anggota keluarga
-                        ini. Cari dari nama atau NIK lengkap; hasil dibatasi
-                        20 nama dan anggota terpilih selalu tampil. Terpilih{' '}
+                        ini. Pilih minimal kepala keluarga sebagai
+                        anggota. Cari dari nama atau NIK lengkap; hasil
+                        dibatasi 20 nama dan anggota terpilih selalu
+                        tampil. Terpilih{' '}
                         {form.data.anggota_ids.length} orang.
                     </p>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -353,14 +376,14 @@ export default function Form() {
                                 id="cari_anggota"
                                 value={cariAnggota}
                                 onChange={(e) => setCariAnggota(e.target.value)}
-                                placeholder="Ketik nama penduduk"
+                                placeholder="Ketik nama, atau NIK lengkap 16 digit"
                             />
                         </Kolom>
                         <Kolom
                             id="kepala_keluarga_id"
                             label="Kepala keluarga"
                             galat={galat.kepala_keluarga_id}
-                            bantuan="Pilih dari anggota yang dicentang."
+                            bantuan="Wajib dipilih dari anggota yang dicentang. Bila kepala diganti, hubungan kepala lama otomatis menjadi Famili Lain."
                         >
                             <NativeSelect
                                 id="kepala_keluarga_id"
@@ -373,7 +396,7 @@ export default function Form() {
                                     )
                                 }
                             >
-                                <option value="">Belum ditentukan</option>
+                                <option value="">Pilih kepala keluarga</option>
                                 {anggotaTerpilih.map((anggota) => (
                                     <option key={anggota.id} value={anggota.id}>
                                         {anggota.nama}

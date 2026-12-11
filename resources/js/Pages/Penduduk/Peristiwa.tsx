@@ -380,7 +380,8 @@ export default function Peristiwa() {
                 rw_id: number | null;
                 rt_id: number | null;
             }>(
-                `/admin/penduduk/cari-keluarga?q=${encodeURIComponent(kataCariKeluarga.trim())}`,
+                '/admin/penduduk/cari-keluarga',
+                { q: kataCariKeluarga.trim() },
             )
                 .then(setHasilKeluarga)
                 .catch(() => setHasilKeluarga([]));
@@ -546,13 +547,13 @@ export default function Peristiwa() {
                                     bantuan={
                                         keluargaTujuan
                                             ? `Terpilih: ${keluargaTujuan}`
-                                            : 'Kosongkan bila keluarga tidak berubah. Cari nama kepala, alamat, atau nomor KK lengkap.'
+                                            : 'Kosongkan bila keluarga tidak berubah. Cari nama kepala, alamat, atau nomor KK lengkap 16 digit.'
                                     }
                                 >
                                     <Input
                                         id="keluarga_tujuan"
                                         value={kataCariKeluarga}
-                                        placeholder="Ketik untuk mencari keluarga"
+                                        placeholder="Nama kepala, alamat, atau nomor KK lengkap 16 digit"
                                         onChange={(e) =>
                                             setKataCariKeluarga(e.target.value)
                                         }

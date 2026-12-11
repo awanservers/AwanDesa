@@ -11,6 +11,7 @@ use App\Models\Rt;
 use App\Models\Rw;
 use App\Services\PeristiwaService;
 use App\Support\Audit;
+use App\Support\CariNomor;
 use App\Support\CetakDaftar;
 use App\Support\FotoPenduduk;
 use App\Support\KategoriReferensi;
@@ -67,14 +68,24 @@ class PendudukController extends Controller
         'nama_ibu', 'telepon', 'status_aktif',
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        // Tautan lama dengan NIK utuh di URL dialihkan ke URL bersih
+        // bertoken sesi, agar nomor tidak tinggal di riwayat peramban.
+        if (CariNomor::nomorLengkap(CariNomor::teks($request->query('q')))) {
+            return $this->alihkanCariNomor(
+                $request, trim(CariNomor::teks($request->query('q'))),
+            );
+        }
         $filter = $this->filter($request);
-        $halaman = $this->kueriDaftar($filter)
+        $kedaluwarsa = CariNomor::kedaluwarsa($request, 'penduduk');
+        $halaman = $this->kueriDaftar(
+            $filter, $this->nomorCari($request), $kedaluwarsa,
+        )
             ->with(['dusun', 'rw', 'rt', 'statusDomisili', 'hubunganKeluarga'])
             ->orderBy('nama')
             ->paginate(25)
-            ->withQueryString();
+            ->appends($this->parameterUrl($filter));
 
         $user = $request->user();
 
@@ -89,6 +100,7 @@ class PendudukController extends Controller
                 'last_page' => $halaman->lastPage(),
             ],
             'filter' => $filter,
+            'cari_kedaluwarsa' => $kedaluwarsa,
             'wilayah' => OpsiWilayah::daftar(),
             'kategori' => KategoriReferensi::pilihan(),
             'izin' => [
@@ -99,6 +111,56 @@ class PendudukController extends Controller
                 'import' => $user->can('penduduk.import'),
             ],
         ]);
+    }
+
+    /**
+     * Terima kata cari lewat POST: NIK lengkap disimpan di sesi dan
+     * URL daftar hanya membawa token acak, nama sebagian tetap di
+     * URL seperti biasa. Filter lain ikut dibawa.
+     */
+    public function cari(Request $request): RedirectResponse
+    {
+        $q = trim(CariNomor::teks($request->input('q')));
+        if (CariNomor::nomorLengkap($q)) {
+            return $this->alihkanCariNomor($request, $q);
+        }
+        $parameter = $this->parameterFilter($request);
+        if ($q !== '') {
+            $parameter = ['q' => $q, ...$parameter];
+        }
+
+        return redirect()->route('penduduk.index', $parameter);
+    }
+
+    private function alihkanCariNomor(
+        Request $request,
+        string $nik,
+        string $rute = 'penduduk.index',
+    ): RedirectResponse {
+        $parameter = [
+            'cari' => CariNomor::simpan($request, 'penduduk', $nik),
+            ...$this->parameterFilter($request),
+        ];
+        if ($rute === 'penduduk.index'
+            && is_numeric($request->input('page'))) {
+            $parameter['page'] = (int) $request->input('page');
+        }
+
+        return redirect()->route($rute, $parameter);
+    }
+
+    /** @return array<string, string> filter non-sensitif dari masukan */
+    private function parameterFilter(Request $request): array
+    {
+        $parameter = [];
+        foreach (['dusun_id', 'rw_id', 'rt_id', 'status_domisili_id', 'status_aktif'] as $kunci) {
+            $nilai = CariNomor::teks($request->input($kunci));
+            if ($nilai !== '') {
+                $parameter[$kunci] = $nilai;
+            }
+        }
+
+        return $parameter;
     }
 
     public function create(Request $request): Response
@@ -221,7 +283,8 @@ class PendudukController extends Controller
                 || $request->user()->can('penduduk.ubah'),
             403,
         );
-        $q = trim((string) $request->query('q', ''));
+        // q dari badan POST agar nomor KK lengkap tidak masuk URL.
+        $q = trim(CariNomor::teks($request->input('q')));
         $query = Keluarga::query()->with([
             'kepalaKeluarga:id,nama', 'dusun:id,nama', 'rw:id,nama', 'rt:id,nama',
         ]);
@@ -406,13 +469,27 @@ class PendudukController extends Controller
             ->with('status', 'Data penduduk berhasil dihapus.');
     }
 
-    public function ekspor(Request $request): StreamedResponse
+    public function ekspor(Request $request): StreamedResponse|RedirectResponse
     {
+        // Tautan lama q NIK utuh dialihkan bertoken; token asing
+        // tidak mengekspor semua data, melainkan pesan cari ulang.
+        if (CariNomor::nomorLengkap(CariNomor::teks($request->query('q')))) {
+            return $this->alihkanCariNomor(
+                $request,
+                trim(CariNomor::teks($request->query('q'))),
+                'penduduk.ekspor',
+            );
+        }
+        if (CariNomor::kedaluwarsa($request, 'penduduk')) {
+            return redirect()->route('penduduk.index')
+                ->with('status', CariNomor::PESAN_KEDALUWARSA);
+        }
         $filter = $this->filter($request);
-        $jumlah = $this->kueriDaftar($filter)->count();
+        $nomor = $this->nomorCari($request);
+        $jumlah = $this->kueriDaftar($filter, $nomor)->count();
         // Kata cari berupa deretan digit panjang (mis. NIK) tidak boleh
         // tersimpan utuh di audit log.
-        $filterAudit = $filter;
+        $filterAudit = array_diff_key($filter, ['cari' => true, 'cari_label' => true]);
         $filterAudit['q'] = preg_replace_callback(
             '/\d{6,}/',
             fn (array $cocok): string => strlen($cocok[0]) === 16
@@ -426,7 +503,7 @@ class PendudukController extends Controller
 
         $namaBerkas = 'penduduk-'.now()->format('Ymd-His').'.csv';
 
-        return response()->streamDownload(function () use ($filter): void {
+        return response()->streamDownload(function () use ($filter, $nomor): void {
             $keluar = fopen('php://output', 'w');
             fwrite($keluar, "\xEF\xBB\xBF");
             // Escape kosong: kutip di dalam sel digandakan sesuai
@@ -443,7 +520,7 @@ class PendudukController extends Controller
                 'Status Aktif',
             ], ',', '"', '');
             // Streaming per potongan agar hemat memori di shared hosting.
-            $this->kueriDaftar($filter)
+            $this->kueriDaftar($filter, $nomor)
                 ->with([
                     'keluarga', 'dusun', 'rw', 'rt', 'agama', 'pendidikan',
                     'pekerjaan', 'statusPerkawinan', 'hubunganKeluarga',
@@ -490,17 +567,33 @@ class PendudukController extends Controller
      * kop desa, kertas terang A4/F4. NIK hanya tersamar seperti
      * daftar; alamat, telepon, dan nama orang tua tidak ikut.
      */
-    public function cetak(Request $request): Response
+    public function cetak(Request $request): Response|RedirectResponse
     {
+        if (CariNomor::nomorLengkap(CariNomor::teks($request->query('q')))) {
+            return $this->alihkanCariNomor(
+                $request,
+                trim(CariNomor::teks($request->query('q'))),
+                'penduduk.cetak',
+            );
+        }
         $filter = $this->filter($request);
-        $penduduk = $this->kueriDaftar($filter)
+        $nomor = $this->nomorCari($request);
+        $kedaluwarsa = CariNomor::kedaluwarsa($request, 'penduduk');
+        $penduduk = $this->kueriDaftar($filter, $nomor, $kedaluwarsa)
             ->with(['dusun:id,nama', 'rw:id,nama', 'rt:id,nama',
                 'hubunganKeluarga:id,nama', 'statusDomisili:id,nama'])
             ->orderBy('nama')->orderBy('id')->get();
-        CetakDaftar::audit($request, 'penduduk_dicetak', $penduduk->count(), $filter);
+        CetakDaftar::audit(
+            $request, 'penduduk_dicetak', $penduduk->count(),
+            array_diff_key($filter, ['cari' => true, 'cari_label' => true]),
+        );
 
         $saring = [];
-        if ($filter['q'] !== '') {
+        if ($kedaluwarsa) {
+            $saring[] = CariNomor::PESAN_KEDALUWARSA;
+        } elseif ($nomor !== null) {
+            $saring[] = 'NIK: '.Penduduk::samarkan($nomor);
+        } elseif ($filter['q'] !== '') {
             $saring[] = 'Kata cari: '.$filter['q'];
         }
         foreach ([
@@ -551,37 +644,85 @@ class PendudukController extends Controller
         ]);
     }
 
-    /** @return array<string, string> */
+    /**
+     * Filter tampil aman: q hanya nama sebagian; pencarian NIK
+     * lengkap tampil sebagai cari_label tersamar plus token cari,
+     * nomor utuhnya tidak pernah dikirim ke halaman.
+     *
+     * @return array<string, string>
+     */
     private function filter(Request $request): array
     {
+        $nomor = $this->nomorCari($request);
+        $token = CariNomor::teks($request->query('cari'));
+
         return [
-            'q' => trim((string) $request->query('q', '')),
-            'dusun_id' => (string) $request->query('dusun_id', ''),
-            'rw_id' => (string) $request->query('rw_id', ''),
-            'rt_id' => (string) $request->query('rt_id', ''),
-            'status_domisili_id' => (string) $request->query('status_domisili_id', ''),
-            'status_aktif' => (string) $request->query('status_aktif', ''),
+            'q' => $nomor !== null
+                ? '' : trim(CariNomor::teks($request->query('q'))),
+            'cari' => $nomor !== null
+                && CariNomor::ambil($request, 'penduduk', $token) !== null
+                ? $token : '',
+            'cari_label' => $nomor !== null
+                ? (Penduduk::samarkan($nomor) ?? '') : '',
+            'dusun_id' => CariNomor::teks($request->query('dusun_id')),
+            'rw_id' => CariNomor::teks($request->query('rw_id')),
+            'rt_id' => CariNomor::teks($request->query('rt_id')),
+            'status_domisili_id' => CariNomor::teks($request->query('status_domisili_id')),
+            'status_aktif' => CariNomor::teks($request->query('status_aktif')),
         ];
+    }
+
+    /** NIK lengkap yang sedang dicari, dari token sesi atau tautan lama. */
+    private function nomorCari(Request $request): ?string
+    {
+        $dariToken = CariNomor::ambil(
+            $request, 'penduduk', $request->query('cari'),
+        );
+        if ($dariToken !== null) {
+            return $dariToken;
+        }
+        $q = trim(CariNomor::teks($request->query('q')));
+
+        return CariNomor::nomorLengkap($q) ? $q : null;
+    }
+
+    /**
+     * Parameter URL pagination/cetak: tanpa label dan tanpa nomor.
+     *
+     * @param  array<string, string>  $filter
+     * @return array<string, string>
+     */
+    private function parameterUrl(array $filter): array
+    {
+        return array_filter(
+            array_diff_key($filter, ['cari_label' => true]),
+            fn (string $nilai): bool => $nilai !== '',
+        );
     }
 
     /**
      * @param  array<string, string>  $filter
      * @return Builder<Penduduk>
      */
-    private function kueriDaftar(array $filter): Builder
-    {
+    private function kueriDaftar(
+        array $filter,
+        ?string $nomor = null,
+        bool $kedaluwarsa = false,
+    ): Builder {
         $query = Penduduk::query();
-        if ($filter['q'] !== '') {
-            // Nama boleh sebagian; NIK hanya cocok persis 16 digit agar
-            // pencarian tidak menjadi oracle untuk menebak NIK.
+        if ($kedaluwarsa) {
+            // Token tidak dikenal: hasil kosong, bukan semua data.
+            $query->whereRaw('1 = 0');
+        }
+        if ($nomor !== null) {
+            // NIK hanya cocok persis lengkap agar pencarian tidak
+            // menjadi oracle untuk menebak NIK.
+            $query->where('nik', $nomor);
+        } elseif ($filter['q'] !== '') {
             $cari = $filter['q'];
-            $nikPersis = preg_match('/^\d{16}$/', $filter['q']) === 1;
-            $query->where(function (Builder $q) use ($cari, $filter, $nikPersis): void {
-                PolaCari::cocok($q, 'nama', $cari);
-                if ($nikPersis) {
-                    $q->orWhere('nik', $filter['q']);
-                }
-            });
+            $query->where(
+                fn (Builder $q) => PolaCari::cocok($q, 'nama', $cari),
+            );
         }
         foreach (['dusun_id', 'rw_id', 'rt_id', 'status_domisili_id'] as $kolom) {
             if ($filter[$kolom] !== '' && ctype_digit($filter[$kolom])) {

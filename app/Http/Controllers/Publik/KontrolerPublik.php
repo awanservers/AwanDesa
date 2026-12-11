@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Publik;
 
 use App\Http\Controllers\Controller;
 use App\Models\PengaturanDesa;
+use App\Models\PerangkatDesa;
 use App\Support\FotoKonten;
 use App\Support\SeoPublik;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -44,6 +45,19 @@ abstract class KontrolerPublik extends Controller
             'foto_sampul_beranda_path',
         ]);
 
+        // Kepala desa yang masa jabatannya sudah lewat tidak
+        // tampil publik: sambutan dan atribusinya disembunyikan
+        // di Beranda dan Profil sampai masa jabatannya
+        // diperpanjang atau datanya dinonaktifkan. Isi pengaturan
+        // tidak dihapus, hanya salinan untuk view yang dikosongkan.
+        $sambutanDisembunyikan = $desa !== null
+            && PerangkatDesa::kepalaDesaMasaLewat() !== null;
+        if ($sambutanDisembunyikan) {
+            $desa = clone $desa;
+            $desa->nama_kepala_desa = null;
+            $desa->sambutan_kepala_desa = null;
+        }
+
         $remah = SeoPublik::remah($halamanAktif, $remahTambahan);
         $jsonLd = array_values(array_filter([
             SeoPublik::breadcrumbList($remah),
@@ -52,6 +66,7 @@ abstract class KontrolerPublik extends Controller
 
         return [
             'desa' => $desa,
+            'sambutan_kepala_disembunyikan' => $sambutanDisembunyikan,
             'logo_url' => FotoKonten::url($desa?->logo_path),
             'halaman_aktif' => $halamanAktif,
             'remah_roti' => $remah,

@@ -303,6 +303,6 @@ class UpdateFase3Test extends TestCase
 
     public function test_versi_aplikasi_fase_3(): void
     {
-        $this->assertSame('0.8.1', config('awandesa.versi'));
+        $this->assertSame('0.8.2', config('awandesa.versi'));
     }
 }

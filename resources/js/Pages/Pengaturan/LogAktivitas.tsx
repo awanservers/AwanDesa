@@ -39,6 +39,7 @@ interface LogProps {
     filter: Filter;
     pengguna: string[];
     modul: { nilai: string; label: string }[];
+    catatan_pencarian: string | null;
     [key: string]: unknown;
 }
 
@@ -150,7 +151,7 @@ function jamIndonesia(iso: string | null): string {
  * server tidak menyediakan rutenya.
  */
 export default function LogAktivitas() {
-    const { log, filter, pengguna, modul } =
+    const { log, filter, pengguna, modul, catatan_pencarian } =
         usePage<PropsBersama & LogProps>().props;
     const [cari, setCari] = useState<Filter>(filter);
     const [memuat, setMemuat] = useState(false);
@@ -242,6 +243,12 @@ export default function LogAktivitas() {
                     />
                 )}
             </FilterBar>
+
+            {catatan_pencarian && (
+                <p className="mt-3 text-sm text-muted-foreground" role="status">
+                    {catatan_pencarian}
+                </p>
+            )}
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {memuat ? (

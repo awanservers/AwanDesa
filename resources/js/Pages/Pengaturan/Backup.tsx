@@ -27,7 +27,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import AdminLayout from '@/layouts/AdminLayout';
-import { formatTanggalWaktu } from '@/lib/tipe-data';
 import { cn } from '@/lib/utils';
 import type { PropsBersama } from '@/types';
 
@@ -35,6 +34,9 @@ interface BerkasBackup {
     nama: string;
     jenis: 'manual' | 'pengaman';
     dibuat: string;
+    dibuat_label: string;
+    umur_label: string;
+    dapat_dipilih_pengaman: boolean;
     ukuran: number;
     versi_app: string;
 }
@@ -220,6 +222,9 @@ export default function Backup() {
     }, [pekerjaan, kataSandiBerjalan]);
 
     const daftarPengaman = daftar.filter((b) => b.jenis === 'pengaman');
+    const adaPengamanDapatDipilih = daftarPengaman.some(
+        (b) => b.dapat_dipilih_pengaman,
+    );
     const sandiTerkonfirmasi = konfirmasiSandiBerlaku(
         konfirmasi_sandi_berlaku_sampai,
     );
@@ -258,12 +263,17 @@ export default function Backup() {
             );
             sah = false;
         }
-        if (!formRestore.data.backup_pengaman) {
+        const pengamanTerpilih = daftarPengaman.find(
+            (b) => b.nama === formRestore.data.backup_pengaman,
+        );
+        if (!formRestore.data.backup_pengaman || !pengamanTerpilih?.dapat_dipilih_pengaman) {
             formRestore.setError(
                 'backup_pengaman',
                 daftarPengaman.length === 0
                     ? 'Backup pengaman belum ada. Buat dulu di tab Backup (jenis pengaman), lalu pilih backup itu di sini.'
-                    : 'Backup pengaman belum dipilih. Pilih backup pengaman keadaan saat ini (maksimal berumur 24 jam) sebelum restore.',
+                    : !adaPengamanDapatDipilih
+                      ? 'Backup pengaman yang ada tidak bisa dipilih (sudah berumur lebih dari 24 jam atau umurnya tidak diketahui). Buat backup pengaman baru di tab Backup, lalu pilih backup itu di sini.'
+                      : 'Backup pengaman belum dipilih. Pilih backup pengaman berumur maksimal 24 jam sebelum restore.',
             );
             sah = false;
         }
@@ -524,10 +534,16 @@ export default function Backup() {
                                         {berkas.jenis === 'pengaman'
                                             ? 'Pengaman'
                                             : 'Biasa'}{' '}
-                                        ·{' '}
-                                        {formatTanggalWaktu(berkas.dibuat)}{' '}
-                                        · {formatUkuran(berkas.ukuran)} ·
+                                        · {berkas.dibuat_label} · umur{' '}
+                                        {berkas.umur_label} ·{' '}
+                                        {formatUkuran(berkas.ukuran)} ·
                                         versi {berkas.versi_app}
+                                        {berkas.jenis === 'pengaman' &&
+                                            !berkas.dapat_dipilih_pengaman &&
+                                            (berkas.umur_label ===
+                                            'umur tidak diketahui'
+                                                ? ' · tidak bisa dipilih untuk restore/update, umur tidak diketahui'
+                                                : ' · tidak bisa dipilih untuk restore/update, sudah lebih dari 24 jam')}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-1">
@@ -581,15 +597,14 @@ export default function Backup() {
                     lalu pilih di sini. Paket dari versi aplikasi yang
                     lebih baru ditolak.
                 </p>
-                {daftarPengaman.length === 0 && (
+                {!adaPengamanDapatDipilih && (
                     <p
                         role="alert"
                         className="mt-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
                     >
-                        Belum ada backup pengaman di server, jadi restore
-                        belum dapat dijalankan. Buat dulu di bagian
-                        tab Backup (jenis pengaman), lalu pilih backup
-                        itu di bawah ini.
+                        {daftarPengaman.length === 0
+                            ? 'Belum ada backup pengaman di server, jadi restore belum dapat dijalankan. Buat dulu di tab Backup (jenis pengaman), lalu pilih backup itu di bawah ini.'
+                            : 'Backup pengaman yang ada tidak bisa dipilih (sudah berumur lebih dari 24 jam atau umurnya tidak diketahui), jadi restore belum dapat dijalankan. Buat backup pengaman baru di tab Backup, lalu pilih backup itu di bawah ini.'}
                     </p>
                 )}
                 <form
@@ -658,7 +673,7 @@ export default function Backup() {
                     </div>
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="pengaman-restore">
-                            Backup pengaman keadaan saat ini
+                            Backup pengaman sebelum restore
                         </Label>
                         <NativeSelect
                             id="pengaman-restore"
@@ -679,11 +694,21 @@ export default function Backup() {
                                 Pilih backup pengaman (maks. 24 jam)
                             </option>
                             {daftarPengaman.map((berkas) => (
-                                <option key={berkas.nama} value={berkas.nama}>
-                                    {berkas.nama}
+                                <option
+                                    key={berkas.nama}
+                                    value={berkas.nama}
+                                    disabled={!berkas.dapat_dipilih_pengaman}
+                                >
+                                    {`${berkas.dibuat_label} · umur ${berkas.umur_label} · versi ${berkas.versi_app}${berkas.dapat_dipilih_pengaman ? '' : berkas.umur_label === 'umur tidak diketahui' ? ' · tidak bisa dipilih, umur tidak diketahui' : ' · tidak bisa dipilih, lebih dari 24 jam'}`}
                                 </option>
                             ))}
                         </NativeSelect>
+                        <p className="text-sm text-muted-foreground">
+                            Hanya backup pengaman berumur maksimal 24 jam
+                            yang bisa dipilih. Periksa tanggal dan
+                            versinya: backup dari versi sebelumnya bukan
+                            keadaan aplikasi saat ini.
+                        </p>
                         <Galat pesan={formRestore.errors.backup_pengaman} />
                     </div>
                     <div className="flex flex-col gap-2">

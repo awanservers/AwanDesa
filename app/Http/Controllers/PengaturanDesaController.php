@@ -73,7 +73,7 @@ class PengaturanDesaController extends Controller
             // Teks bebas singkat untuk halaman kontak publik,
             // mis. "Senin-Jumat, 08.00-15.00 WIB".
             'jam_layanan' => ['nullable', 'string', 'max:255'],
-            'website' => ['nullable', 'url', 'max:255'],
+            'website' => ['nullable', 'url:http,https', 'max:255'],
             'nama_kepala_desa' => ['nullable', 'string', 'max:100'],
             'kode_pos' => ['nullable', 'string', 'regex:/^[0-9]{5}$/'],
             // Kode singkat masuk ke nomor surat: tanpa garis miring

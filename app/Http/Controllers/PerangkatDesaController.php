@@ -7,6 +7,7 @@ use App\Models\PengaturanDesa;
 use App\Models\PerangkatDesa;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\CariNomor;
 use App\Support\CetakDaftar;
 use App\Support\FotoPenduduk;
 use App\Support\PathFoto;
@@ -54,6 +55,10 @@ class PerangkatDesaController extends Controller
                 ->map(fn (PerangkatDesa $p): array => $this->baris($p))
                 ->all(),
             'filter' => $filter,
+            // Peringatan masa lewat dihitung dari semua data, bukan
+            // hasil filter, agar tidak tersembunyi filter status.
+            'jumlah_masa_lewat' => PerangkatDesa::query()
+                ->masaJabatanLewat()->count(),
             'saran_jabatan' => PerangkatDesa::SARAN_JABATAN,
             // Daftar akun hanya untuk yang dapat menautkannya.
             'akun' => $dapatKelola
@@ -70,6 +75,9 @@ class PerangkatDesaController extends Controller
                 'tambah' => $user->can('perangkat.tambah'),
                 'ubah' => $user->can('perangkat.ubah'),
                 'hapus' => $user->can('perangkat.hapus'),
+                // Menentukan placeholder pencarian penduduk jujur:
+                // NIK lengkap hanya dicari pemegang izin ini.
+                'penduduk_lihat' => $user->can('penduduk.lihat'),
             ],
         ]);
     }
@@ -112,7 +120,8 @@ class PerangkatDesaController extends Controller
                         : RenderSurat::formatTanggalIndonesia($p->mulai))
                     .' – '.($p->selesai === null ? 'sekarang'
                         : RenderSurat::formatTanggalIndonesia($p->selesai)),
-                'status' => ucfirst($p->status),
+                'status' => ucfirst($p->status)
+                    .($p->masaJabatanLewat() ? ' (masa jabatan lewat)' : ''),
             ])->all(),
         ]);
     }
@@ -121,7 +130,7 @@ class PerangkatDesaController extends Controller
     private function filter(Request $request): array
     {
         return [
-            'q' => trim((string) $request->query('q', '')),
+            'q' => trim(CariNomor::teks($request->query('q'))),
             'status' => in_array($request->query('status'), PerangkatDesa::STATUS, true)
                 ? (string) $request->query('status') : '',
         ];
@@ -165,7 +174,8 @@ class PerangkatDesaController extends Controller
             403,
         );
         $bolehNik = $request->user()->can('penduduk.lihat');
-        $q = trim((string) $request->query('q', ''));
+        // q dari badan POST agar NIK lengkap tidak masuk URL.
+        $q = trim(CariNomor::teks($request->input('q')));
         $query = Penduduk::query()->aktif();
         if ($q !== '') {
             $cari = $q;
@@ -490,9 +500,12 @@ class PerangkatDesaController extends Controller
         if (! $data['jabatan_tunggal']) {
             $query->where('jabatan_tunggal', true);
         }
-        if ($query->lockForUpdate()->exists()) {
+        $pemegang = $query->lockForUpdate()->first();
+        if ($pemegang !== null) {
             throw ValidationException::withMessages([
-                'jabatan' => "Jabatan {$data['jabatan']} sudah dipegang perangkat aktif lain. Nonaktifkan pemegang sebelumnya terlebih dahulu, atau tandai jabatan ini boleh dipegang banyak orang bila memang begitu.",
+                'jabatan' => $pemegang->masaJabatanLewat()
+                    ? "Jabatan {$data['jabatan']} masih tercatat atas nama {$pemegang->nama} yang masa jabatannya sudah lewat. Perpanjang masa jabatan orang yang sama lewat Ubah, atau nonaktifkan data itu terlebih dahulu sebelum mencatat penggantinya."
+                    : "Jabatan {$data['jabatan']} sudah dipegang perangkat aktif lain. Nonaktifkan pemegang sebelumnya terlebih dahulu, atau tandai jabatan ini boleh dipegang banyak orang bila memang begitu.",
             ]);
         }
 
@@ -549,7 +562,11 @@ class PerangkatDesaController extends Controller
         }
         PengaturanDesa::current();
         $pengaturan = PengaturanDesa::query()->lockForUpdate()->firstOrFail();
-        $nama = PerangkatDesa::kepalaDesaAktif()?->nama;
+        // Kepala tercatat aktif yang masa jabatannya lewat tetap
+        // menjaga nama di pengaturan/kop; nama baru terhapus bila
+        // kepala dinonaktifkan atau dihapus, bukan karena tanggal
+        // selesai terlewati.
+        $nama = PerangkatDesa::kepalaDesaTercatatAktif()?->nama;
         if ($pengaturan->nama_kepala_desa === $nama) {
             return;
         }
@@ -612,6 +629,7 @@ class PerangkatDesaController extends Controller
             'mulai' => $p->mulai?->format('Y-m-d'),
             'selesai' => $p->selesai?->format('Y-m-d'),
             'status' => $p->status,
+            'masa_lewat' => $p->masaJabatanLewat(),
             'urutan' => $p->urutan,
             'penduduk' => $p->penduduk === null ? null : [
                 'id' => $p->penduduk->id,

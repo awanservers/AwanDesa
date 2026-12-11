@@ -44,6 +44,8 @@ interface BarisKeluarga {
 
 interface Filter {
     q: string;
+    cari: string;
+    cari_label: string;
     dusun_id: string;
     rw_id: string;
     rt_id: string;
@@ -52,13 +54,14 @@ interface Filter {
 interface KeluargaProps {
     keluarga: Halaman<BarisKeluarga>;
     filter: Filter;
+    cari_kedaluwarsa: boolean;
     wilayah: Dusun[];
     izin: { tambah: boolean; ubah: boolean; hapus: boolean };
     [key: string]: unknown;
 }
 
 export default function Index() {
-    const { keluarga, filter, wilayah, izin, flash } =
+    const { keluarga, filter, cari_kedaluwarsa, wilayah, izin, flash } =
         usePage<PropsBersama & KeluargaProps>().props;
     const [cari, setCari] = useState<Filter>(filter);
     const [memuat, setMemuat] = useState(false);
@@ -67,17 +70,42 @@ export default function Index() {
     const [menghapus, setMenghapus] = useState(false);
     const [galatHapus, setGalatHapus] = useState<string | undefined>();
 
-    const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
+    const adaFilter =
+        cari_kedaluwarsa ||
+        Object.values(filter).some((nilai) => nilai !== '');
 
     function muat(parameter: Filter) {
         setGalatMuat(false);
-        router.get('/admin/keluarga', { ...parameter }, {
+        const { cari_label: _label, ...isi } = parameter;
+        const pilihan = {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
             onError: () => setGalatMuat(true),
             onFinish: () => setMemuat(false),
-        });
+        };
+        // Nomor KK lengkap dikirim lewat POST agar tidak masuk
+        // URL; sesudahnya kotak cari dikosongkan dan hasil
+        // ditandai label tersamar dari server.
+        if (/^\d{16}$/.test(parameter.q.trim())) {
+            router.post('/admin/keluarga/cari', { ...isi, cari: '' }, {
+                ...pilihan,
+                onSuccess: () =>
+                    setCari((sebelum) => ({ ...sebelum, q: '' })),
+            });
+            return;
+        }
+        router.get(
+            '/admin/keluarga',
+            { ...isi, cari: parameter.q === '' ? parameter.cari : '' },
+            pilihan,
+        );
+    }
+
+    function hapusCariNomor() {
+        const berikut = { ...cari, q: '', cari: '', cari_label: '' };
+        setCari(berikut);
+        muat(berikut);
     }
 
     const { ubahFilter, ubahFilterBanyak } = useFilterLangsung(
@@ -88,7 +116,10 @@ export default function Index() {
     );
 
     function aturUlang() {
-        setCari({ q: '', dusun_id: '', rw_id: '', rt_id: '' });
+        setCari({
+            q: '', cari: '', cari_label: '',
+            dusun_id: '', rw_id: '', rt_id: '',
+        });
         router.get('/admin/keluarga', {}, {
             preserveState: true,
             onStart: () => setMemuat(true),
@@ -119,7 +150,9 @@ export default function Index() {
     }
 
     const parameterCetak = new URLSearchParams(
-        Object.entries(filter).filter(([, nilai]) => nilai !== ''),
+        Object.entries(filter).filter(
+            ([kunci, nilai]) => nilai !== '' && kunci !== 'cari_label',
+        ),
     ).toString();
 
     return (
@@ -163,9 +196,9 @@ export default function Index() {
             <FilterBar className="mt-6">
                 <FilterCari
                     id="q"
-                    label="Cari nomor KK, kepala, atau alamat"
+                    label="Cari nomor KK lengkap, kepala, atau alamat"
                     value={cari.q}
-                    placeholder="Cari KK, kepala, atau alamat…"
+                    placeholder="Cari kepala/alamat, atau nomor KK lengkap 16 digit…"
                     onChange={(nilai) => ubahFilter('q', nilai)}
                 />
                 <PilihanWilayah
@@ -178,6 +211,38 @@ export default function Index() {
                 />
                 {adaFilter && <FilterReset onClick={aturUlang} />}
             </FilterBar>
+
+            {cari_kedaluwarsa && (
+                <p
+                    role="alert"
+                    className="mt-3 flex flex-wrap items-center gap-2 text-sm text-destructive"
+                >
+                    Pencarian nomor sudah kedaluwarsa. Cari ulang
+                    nomornya untuk melihat hasil.
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={aturUlang}
+                    >
+                        Atur Ulang Filter
+                    </Button>
+                </p>
+            )}
+
+            {filter.cari_label && (
+                <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    Hasil pencarian nomor KK {filter.cari_label}.
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={hapusCariNomor}
+                    >
+                        Hapus pencarian nomor
+                    </Button>
+                </p>
+            )}
 
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (
@@ -193,11 +258,13 @@ export default function Index() {
                                 : 'Belum ada data keluarga'
                         }
                         keterangan={
-                            adaFilter
-                                ? 'Ubah kata pencarian atau atur ulang filter untuk melihat data lain.'
-                                : izin.tambah
-                                  ? 'Tambahkan keluarga pertama, lalu pilih anggotanya dari data penduduk.'
-                                  : 'Data keluarga belum diisi. Minta operator berizin tambah untuk mengisinya.'
+                            cari_kedaluwarsa
+                                ? 'Pencarian nomor sudah kedaluwarsa. Cari ulang nomornya untuk melihat hasil.'
+                                : adaFilter
+                                  ? 'Ubah kata pencarian atau atur ulang filter untuk melihat data lain.'
+                                  : izin.tambah
+                                    ? 'Tambahkan keluarga pertama, lalu pilih anggotanya dari data penduduk.'
+                                    : 'Data keluarga belum diisi. Minta operator berizin tambah untuk mengisinya.'
                         }
                         aksi={
                             adaFilter ? (

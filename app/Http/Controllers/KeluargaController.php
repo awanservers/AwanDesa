@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dusun;
+use App\Models\KategoriReferensi as Kategori;
 use App\Models\Keluarga;
 use App\Models\Penduduk;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\CariNomor;
 use App\Support\CetakDaftar;
+use App\Support\KategoriReferensi;
 use App\Support\OpsiWilayah;
 use App\Support\PelanggaranUnik;
 use App\Support\PolaCari;
@@ -28,8 +31,11 @@ use Inertia\Response;
 
 /**
  * Data keluarga. Nomor KK boleh kosong dan satu alamat boleh memuat
- * beberapa KK; kepala keluarga harus anggota aktif keluarga ini;
- * nomor KK tersamar di daftar, utuh hanya di detail berizin.
+ * beberapa KK, tetapi nomor KK yang diisi harus unik. Keluarga
+ * baru/ubahan wajib berkepala (anggota aktif keluarga ini),
+ * berwilayah lengkap, dan minimal kepala sebagai anggota; data
+ * lama yang belum lengkap tetap bisa dibuka dan dilengkapi lewat
+ * Ubah. Nomor KK tersamar di daftar, utuh hanya di detail berizin.
  */
 class KeluargaController extends Controller
 {
@@ -38,11 +44,22 @@ class KeluargaController extends Controller
         'rt_id', 'domisili_luar',
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        // Tautan lama dengan nomor KK utuh di URL dialihkan ke URL
+        // bersih bertoken sesi agar nomor tidak tinggal di riwayat.
+        if (CariNomor::nomorLengkap(CariNomor::teks($request->query('q')))) {
+            return $this->alihkanCariNomor(
+                $request, trim(CariNomor::teks($request->query('q'))),
+            );
+        }
         $filter = $this->filter($request);
-        $halaman = $this->kueriDaftar($filter)
-            ->paginate(25)->withQueryString();
+        $kedaluwarsa = CariNomor::kedaluwarsa($request, 'keluarga');
+        $halaman = $this->kueriDaftar(
+            $filter, $this->nomorCari($request), $kedaluwarsa,
+        )
+            ->paginate(25)
+            ->appends($this->parameterUrl($filter));
         $user = $request->user();
 
         return Inertia::render('Keluarga/Index', [
@@ -56,6 +73,7 @@ class KeluargaController extends Controller
                 'last_page' => $halaman->lastPage(),
             ],
             'filter' => $filter,
+            'cari_kedaluwarsa' => $kedaluwarsa,
             'wilayah' => OpsiWilayah::daftar(),
             'izin' => [
                 'tambah' => $user->can('keluarga.tambah'),
@@ -66,17 +84,84 @@ class KeluargaController extends Controller
     }
 
     /**
+     * Terima kata cari lewat POST: nomor KK lengkap disimpan di
+     * sesi dan URL daftar hanya membawa token acak; nama kepala
+     * atau alamat sebagian tetap di URL seperti biasa.
+     */
+    public function cari(Request $request): RedirectResponse
+    {
+        $q = trim(CariNomor::teks($request->input('q')));
+        if (CariNomor::nomorLengkap($q)) {
+            return $this->alihkanCariNomor($request, $q);
+        }
+        $parameter = $this->parameterFilter($request);
+        if ($q !== '') {
+            $parameter = ['q' => $q, ...$parameter];
+        }
+
+        return redirect()->route('keluarga.index', $parameter);
+    }
+
+    private function alihkanCariNomor(
+        Request $request,
+        string $nomorKk,
+        string $rute = 'keluarga.index',
+    ): RedirectResponse {
+        $parameter = [
+            'cari' => CariNomor::simpan($request, 'keluarga', $nomorKk),
+            ...$this->parameterFilter($request),
+        ];
+        if ($rute === 'keluarga.index'
+            && is_numeric($request->input('page'))) {
+            $parameter['page'] = (int) $request->input('page');
+        }
+
+        return redirect()->route($rute, $parameter);
+    }
+
+    /** @return array<string, string> filter non-sensitif dari masukan */
+    private function parameterFilter(Request $request): array
+    {
+        $parameter = [];
+        foreach (['dusun_id', 'rw_id', 'rt_id'] as $kunci) {
+            $nilai = CariNomor::teks($request->input($kunci));
+            if ($nilai !== '') {
+                $parameter[$kunci] = $nilai;
+            }
+        }
+
+        return $parameter;
+    }
+
+    /**
      * Cetak daftar keluarga hasil filter yang sama dengan daftar:
      * kop desa, kertas terang A4/F4, nomor KK hanya tersamar.
      */
-    public function cetak(Request $request): Response
+    public function cetak(Request $request): Response|RedirectResponse
     {
+        // Tautan lama q nomor KK utuh dialihkan bertoken.
+        if (CariNomor::nomorLengkap(CariNomor::teks($request->query('q')))) {
+            return $this->alihkanCariNomor(
+                $request,
+                trim(CariNomor::teks($request->query('q'))),
+                'keluarga.cetak',
+            );
+        }
         $filter = $this->filter($request);
-        $keluarga = $this->kueriDaftar($filter)->get();
-        CetakDaftar::audit($request, 'keluarga_dicetak', $keluarga->count(), $filter);
+        $nomor = $this->nomorCari($request);
+        $kedaluwarsa = CariNomor::kedaluwarsa($request, 'keluarga');
+        $keluarga = $this->kueriDaftar($filter, $nomor, $kedaluwarsa)->get();
+        CetakDaftar::audit(
+            $request, 'keluarga_dicetak', $keluarga->count(),
+            array_diff_key($filter, ['cari' => true, 'cari_label' => true]),
+        );
 
         $saring = [];
-        if ($filter['q'] !== '') {
+        if ($kedaluwarsa) {
+            $saring[] = CariNomor::PESAN_KEDALUWARSA;
+        } elseif ($nomor !== null) {
+            $saring[] = 'Nomor KK: '.Penduduk::samarkan($nomor);
+        } elseif ($filter['q'] !== '') {
             $saring[] = 'Kata cari: '.$filter['q'];
         }
         foreach ([
@@ -118,37 +203,82 @@ class KeluargaController extends Controller
         ]);
     }
 
-    /** @return array{q: string, dusun_id: string, rw_id: string, rt_id: string} */
+    /**
+     * Filter tampil aman: q hanya kata sebagian; pencarian nomor
+     * KK lengkap tampil sebagai cari_label tersamar plus token.
+     *
+     * @return array<string, string>
+     */
     private function filter(Request $request): array
     {
+        $nomor = $this->nomorCari($request);
+        $token = CariNomor::teks($request->query('cari'));
+
         return [
-            'q' => trim((string) $request->query('q', '')),
-            'dusun_id' => (string) $request->query('dusun_id', ''),
-            'rw_id' => (string) $request->query('rw_id', ''),
-            'rt_id' => (string) $request->query('rt_id', ''),
+            'q' => $nomor !== null
+                ? '' : trim(CariNomor::teks($request->query('q'))),
+            'cari' => $nomor !== null
+                && CariNomor::ambil($request, 'keluarga', $token) !== null
+                ? $token : '',
+            'cari_label' => $nomor !== null
+                ? (Penduduk::samarkan($nomor) ?? '') : '',
+            'dusun_id' => CariNomor::teks($request->query('dusun_id')),
+            'rw_id' => CariNomor::teks($request->query('rw_id')),
+            'rt_id' => CariNomor::teks($request->query('rt_id')),
         ];
     }
 
+    /** Nomor KK lengkap yang dicari, dari token sesi atau tautan lama. */
+    private function nomorCari(Request $request): ?string
+    {
+        $dariToken = CariNomor::ambil(
+            $request, 'keluarga', $request->query('cari'),
+        );
+        if ($dariToken !== null) {
+            return $dariToken;
+        }
+        $q = trim(CariNomor::teks($request->query('q')));
+
+        return CariNomor::nomorLengkap($q) ? $q : null;
+    }
+
     /**
-     * @param  array{q: string, dusun_id: string, rw_id: string, rt_id: string}  $filter
+     * @param  array<string, string>  $filter
+     * @return array<string, string>
+     */
+    private function parameterUrl(array $filter): array
+    {
+        return array_filter(
+            array_diff_key($filter, ['cari_label' => true]),
+            fn (string $nilai): bool => $nilai !== '',
+        );
+    }
+
+    /**
+     * @param  array<string, string>  $filter
      * @return Builder<Keluarga>
      */
-    private function kueriDaftar(array $filter): Builder
-    {
+    private function kueriDaftar(
+        array $filter,
+        ?string $nomor = null,
+        bool $kedaluwarsa = false,
+    ): Builder {
         $query = Keluarga::query()
             ->with(['kepalaKeluarga:id,nama', 'dusun', 'rw', 'rt'])
             ->withCount('anggota');
-        if ($filter['q'] !== '') {
-            // Alamat dan nama kepala boleh sebagian; nomor KK hanya
-            // cocok persis 16 digit agar tidak menjadi oracle tebakan.
+        if ($kedaluwarsa) {
+            // Token tidak dikenal: hasil kosong, bukan semua data.
+            $query->whereRaw('1 = 0');
+        }
+        if ($nomor !== null) {
+            // Nomor KK hanya cocok persis lengkap agar pencarian
+            // tidak menjadi oracle untuk menebak nomor KK.
+            $query->where('nomor_kk', $nomor);
+        } elseif ($filter['q'] !== '') {
             $cari = $filter['q'];
-            $kkPersis = preg_match('/^\d{16}$/', $filter['q']) === 1;
-            $query->where(function (Builder $q) use ($cari, $filter, $kkPersis): void {
+            $query->where(function (Builder $q) use ($cari): void {
                 PolaCari::cocok($q, 'alamat', $cari);
                 $q->orWhereHas('kepalaKeluarga', fn (Builder $k) => PolaCari::cocok($k, 'nama', $cari));
-                if ($kkPersis) {
-                    $q->orWhere('nomor_kk', $filter['q']);
-                }
             });
         }
         foreach (['dusun_id', 'rw_id', 'rt_id'] as $kolom) {
@@ -167,8 +297,21 @@ class KeluargaController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $this->validasi($request->all(), null);
         $anggotaIds = $this->validasiAnggota($request);
+        try {
+            $data = $this->validasi($request->all(), null);
+        } catch (ValidationException $e) {
+            // Galat anggota kosong tampil bersama galat kolom lain,
+            // bukan tertutup galat pertama yang ditemukan.
+            if ($anggotaIds === []) {
+                throw ValidationException::withMessages([
+                    ...$e->errors(),
+                    'anggota_ids' => 'Pilih minimal kepala keluarga sebagai anggota.',
+                ]);
+            }
+            throw $e;
+        }
+        $this->pastikanAdaAnggota($anggotaIds);
         $this->pastikanKepalaAnggota($data['kepala_keluarga_id'], $anggotaIds);
 
         try {
@@ -183,9 +326,11 @@ class KeluargaController extends Controller
                     ...$data, 'kepala_keluarga_id' => null, 'versi' => 1,
                 ]);
                 $this->sinkronAnggota($request->user(), $keluarga, $anggotaIds, $terkunci);
-                if ($data['kepala_keluarga_id'] !== null) {
-                    $keluarga->update(['kepala_keluarga_id' => $data['kepala_keluarga_id']]);
-                }
+                $keluarga->update(['kepala_keluarga_id' => $data['kepala_keluarga_id']]);
+                $this->sinkronHubunganKepala(
+                    $request->user(), $anggotaIds,
+                    $data['kepala_keluarga_id'], $terkunci,
+                );
                 Audit::catat($request->user(), 'keluarga_dibuat', $keluarga, [
                     ...$this->perubahanAudit([], $keluarga->getAttributes()),
                     'anggota_ids' => [[], $anggotaIds],
@@ -263,8 +408,9 @@ class KeluargaController extends Controller
             403,
         );
         $bolehNik = $request->user()->can('penduduk.lihat');
-        $q = trim((string) $request->query('q', ''));
-        $keluargaId = $request->query('keluarga_id');
+        // q dari badan POST agar NIK lengkap tidak masuk URL.
+        $q = trim(CariNomor::teks($request->input('q')));
+        $keluargaId = $request->input('keluarga_id');
         $query = Penduduk::query()->where('status_aktif', 'aktif')
             ->where(function (Builder $sub) use ($keluargaId): void {
                 $sub->whereNull('keluarga_id');
@@ -341,10 +487,24 @@ class KeluargaController extends Controller
                         'versi' => 'Data ini sudah diubah pengguna lain. Muat ulang halaman untuk melihat data terbaru.',
                     ]);
                 }
-                $data = $this->validasi(array_merge(
-                    $terkunci->only(self::KOLOM),
-                    $request->only(self::KOLOM),
-                ), $terkunci);
+                try {
+                    $data = $this->validasi(array_merge(
+                        $terkunci->only(self::KOLOM),
+                        $request->only(self::KOLOM),
+                    ), $terkunci);
+                } catch (ValidationException $e) {
+                    // Galat anggota kosong tampil bersama galat kolom
+                    // lain, sama seperti tambah keluarga.
+                    $anggotaAkhirGalat = $anggotaIds
+                        ?? $terkunci->anggota()->pluck('id')->all();
+                    if ($anggotaAkhirGalat === []) {
+                        throw ValidationException::withMessages([
+                            ...$e->errors(),
+                            'anggota_ids' => 'Pilih minimal kepala keluarga sebagai anggota.',
+                        ]);
+                    }
+                    throw $e;
+                }
 
                 $anggotaSebelum = $terkunci->anggota()->pluck('id')
                     ->map(fn ($id): int => (int) $id)->all();
@@ -361,8 +521,11 @@ class KeluargaController extends Controller
                     ]);
                 }
                 $anggotaAkhir = $anggotaIds ?? $anggotaSebelum;
+                $this->pastikanAdaAnggota($anggotaAkhir);
+                // Kepala lama yang dikeluarkan: galat pada anggota.
+                // Kepala baru orang luar ditolak pastikanKepalaAnggota.
                 if ($anggotaIds !== null
-                    && $data['kepala_keluarga_id'] !== null
+                    && $data['kepala_keluarga_id'] === $terkunci->kepala_keluarga_id
                     && ! in_array($data['kepala_keluarga_id'], $anggotaIds, true)) {
                     throw ValidationException::withMessages([
                         'anggota_ids' => 'Kepala keluarga tidak boleh dikeluarkan dari anggota. Ganti kepala keluarga terlebih dahulu.',
@@ -381,13 +544,11 @@ class KeluargaController extends Controller
                         $keluargaTerkunci, $terkunci->id,
                     );
                 }
-                if ($data['kepala_keluarga_id'] !== null) {
-                    $kepala = $pendudukTerkunci->get($data['kepala_keluarga_id']);
-                    if ($kepala === null || $kepala->status_aktif !== 'aktif') {
-                        throw ValidationException::withMessages([
-                            'kepala_keluarga_id' => 'Kepala keluarga harus anggota aktif keluarga ini.',
-                        ]);
-                    }
+                $kepala = $pendudukTerkunci->get($data['kepala_keluarga_id']);
+                if ($kepala === null || $kepala->status_aktif !== 'aktif') {
+                    throw ValidationException::withMessages([
+                        'kepala_keluarga_id' => 'Kepala keluarga harus anggota aktif keluarga ini.',
+                    ]);
                 }
 
                 $sebelum = $terkunci->getAttributes();
@@ -398,12 +559,20 @@ class KeluargaController extends Controller
                     );
                 }
                 $terkunci->fill($data);
-                if ($terkunci->kepala_keluarga_id !== null) {
-                    // Kepala baru ditunjuk: tanda tanpa kepala selesai.
-                    $terkunci->tanpa_kepala_sejak = null;
-                }
+                // Kepala ditunjuk: tanda tanpa kepala selesai.
+                $terkunci->tanpa_kepala_sejak = null;
                 $terkunci->versi = $terkunci->versi + 1;
                 $terkunci->save();
+                // Kepala lama ikut disinkronkan walau dikeluarkan
+                // dari anggota pada ubahan yang sama.
+                $this->sinkronHubunganKepala(
+                    $request->user(),
+                    array_values(array_unique(array_filter([
+                        ...$anggotaAkhir,
+                        $sebelum['kepala_keluarga_id'] ?? null,
+                    ]))),
+                    $data['kepala_keluarga_id'], $pendudukTerkunci,
+                );
 
                 $perubahan = $this->perubahanAudit($sebelum, $terkunci->getAttributes());
                 if ($anggotaIds !== null && $anggotaSebelum !== $anggotaIds) {
@@ -525,27 +694,36 @@ class KeluargaController extends Controller
      */
     private function validasi(array $masukan, ?Keluarga $abaikan): array
     {
+        // Kepala dan wilayah wajib untuk keluarga baru maupun
+        // ubahan. Data lama yang belum lengkap tidak dikunci:
+        // halaman detail dan Ubah tetap terbuka, kelengkapan
+        // ditegakkan saat simpan. Tanpa constraint DB baru agar
+        // update instalasi lama tidak gagal karena data lama.
         $data = Validator::make($masukan, [
             'nomor_kk' => ['nullable', 'string', 'regex:/^\d{16}$/'],
-            'kepala_keluarga_id' => ['nullable', 'integer',
+            'kepala_keluarga_id' => ['required', 'integer',
                 Rule::exists('penduduk', 'id')->whereNull('deleted_at')
                     ->where('status_aktif', 'aktif')],
             'alamat' => ['required', 'string', 'max:500'],
-            'dusun_id' => ['nullable', 'integer', 'exists:dusun,id'],
-            'rw_id' => ['nullable', 'integer', 'exists:rw,id'],
-            'rt_id' => ['nullable', 'integer', 'exists:rt,id'],
+            'dusun_id' => ['required', 'integer', 'exists:dusun,id'],
+            'rw_id' => ['required', 'integer', 'exists:rw,id'],
+            'rt_id' => ['required', 'integer', 'exists:rt,id'],
             'domisili_luar' => ['nullable', 'boolean'],
         ], [
             'nomor_kk.regex' => 'Nomor KK harus 16 digit angka.',
+            'kepala_keluarga_id.required' => 'Kepala keluarga wajib dipilih dari anggota.',
             'kepala_keluarga_id.exists' => 'Kepala keluarga harus penduduk aktif yang terdaftar.',
             'alamat.required' => 'Alamat wajib diisi.',
+            'dusun_id.required' => 'Dusun wajib dipilih.',
+            'rw_id.required' => 'RW wajib dipilih.',
+            'rt_id.required' => 'RT wajib dipilih.',
         ])->validate();
 
         OpsiWilayah::pastikanHierarki(
-            isset($data['dusun_id']) ? (int) $data['dusun_id'] : null,
-            isset($data['rw_id']) ? (int) $data['rw_id'] : null,
-            isset($data['rt_id']) ? (int) $data['rt_id'] : null,
-            false,
+            (int) $data['dusun_id'],
+            (int) $data['rw_id'],
+            (int) $data['rt_id'],
+            true,
         );
 
         if (($data['nomor_kk'] ?? null) !== null && Keluarga::query()
@@ -562,10 +740,10 @@ class KeluargaController extends Controller
             throw ValidationException::withMessages(['alamat' => 'Alamat wajib diisi.']);
         }
         $data['nomor_kk'] = ($data['nomor_kk'] ?? '') === '' ? null : $data['nomor_kk'];
-        $data['kepala_keluarga_id'] = $data['kepala_keluarga_id'] ?? null;
-        $data['dusun_id'] = $data['dusun_id'] ?? null;
-        $data['rw_id'] = $data['rw_id'] ?? null;
-        $data['rt_id'] = $data['rt_id'] ?? null;
+        $data['kepala_keluarga_id'] = (int) $data['kepala_keluarga_id'];
+        $data['dusun_id'] = (int) $data['dusun_id'];
+        $data['rw_id'] = (int) $data['rw_id'];
+        $data['rt_id'] = (int) $data['rt_id'];
         $data['domisili_luar'] = (bool) ($data['domisili_luar'] ?? false);
 
         return $data;
@@ -592,11 +770,78 @@ class KeluargaController extends Controller
     }
 
     /** @param list<int> $anggotaIds */
-    private function pastikanKepalaAnggota(?int $kepalaId, array $anggotaIds): void
+    private function pastikanAdaAnggota(array $anggotaIds): void
     {
-        if ($kepalaId !== null && ! in_array($kepalaId, $anggotaIds, true)) {
+        if ($anggotaIds === []) {
+            throw ValidationException::withMessages([
+                'anggota_ids' => 'Pilih minimal kepala keluarga sebagai anggota.',
+            ]);
+        }
+    }
+
+    /** @param list<int> $anggotaIds */
+    private function pastikanKepalaAnggota(int $kepalaId, array $anggotaIds): void
+    {
+        if (! in_array($kepalaId, $anggotaIds, true)) {
             throw ValidationException::withMessages([
                 'kepala_keluarga_id' => 'Kepala keluarga harus anggota aktif keluarga ini.',
+            ]);
+        }
+    }
+
+    /**
+     * Sinkronkan hubungan keluarga dengan kepala yang ditunjuk:
+     * kepala menjadi Kepala Keluarga, anggota lain yang masih
+     * berlabel Kepala Keluarga (termasuk kepala lama) turun menjadi
+     * Famili Lain. Memakai baris penduduk yang sudah terkunci;
+     * perubahan tercatat audit dan menaikkan versi penduduk.
+     *
+     * @param  list<int>  $anggotaIds
+     * @param  Collection<int, Penduduk>  $terkunci
+     */
+    private function sinkronHubunganKepala(
+        User $user,
+        array $anggotaIds,
+        int $kepalaId,
+        Collection $terkunci,
+    ): void {
+        // Lookup saja per jenis+kode, sama seperti
+        // ImportPendudukService::turunkanKepala(): kategori yang
+        // dihapus admin tidak dibuat baru dan tombstone-nya tidak
+        // dihapus. Bila kategori tujuan tidak ada, hubungan
+        // penduduk dibiarkan apa adanya.
+        $kategoriKepalaId = Kategori::query()
+            ->where('jenis', 'hubungan_keluarga')
+            ->where('kode', KategoriReferensi::kode('Kepala Keluarga'))
+            ->value('id');
+        $kategoriFamiliId = Kategori::query()
+            ->where('jenis', 'hubungan_keluarga')
+            ->where('kode', KategoriReferensi::kode('Famili Lain'))
+            ->value('id');
+        $kategoriKepalaId = $kategoriKepalaId === null
+            ? null : (int) $kategoriKepalaId;
+        $kategoriFamiliId = $kategoriFamiliId === null
+            ? null : (int) $kategoriFamiliId;
+        foreach ($anggotaIds as $id) {
+            $penduduk = $terkunci->get($id);
+            if ($penduduk === null) {
+                continue;
+            }
+            $target = $id === $kepalaId
+                ? ($kategoriKepalaId ?? $penduduk->hubungan_keluarga_id)
+                : ($kategoriKepalaId !== null
+                    && $penduduk->hubungan_keluarga_id === $kategoriKepalaId
+                    ? ($kategoriFamiliId ?? $penduduk->hubungan_keluarga_id)
+                    : $penduduk->hubungan_keluarga_id);
+            if ($target === $penduduk->hubungan_keluarga_id) {
+                continue;
+            }
+            $lama = $penduduk->hubungan_keluarga_id;
+            $penduduk->hubungan_keluarga_id = $target;
+            $penduduk->versi = $penduduk->versi + 1;
+            $penduduk->save();
+            Audit::catat($user, 'penduduk_diubah', $penduduk, [
+                'hubungan_keluarga_id' => [$lama, $target],
             ]);
         }
     }
@@ -734,6 +979,7 @@ class KeluargaController extends Controller
             $penduduk->versi = $penduduk->versi + 1;
             $penduduk->save();
             Audit::catat($user, 'penduduk_pindah_keluarga', $penduduk, [
+                'nama' => [$penduduk->nama, $penduduk->nama],
                 'keluarga_id' => [$keluarga->id, null],
             ]);
         }
@@ -744,6 +990,7 @@ class KeluargaController extends Controller
             $penduduk->versi = $penduduk->versi + 1;
             $penduduk->save();
             Audit::catat($user, 'penduduk_pindah_keluarga', $penduduk, [
+                'nama' => [$penduduk->nama, $penduduk->nama],
                 'keluarga_id' => [$keluargaLama, $keluarga->id],
             ]);
         }

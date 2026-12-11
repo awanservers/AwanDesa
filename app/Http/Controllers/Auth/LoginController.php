@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Services\TurnstileService;
 use App\Support\AlamatPanelLama;
+use App\Support\CariNomor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -69,6 +70,9 @@ class LoginController extends Controller
         }
 
         $request->session()->regenerate();
+        // Token pencarian nomor dari sesi sebelum login tidak
+        // diteruskan ke sesi akun yang baru masuk.
+        CariNomor::lupakan($request);
 
         // Tujuan semula dipertahankan; sesi dari sebelum panel pindah
         // ke /admin bisa menyimpan alamat lama (termasuk akar), yang

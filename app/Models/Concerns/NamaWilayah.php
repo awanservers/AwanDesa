@@ -15,6 +15,16 @@ trait NamaWilayah
     {
         static::saving(function (Model $model): void {
             $nama = trim((string) $model->getAttribute('nama'));
+            // Nomor RT/RW murni selalu tiga digit ("1" menjadi
+            // "001") agar unik database dan tampilan konsisten,
+            // dari jalur mana pun barisnya dibuat.
+            if (in_array($model->getTable(), ['rw', 'rt'], true)
+                && preg_match('/^\d+$/', $nama) === 1) {
+                $tanpaNol = ltrim($nama, '0');
+                $nama = str_pad(
+                    $tanpaNol === '' ? '0' : $tanpaNol,
+                    3, '0', STR_PAD_LEFT);
+            }
             $model->setAttribute('nama', $nama);
             $model->setAttribute('nama_normalisasi', mb_strtolower($nama));
         });

@@ -35,6 +35,20 @@ class NamaWilayah
             }
         }
 
+        // Nomor murni dikanoniskan tiga digit: "1", "01", dan
+        // "001" adalah wilayah yang sama dan tampil sama.
+        if (preg_match('/^\d+$/', $hasil) === 1) {
+            $hasil = str_pad(
+                ltrim($hasil, '0') === '' ? '0' : ltrim($hasil, '0'),
+                3, '0', STR_PAD_LEFT);
+        }
+
         return $hasil;
+    }
+
+    /** Bentuk kanonis nama tersimpan lama untuk perbandingan. */
+    public static function kanonis(string $jenis, string $nama): string
+    {
+        return mb_strtolower(self::normalisasi($jenis, $nama));
     }
 }

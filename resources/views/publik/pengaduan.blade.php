@@ -192,7 +192,7 @@
                 <div class="isian">
                     <label for="isi">Isi pengaduan <span class="wajib" aria-hidden="true">*</span></label>
                     <p class="petunjuk" id="petunjuk-isi">
-                        Jelaskan kejadiannya dan lokasinya agar petugas mudah menindaklanjuti.
+                        Jelaskan kejadiannya dan lokasinya agar petugas mudah menindaklanjuti. Tulis sebagai teks biasa; tanda atau kode yang Anda tulis tampil sebagai teks dan tidak dijalankan.
                     </p>
                     <textarea id="isi" name="isi" required maxlength="5000"
                         aria-describedby="petunjuk-isi{{ $errors->has('isi') ? ' galat-isi' : '' }}"
@@ -267,10 +267,54 @@
     <script>
         // Cegah kirim ganda saat koneksi lambat; tanpa skrip ini
         // form tetap jalan dan batas server tetap berlaku.
+        // Isian penting (kategori, judul, isi) disimpan sebagai draf
+        // sesi peramban ini saja, paling lama 30 menit: bila kiriman
+        // terhalang di luar aplikasi (mis. halaman galat hosting) dan
+        // warga kembali ke form, isiannya pulih dan tidak perlu
+        // mengetik ulang. Nama dan nomor HP tidak ikut disimpan
+        // (mudah diisi ulang, tidak perlu tertinggal di peramban
+        // bersama), foto juga tidak. Draf kedaluwarsa atau format
+        // lama dibersihkan; draf juga dibersihkan setelah pengaduan
+        // berhasil terkirim.
         (function () {
             var form = document.getElementById('form-pengaduan');
             var tombol = document.getElementById('tombol-kirim');
             if (!form || !tombol) return;
+            var kunci = 'draf-pengaduan';
+            var kolom = ['kategori', 'judul', 'isi'];
+            var masaDraf = 30 * 60 * 1000;
+            @if (session('sukses'))
+                try { sessionStorage.removeItem(kunci); } catch (e) {}
+            @else
+                try {
+                    var draf = JSON.parse(sessionStorage.getItem(kunci) || 'null');
+                    if (draf && typeof draf.kedaluwarsa === 'number'
+                        && draf.kedaluwarsa > Date.now()) {
+                        kolom.forEach(function (nama) {
+                            var el = form.elements[nama];
+                            // Isian lama dari server (galat validasi)
+                            // menang atas draf sesi.
+                            if (el && !el.value && typeof draf[nama] === 'string') {
+                                el.value = draf[nama];
+                            }
+                        });
+                    } else if (draf) {
+                        // Kedaluwarsa atau format lama (mungkin memuat
+                        // nama/HP): bersihkan, jangan dipulihkan.
+                        sessionStorage.removeItem(kunci);
+                    }
+                } catch (e) {}
+                form.addEventListener('input', function () {
+                    try {
+                        var isi = { kedaluwarsa: Date.now() + masaDraf };
+                        kolom.forEach(function (nama) {
+                            var el = form.elements[nama];
+                            if (el) isi[nama] = el.value;
+                        });
+                        sessionStorage.setItem(kunci, JSON.stringify(isi));
+                    } catch (e) {}
+                });
+            @endif
             form.addEventListener('submit', function () {
                 tombol.disabled = true;
                 tombol.textContent = 'Mengirim...';
