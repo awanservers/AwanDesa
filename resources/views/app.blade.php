@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
 
         {{-- Tetapkan tema sebelum halaman digambar agar tidak berkedip:
              preferensi akun bila login, lalu penyimpanan browser,
-             lalu dark sebagai default. --}}
+             lalu light sebagai default. --}}
         <script>
             (function () {
                 var temaAkun = @json(auth()->user()?->tema);
@@ -22,7 +22,7 @@
                     }
                 }
                 if (tema !== 'light' && tema !== 'dark') {
-                    tema = 'dark';
+                    tema = 'light';
                 }
                 document.documentElement.classList.toggle('dark', tema === 'dark');
                 document.documentElement.style.colorScheme = tema;
