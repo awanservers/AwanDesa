@@ -91,10 +91,14 @@ class JenisSuratKatalogTest extends TestCase
                     );
                     // Field yang dirujuk redaksi harus wajib, agar
                     // surat tidak tercetak dengan lubang kosong.
-                    $this->assertTrue(
-                        $kunciField[$kunci]['wajib'],
-                        "{$jenis->kunci_baku}: field {$kunci} dirujuk redaksi tetapi tidak wajib",
-                    );
+                    // Kecuali penghasilan SKTM dan jumlah pengikut
+                    // pindah: opsional, barisnya hilang bila kosong.
+                    if (! in_array($kunci, ['penghasilan_per_bulan', 'jumlah_pengikut'], true)) {
+                        $this->assertTrue(
+                            $kunciField[$kunci]['wajib'],
+                            "{$jenis->kunci_baku}: field {$kunci} dirujuk redaksi tetapi tidak wajib",
+                        );
+                    }
                 } else {
                     $this->assertContains(
                         $placeholder,

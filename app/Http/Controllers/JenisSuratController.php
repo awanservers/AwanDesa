@@ -376,9 +376,12 @@ class JenisSuratController extends Controller
         }
 
         // Field yang dirujuk redaksi selalu wajib, agar surat tidak
-        // tercetak dengan lubang kosong.
+        // tercetak dengan lubang kosong. Kecuali penghasilan SKTM
+        // dan jumlah pengikut pindah: keduanya opsional dan
+        // barisnya dihapus saat render bila kosong.
         foreach ($field as $definisi) {
             if (! $definisi['wajib']
+                && ! in_array($definisi['kunci'], ['penghasilan_per_bulan', 'jumlah_pengikut'], true)
                 && preg_match('/\{\{[ \t]*isian_'.$definisi['kunci'].'[ \t]*\}\}/', $template)) {
                 throw ValidationException::withMessages([
                     'field_tambahan' => "Field {$definisi['label']} dipakai di redaksi, jadi wajib diisi. Centang wajib pada field tersebut atau hapus placeholder-nya dari redaksi.",

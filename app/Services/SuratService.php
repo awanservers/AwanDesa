@@ -1011,11 +1011,26 @@ class SuratService
                 .'{{isian_jumlah_pengikut}} orang',
         ] as $kunci => $baris) {
             $nilai = trim($isianTambahan[$kunci] ?? '');
-            if ($nilai !== ''
-                && preg_match(
-                    '/\{\{[ \t]*isian_'.$kunci.'[ \t]*\}\}/',
+            $polaIsi = '\{\{[ \t]*isian_'.$kunci.'[ \t]*\}\}';
+            $pola = '/'.$polaIsi.'/';
+            if ($nilai === '') {
+                // Field opsional kosong: baris berlabelnya hilang
+                // bersih, bukan tercetak sebagai lubang kosong.
+                // Placeholder di tengah kalimat buatan desa hanya
+                // tokennya yang dibuang agar kalimat utuh.
+                $template = preg_replace_callback(
+                    '/^[^\n]*'.$polaIsi.'[^\n]*$/m',
+                    fn (array $m): string => preg_match(
+                        '/^\s*(?:Penghasilan per bulan|Jumlah pengikut)\b[^.]*$/',
+                        $m[0],
+                    ) === 1 ? '' : (preg_replace($pola, '', $m[0]) ?? $m[0]),
                     $template,
-                ) !== 1) {
+                ) ?? $template;
+                $template = preg_replace("/\n{3,}/", "\n\n", $template)
+                    ?? $template;
+            } elseif (preg_match($pola, $template) !== 1) {
+                // Template lama/buatan desa tanpa placeholder tetap
+                // mencetak nilai yang diisi, sekali.
                 $template = RenderSurat::sisipkanParagrafSebelumPenutup(
                     $template,
                     $baris,

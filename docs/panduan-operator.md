@@ -608,7 +608,10 @@ dan katalog izin).
    surat baku lama yang belum lengkap dilengkapi otomatis (redaksi
    buatan desa tidak ditimpa), keluarga lama yang belum lengkap
    tetap dapat dibuka untuk dilengkapi, dan nomor surat lama yang
-   terlanjur dobel tetap utuh sebagai arsip.
+   terlanjur dobel tetap utuh sebagai arsip. Pada update ke versi
+   0.8.3, baris penghasilan SKTM dan jumlah pengikut surat pindah
+   tampil di redaksi template; keduanya tetap boleh dikosongkan
+   dan barisnya tidak tercetak bila kosong.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan

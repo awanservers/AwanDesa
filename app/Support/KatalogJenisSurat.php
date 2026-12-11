@@ -30,10 +30,11 @@ use Illuminate\Support\Facades\Schema;
  * pembuka_penandatangan (jabatan penandatangan + wilayah, mengikuti
  * Kepala Desa/a.n./Plt.), kecamatan, kabupaten, tanggal_surat,
  * nomor_surat, nama_kepala_desa) ditambah {{isian_<kunci>}} untuk
- * field tambahan jenis itu. Field yang dirujuk redaksi selalu wajib,
- * agar surat tidak tercetak dengan lubang kosong. Dua field tidak
- * wajib (penghasilan_per_bulan SKTM, jumlah_pengikut pindah) tidak
- * dirujuk redaksi; SuratService mencetaknya hanya bila diisi.
+ * field tambahan jenis itu. Semua field baku dirujuk redaksi agar
+ * operator melihatnya di template. Dua field tidak wajib
+ * (penghasilan_per_bulan SKTM, jumlah_pengikut pindah) tetap tidak
+ * wajib: SuratService menghapus barisnya bersih bila kosong dan
+ * mencetaknya sekali bila diisi.
  */
 class KatalogJenisSurat
 {
@@ -69,10 +70,17 @@ class KatalogJenisSurat
                 'field_tambahan' => [
                     ['kunci' => 'penghasilan_per_bulan', 'label' => 'Penghasilan per bulan (Rp)', 'tipe' => 'angka', 'wajib' => false],
                 ],
-                'template_redaksi' => self::redaksi(
-                    'adalah benar penduduk Desa {{nama_desa}} yang termasuk '
-                    .'keluarga tidak mampu atau kurang mampu secara ekonomi.',
-                ),
+                'template_redaksi' => implode("\n\n", [
+                    self::pembuka(),
+                    self::blokIdentitas(),
+                    'Yang bersangkutan adalah benar penduduk Desa '
+                    .'{{nama_desa}} yang termasuk keluarga tidak mampu '
+                    .'atau kurang mampu secara ekonomi.',
+                    'Penghasilan per bulan: '
+                    .'Rp{{isian_penghasilan_per_bulan}}',
+                    self::keperluan(),
+                    self::penutup(),
+                ]),
             ],
             [
                 'kunci_baku' => 'usaha',
@@ -165,6 +173,7 @@ class KatalogJenisSurat
                     .'{{isian_alasan_pindah}}. Surat pengantar ini dibuat '
                     .'sebagai pengantar pengurusan pindah domisili (SKPWNI) '
                     .'ke daerah tujuan.',
+                    'Jumlah pengikut: {{isian_jumlah_pengikut}} orang',
                     self::keperluan(),
                     'Demikian surat pengantar ini dibuat dengan sebenarnya '
                     .'untuk dipergunakan sebagaimana mestinya.',
@@ -282,6 +291,24 @@ class KatalogJenisSurat
             $definisi['template_redaksi'],
         )];
 
+        // Versi v0.8.2: pembuka sudah baru, tetapi baris field
+        // tidak wajib (penghasilan SKTM, jumlah pengikut pindah)
+        // belum ada di redaksi.
+        $tanpaOpsional = preg_replace(
+            '/^[^\n]*\{\{[ \t]*isian_(?:penghasilan_per_bulan|jumlah_pengikut)[ \t]*\}\}[^\n]*\n\n/m',
+            '',
+            $definisi['template_redaksi'],
+        );
+        if ($tanpaOpsional !== null
+            && $tanpaOpsional !== $definisi['template_redaksi']) {
+            $versi[] = $tanpaOpsional;
+            $versi[] = str_replace(
+                self::pembuka(),
+                self::pembukaLama(),
+                $tanpaOpsional,
+            );
+        }
+
         if ($definisi['kunci_baku'] === 'kelahiran') {
             $versi[] = implode("\n\n", [
                 self::pembukaLama(),
@@ -338,12 +365,11 @@ class KatalogJenisSurat
      * - Redaksi buatan desa tidak ditimpa: pembuka literal Kepala
      *   Desa (termasuk varian tanpa koma antarwilayah) diganti
      *   placeholder pembuka_penandatangan agar a.n./Plt. benar,
-     *   dan placeholder field baku wajib yang belum ada (dan
+     *   dan placeholder semua field baku yang belum ada (dan
      *   penanda hari kelahiran/kematian) disisipkan sebagai baris
-     *   berlabel sebelum paragraf keperluan/penutup. Field baku
-     *   tidak wajib (penghasilan SKTM, jumlah pengikut pindah)
-     *   tidak disisipkan ke redaksi; SuratService mencetaknya
-     *   saat render hanya bila diisi.
+     *   berlabel sebelum paragraf keperluan/penutup, termasuk
+     *   field tidak wajib penghasilan SKTM dan jumlah pengikut
+     *   pindah agar operator melihatnya di template.
      *
      * Idempoten: sinkronisasi berikutnya tidak mengubah apa pun.
      *
@@ -388,10 +414,15 @@ class KatalogJenisSurat
                 $baris[] = $hari[1].': {{'.$hari[0].'}}';
             }
             foreach ($definisi['field_tambahan'] as $baku) {
-                if ($baku['wajib']
-                    && ! self::placeholderAda($redaksi, 'isian_'.$baku['kunci'])) {
-                    $label = $field[$indeks[$baku['kunci']]]['label'];
-                    $baris[] = $label.': {{isian_'.$baku['kunci'].'}}';
+                if (! self::placeholderAda($redaksi, 'isian_'.$baku['kunci'])) {
+                    $baris[] = match ($baku['kunci']) {
+                        'penghasilan_per_bulan' => 'Penghasilan per bulan: '
+                            .'Rp{{isian_penghasilan_per_bulan}}',
+                        'jumlah_pengikut' => 'Jumlah pengikut: '
+                            .'{{isian_jumlah_pengikut}} orang',
+                        default => $field[$indeks[$baku['kunci']]]['label']
+                            .': {{isian_'.$baku['kunci'].'}}',
+                    };
                 }
             }
             if ($baris !== []) {
@@ -404,7 +435,10 @@ class KatalogJenisSurat
 
         foreach ($definisi['field_tambahan'] as $baku) {
             $i = $indeks[$baku['kunci']];
+            // Dua field opsional tetap tidak wajib walau dirujuk
+            // redaksi; barisnya dihapus saat render bila kosong.
             if (! $field[$i]['wajib']
+                && ! in_array($baku['kunci'], ['penghasilan_per_bulan', 'jumlah_pengikut'], true)
                 && self::placeholderAda($redaksi, 'isian_'.$baku['kunci'])) {
                 $field[$i]['wajib'] = true;
             }
