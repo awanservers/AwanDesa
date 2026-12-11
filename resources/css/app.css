@@ -292,14 +292,18 @@
 
 /*
  * Isi surat di kertas (cetak, arsip, pratinjau): paragraf rata
- * kiri-kanan dengan jarak antar-paragraf konsisten, blok identitas
- * warga berupa tabel label:nilai agar titik dua sejajar satu kolom
- * (dihasilkan RenderSurat::rapikanUntukTampil, termasuk snapshot
- * lama). Tabel tidak memakai garis/bingkai: surat resmi polos.
+ * kiri alami, bukan rata kanan-kiri, agar jarak kata normal dan
+ * tidak renggang/miring terlihat. Blok identitas warga berupa
+ * tabel label:nilai lebar tetap agar label, titik dua, nilai, dan
+ * kelanjutan baris alamat sejajar satu kolom nilai (dihasilkan
+ * RenderSurat::rapikanUntukTampil, termasuk snapshot lama).
+ * Tabel tidak memakai garis/bingkai: surat resmi polos.
  */
 .isi-surat > p {
     margin-bottom: 0.75rem;
-    text-align: justify;
+    text-align: left;
+    word-spacing: normal;
+    hyphens: none;
 }
 
 .isi-surat > p:last-child,
@@ -308,9 +312,12 @@
 }
 
 .isi-surat > table.tabel-identitas {
+    width: 100%;
     margin-bottom: 0.75rem;
     border-collapse: collapse;
+    table-layout: fixed;
     text-align: left;
+    word-spacing: normal;
 }
 
 /* Baris pengantar tepat di atas tabel ("...berikut:") rapat ke tabel. */
@@ -325,14 +332,21 @@
 }
 
 .isi-surat .tabel-identitas th {
+    width: 11.5rem;
     font-weight: 400;
     text-align: left;
     white-space: nowrap;
 }
 
 .isi-surat .tabel-identitas td:first-of-type {
+    width: 1.25rem;
     padding-right: 0.5rem;
     padding-left: 0.5rem;
+}
+
+.isi-surat .tabel-identitas td:last-of-type {
+    overflow-wrap: break-word;
+    word-break: normal;
 }
 
 /*
