@@ -243,7 +243,7 @@ export default function Index() {
                                 className="size-4"
                                 aria-hidden="true"
                             />
-                            Cetak Laporan
+                            Cetak
                         </Link>
                     )}
                     {izin.lihat && (

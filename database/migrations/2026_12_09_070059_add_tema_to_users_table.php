@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table): void {
-            $table->string('tema', 10)->default('dark');
+            $table->string('tema', 10)->default('light');
         });
     }
 

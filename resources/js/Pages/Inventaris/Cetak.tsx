@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeftIcon, PrinterIcon } from 'lucide-react';
+import { ArrowLeftIcon, CircleHelpIcon, PrinterIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import KopSurat, { type Kop } from '@/Components/KopSurat';
@@ -79,6 +79,7 @@ export default function Cetak() {
     const { kop, aset, total, saring, tanggal_label, penandatangan } =
         usePage<PropsBersama & CetakProps>().props;
     const [kertas, setKertas] = useState<Kertas>(kertasTersimpan);
+    const [bantuan, setBantuan] = useState(false);
 
     function pilihKertas(pilihan: Kertas) {
         setKertas(pilihan);
@@ -91,7 +92,7 @@ export default function Cetak() {
 
     return (
         <div className="min-h-screen bg-background text-foreground print:min-h-0 print:bg-white">
-            <Head title="Cetak Laporan Inventaris Aset Desa" />
+            <Head title="Cetak inventaris" />
             {/* print-color-adjust: exact memaksa garis ganda kop
                 dan latar kepala tabel tetap tercetak pada setelan
                 Chrome bawaan tanpa background graphics. */}
@@ -110,29 +111,39 @@ export default function Cetak() {
     tr { break-inside: avoid; }
 }`}</style>
 
-            <div className="mx-auto w-full max-w-[297mm] px-4 pt-5 pb-4 print:hidden">
-                <div className="flex flex-wrap items-center gap-3">
-                    <Button type="button" variant="outline" asChild>
-                        <Link href="/admin/inventaris">
+            {/* Bar alat ringkas lengket, pola yang sama dengan
+                cetak daftar dan cetak surat: kembali, judul,
+                kertas, cetak. Petunjuk orientasi dan header/footer
+                cukup di ikon bantuan. */}
+            <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur print:hidden">
+                <div className="mx-auto flex w-full max-w-[297mm] flex-wrap items-center gap-2 px-4 py-2.5 sm:flex-nowrap sm:gap-3">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        asChild
+                    >
+                        <Link
+                            href="/admin/inventaris"
+                            aria-label="Kembali ke daftar aset"
+                        >
                             <ArrowLeftIcon aria-hidden="true" />
-                            Kembali ke daftar aset
+                            <span className="hidden sm:inline">Kembali</span>
                         </Link>
                     </Button>
                     <div className="min-w-0 flex-1">
-                        <h1 className="text-lg font-bold tracking-tight">
-                            Cetak laporan inventaris
+                        <h1 className="truncate text-base font-bold tracking-tight">
+                            Cetak inventaris
                         </h1>
-                        <p className="text-sm text-muted-foreground tabular-nums">
+                        <p className="truncate text-xs text-muted-foreground tabular-nums">
                             {`${total.jumlah_aset} aset aktif · ${total.total_unit} unit · ${formatRupiah(total.total_nilai)}${saring.length > 0 ? ` · ${saring.join(' · ')}` : ' · semua aset aktif'}`}
                         </p>
                     </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center gap-3">
                     <div
                         role="radiogroup"
                         aria-label="Ukuran kertas"
-                        className="flex overflow-hidden rounded-lg border border-border"
+                        className="flex shrink-0 overflow-hidden rounded-lg border border-border"
                     >
                         {(['A4', 'F4'] as Kertas[]).map((pilihan) => (
                             <button
@@ -142,33 +153,56 @@ export default function Cetak() {
                                 aria-checked={kertas === pilihan}
                                 onClick={() => pilihKertas(pilihan)}
                                 className={cn(
-                                    'min-h-11 px-5 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
+                                    'min-h-9 px-3.5 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
                                     kertas === pilihan
                                         ? 'bg-primary text-primary-foreground'
                                         : 'bg-card hover:bg-accent hover:text-accent-foreground',
                                 )}
                             >
-                                {pilihan} mendatar
+                                {pilihan}
                             </button>
                         ))}
                     </div>
-                    <Button type="button" onClick={() => window.print()}>
+                    <Button
+                        type="button"
+                        size="sm"
+                        className="shrink-0 whitespace-nowrap"
+                        onClick={() => window.print()}
+                    >
                         <PrinterIcon aria-hidden="true" />
-                        Cetak / Simpan PDF
+                        <span className="sm:hidden">Cetak</span>
+                        <span className="hidden sm:inline">
+                            Cetak / Simpan PDF
+                        </span>
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        aria-label="Bantuan cetak"
+                        aria-expanded={bantuan}
+                        title="Bantuan cetak"
+                        onClick={() => setBantuan((b) => !b)}
+                    >
+                        <CircleHelpIcon aria-hidden="true" />
                     </Button>
                 </div>
 
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    {`Pada dialog cetak, pilih ukuran kertas ${kertas} dan `}
-                    orientasi mendatar (landscape) yang sama dengan
-                    pilihan di sini, lalu matikan &ldquo;Header dan
-                    footer&rdquo; agar alamat halaman tidak ikut
-                    tercetak. Menyimpan PDF memakai dialog yang sama.
-                    Petunjuk ini hanya tampil di layar.
-                </p>
+                {bantuan && (
+                    <div className="mx-auto w-full max-w-[297mm] px-4 pb-3">
+                        <p className="rounded-lg border border-border bg-card p-3 text-sm leading-relaxed">
+                            Pada dialog cetak, pilih kertas {kertas} dan
+                            orientasi mendatar (landscape), lalu matikan
+                            &ldquo;Header dan footer&rdquo;. Simpan PDF
+                            memakai dialog yang sama. Petunjuk ini tidak
+                            ikut tercetak.
+                        </p>
+                    </div>
+                )}
             </div>
 
-            <main className="px-4 pb-10 print:p-0">
+            <main className="px-4 pt-4 pb-10 print:p-0">
                 {/* Kertas selalu terang, seperti hasil cetak. */}
                 <article
                     aria-label="Lembar laporan inventaris aset desa"

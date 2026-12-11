@@ -367,7 +367,7 @@ Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak
   memang keliru, berizin hapus (admin), dan tercatat di audit
   log.
 - **Ekspor CSV** mengunduh daftar sesuai saring yang sedang
-  aktif, dan **Cetak Laporan** mencetak laporan aset aktif
+  aktif, dan **Cetak** mencetak laporan aset aktif
   sesuai saring dengan kop desa, total nilai, dan ruang tanda
   tangan (PDF lewat dialog cetak browser). Keduanya tercatat di
   audit log.

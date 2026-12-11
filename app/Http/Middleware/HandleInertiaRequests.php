@@ -52,7 +52,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'username' => $user->username,
                     'email' => $user->email,
-                    'tema' => $user->tema ?? 'dark',
+                    'tema' => $user->tema ?? 'light',
                     'peran' => $user->peran(),
                     'izin' => $user->izinEfektif(),
                 ],

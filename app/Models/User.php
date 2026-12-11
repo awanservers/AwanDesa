@@ -34,7 +34,7 @@ class User extends Authenticatable
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'tema' => 'dark',
+        'tema' => 'light',
         'aktif' => true,
     ];
 

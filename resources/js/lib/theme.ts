@@ -11,16 +11,16 @@ const KUNCI_PENYIMPANAN = 'awandesa-tema';
 /*
  * Satu sumber kebenaran tema untuk seluruh aplikasi. Nilai awal dibaca
  * dari kelas html yang sudah ditetapkan skrip inline di app.blade.php
- * (preferensi akun bila login, lalu localStorage, lalu dark), sehingga
+ * (preferensi akun bila login, lalu localStorage, lalu light), sehingga
  * tidak ada kedipan tema salah saat halaman dimuat.
  */
-let temaSaatIni: Tema = 'dark';
+let temaSaatIni: Tema = 'light';
 let sudahDiinisialisasi = false;
 const pendengar = new Set<() => void>();
 
 function temaDariDokumen(): Tema {
     if (typeof document === 'undefined') {
-        return 'dark';
+        return 'light';
     }
     return document.documentElement.classList.contains('dark')
         ? 'dark'
@@ -79,7 +79,7 @@ export function useTheme(): HasilUseTheme {
     const tema = useSyncExternalStore(
         berlangganan,
         ambilSnapshot,
-        (): Tema => 'dark',
+        (): Tema => 'light',
     );
 
     /*
