@@ -149,6 +149,37 @@ class UpdateTest extends TestCase
         $this->assertDatabaseHas('audit_log', ['aksi' => 'update.terpasang']);
     }
 
+    public function test_update_menyegarkan_manifest_paket_basi(): void
+    {
+        // Instalasi lama punya bootstrap/cache/packages.php tanpa
+        // provider paket baru (Sanctum/Dompdf); Laravel tidak
+        // membangun ulang manifest yang sudah ada, jadi update
+        // wajib menghapusnya agar provider baru terdaftar.
+        File::ensureDirectoryExists("{$this->akar}/aplikasi/bootstrap/cache");
+        File::put(
+            "{$this->akar}/aplikasi/bootstrap/cache/packages.php",
+            "<?php return []; // manifest lama tanpa sanctum\n"
+        );
+        File::put(
+            "{$this->akar}/aplikasi/bootstrap/cache/services.php",
+            "<?php return [];\n"
+        );
+        $admin = User::factory()->admin()->create();
+        $pengaman = $this->buatPengaman();
+
+        $this->actingAs($admin)->post('/admin/pengaturan/update', [
+            'paket' => $this->paket(['app/Contoh.php' => "<?php // baru\n"]),
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertFileDoesNotExist(
+            "{$this->akar}/aplikasi/bootstrap/cache/packages.php"
+        );
+        $this->assertFileDoesNotExist(
+            "{$this->akar}/aplikasi/bootstrap/cache/services.php"
+        );
+    }
+
     public function test_update_tidak_menyentuh_foto_dan_data_konten(): void
     {
         // Foto konten publik dan baris artikelnya adalah data desa,
@@ -205,7 +236,7 @@ class UpdateTest extends TestCase
             ])->assertSessionHasErrors('paket');
         }
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/.env");
-        $this->assertSame('0.8.4', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.9.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_migrasi_gagal_mengembalikan_berkas_dan_menunjuk_backup(): void
@@ -228,7 +259,7 @@ class UpdateTest extends TestCase
         $this->assertStringContainsString($pengaman, $pesan);
         $this->assertStringContainsString('lama', File::get("{$this->akar}/aplikasi/app/Contoh.php"));
         $this->assertFileDoesNotExist("{$this->akar}/aplikasi/app/Baru.php");
-        $this->assertSame('0.8.4', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.9.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_tanda_tangan_wajib_bila_kunci_publik_dikonfigurasi(): void
@@ -263,7 +294,7 @@ class UpdateTest extends TestCase
 ']),
             'backup_pengaman' => $pengaman,
         ])->assertSessionHasErrors('paket');
-        $this->assertSame('0.8.4', PengaturanDesa::current()->versi_terpasang);
+        $this->assertSame('0.9.0', PengaturanDesa::current()->versi_terpasang);
     }
 
     public function test_paket_update_kosong_ditolak(): void

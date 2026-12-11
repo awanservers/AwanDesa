@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pengaturan;
 
 use App\Http\Controllers\Controller;
+use App\Models\TokenApi;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\KatalogIzin;
@@ -44,8 +45,37 @@ class AkunController extends Controller
             ])
             ->all();
 
+        // Tab Aplikasi HP (kontrak API Android §2.1–2.2): QR
+        // hubungkan aplikasi hanya berisi URL dasar desa, dan
+        // daftar perangkat terhubung semua akun untuk dicabut
+        // admin bila HP hilang. Nilai token tidak pernah dikirim.
+        $perangkatTerhubung = TokenApi::query()
+            ->with('tokenable:id,name,username')
+            ->orderByDesc('last_used_at')
+            ->orderByDesc('created_at')
+            ->get()
+            ->filter(fn (TokenApi $token): bool => $token->tokenable instanceof User)
+            ->map(fn (TokenApi $token): array => [
+                'id' => $token->id,
+                'nama_perangkat' => $token->name,
+                'akun' => $token->tokenable->name,
+                'username' => $token->tokenable->username,
+                'dibuat_pada' => $token->created_at
+                    ->copy()->setTimezone('Asia/Jakarta')->toIso8601String(),
+                'terakhir_dipakai_pada' => $token->last_used_at === null
+                    ? null
+                    : $token->last_used_at
+                        ->copy()->setTimezone('Asia/Jakarta')->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Pengaturan/Akun', [
-            'tab' => $request->query('tab') === 'peran' ? 'peran' : 'daftar',
+            'tab' => in_array($request->query('tab'), ['peran', 'aplikasi'], true)
+                ? $request->query('tab')
+                : 'daftar',
+            'url_dasar' => rtrim(url('/'), '/'),
+            'perangkat_terhubung' => $perangkatTerhubung,
             'akun' => $akun,
             'katalog' => KatalogIzin::terkelompok(),
             'paket' => KatalogIzin::paket(),
@@ -167,6 +197,31 @@ class AkunController extends Controller
 
         return redirect()->route('pengaturan.akun.index')
             ->with('status', "Akun {$user->username} berhasil diperbarui.");
+    }
+
+    /**
+     * Cabut satu token aplikasi HP milik akun mana pun
+     * (kontrak §2.2): HP hilang bisa diputus admin tanpa
+     * mengganti sandi akunnya. Tercatat di log aktivitas;
+     * nilai token tidak ikut tercatat.
+     */
+    public function cabutToken(Request $request, int $token): RedirectResponse
+    {
+        $tokenApi = TokenApi::query()->with('tokenable')->findOrFail($token);
+        $pemilik = $tokenApi->tokenable;
+        abort_unless($pemilik instanceof User, 404);
+
+        $namaPerangkat = $tokenApi->name;
+        $tokenApi->delete();
+
+        Audit::catat($request->user(), 'akun_token_dicabut', $pemilik, [
+            'perangkat' => [$namaPerangkat, null],
+            'username' => [$pemilik->username, null],
+        ]);
+
+        return redirect()
+            ->route('pengaturan.akun.index', ['tab' => 'aplikasi'])
+            ->with('status', "Perangkat {$namaPerangkat} milik {$pemilik->name} berhasil diputus.");
     }
 
     /**

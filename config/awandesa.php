@@ -13,7 +13,20 @@ return [
     ),
 
     /* Versi aplikasi yang dicatat saat instalasi selesai. */
-    'versi' => env('AWANDESA_VERSI', '0.8.4'),
+    'versi' => env('AWANDESA_VERSI', '0.9.0'),
+
+    /*
+     * API aplikasi Android (docs/kontrak-api-android.md). Versi API
+     * terkunci di path /api/v1; versi_app_minimum adalah APK
+     * tertua yang masih dilayani server ini (app lebih tua
+     * mendapat 426 versi_app_usang, kontrak §9).
+     */
+    'api_versi' => 'v1',
+    'api_versi_app_minimum' => env('AWANDESA_API_VERSI_APP_MINIMUM', '0.1.0'),
+
+    // Jendela konfirmasi kata sandi aksi sensitif di app
+    // (usulan kontrak §2.3: 15 menit, panel 3 jam).
+    'api_konfirmasi_sandi_menit' => (int) env('AWANDESA_API_KONFIRMASI_SANDI_MENIT', 15),
 
     /*
      * Opt-in rentang proxy privat tambahan di luar bawaan sempit

@@ -140,6 +140,9 @@ class UpdateService
         File::ensureDirectoryExists($staging);
         File::ensureDirectoryExists($rollback);
 
+        // Paket besar (vendor) di shared hosting bisa melewati
+        // batas waktu bawaan; minta tanpa batas bila diizinkan.
+        @set_time_limit(0);
         $diganti = [];
         $baru = [];
         try {
@@ -157,7 +160,14 @@ class UpdateService
                 $zip->close();
             }
 
-            foreach (array_keys($paket['berkas']) as $path) {
+            // Vendor dipasang lebih dulu: kode app baru boleh
+            // merujuk paket baru (Sanctum/Dompdf) sejak boot
+            // pertama, jadi vendor-nya harus sudah ada sebelum
+            // app/config/routes diganti.
+            $urutan = array_keys($paket['berkas']);
+            usort($urutan, fn (string $a, string $b): int => (str_starts_with($a, 'vendor/') ? 0 : 1)
+                <=> (str_starts_with($b, 'vendor/') ? 0 : 1));
+            foreach ($urutan as $path) {
                 $tujuan = "{$base}/{$path}";
                 File::ensureDirectoryExists(dirname($tujuan));
                 if (is_file($tujuan)) {
@@ -178,6 +188,11 @@ class UpdateService
                 }
             }
 
+            // Manifest paket lama tidak memuat provider paket
+            // baru (Sanctum/Dompdf) dan Laravel tidak membangun
+            // ulang manifest yang sudah ada: hapus + discover
+            // ulang dari vendor yang baru terpasang.
+            $this->segarkanManifestPaket($base);
             $this->jalankanMigrasi();
         } catch (Throwable $e) {
             $rollbackGagal = [];
@@ -198,6 +213,9 @@ class UpdateService
                     ."Data sebelum update tersimpan di backup pengaman {$pengaman}."
                 );
             }
+            // Berkas lama kembali: manifest dibangun ulang dari
+            // vendor lama pada permintaan berikutnya.
+            $this->segarkanManifestPaket($base);
             File::deleteDirectory($kerja);
             throw PaketZip::galat(
                 'Update gagal dan berkas lama dikembalikan: '.$e->getMessage()
@@ -223,6 +241,19 @@ class UpdateService
         ]);
 
         return $paket['versi'];
+    }
+
+    private function segarkanManifestPaket(string $base): void
+    {
+        foreach (['packages.php', 'services.php'] as $nama) {
+            File::delete("{$base}/bootstrap/cache/{$nama}");
+        }
+        try {
+            Artisan::call('package:discover');
+        } catch (Throwable) {
+            // Manifest absen dibangun ulang Laravel sendiri pada
+            // permintaan berikutnya; jangan gagalkan update.
+        }
     }
 
     private function pathDiizinkan(string $path): bool

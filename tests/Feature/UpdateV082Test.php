@@ -213,6 +213,6 @@ class UpdateV082Test extends TestCase
 
     public function test_versi_aplikasi_v083(): void
     {
-        $this->assertSame('0.8.4', config('awandesa.versi'));
+        $this->assertSame('0.9.0', config('awandesa.versi'));
     }
 }

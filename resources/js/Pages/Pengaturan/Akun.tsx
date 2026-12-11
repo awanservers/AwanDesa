@@ -1,6 +1,7 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { PencilIcon } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import QRCode from 'qrcode';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { AksiBaris, TombolAksiBaris } from '@/components/aksi-baris';
 import { TabMenu, tulisTabKeUrl } from '@/components/tab-menu';
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/table';
 import { toast } from '@/components/ui/toast';
 import AdminLayout from '@/layouts/AdminLayout';
+import { formatTanggalWaktu } from '@/lib/tipe-data';
 import type { PropsBersama } from '@/types';
 
 interface Akun {
@@ -61,8 +63,19 @@ interface Paket {
     izin: string[];
 }
 
+interface PerangkatTerhubung {
+    id: number;
+    nama_perangkat: string;
+    akun: string;
+    username: string | null;
+    dibuat_pada: string;
+    terakhir_dipakai_pada: string | null;
+}
+
 interface AkunProps {
-    tab: 'daftar' | 'peran';
+    tab: 'daftar' | 'peran' | 'aplikasi';
+    url_dasar: string;
+    perangkat_terhubung: PerangkatTerhubung[];
     akun: Akun[];
     katalog: GrupIzin[];
     paket: Paket[];
@@ -91,9 +104,55 @@ const formKosong: DataForm = {
 };
 
 export default function Akun() {
-    const { tab: tabAwal, akun, katalog, paket, peran, flash, auth } =
-        usePage<PropsBersama & AkunProps>().props;
-    const [tab, setTab] = useState<'daftar' | 'peran'>(tabAwal);
+    const {
+        tab: tabAwal,
+        url_dasar,
+        perangkat_terhubung,
+        akun,
+        katalog,
+        paket,
+        peran,
+        flash,
+        auth,
+    } = usePage<PropsBersama & AkunProps>().props;
+    const [tab, setTab] = useState<'daftar' | 'peran' | 'aplikasi'>(tabAwal);
+    // QR hubungkan aplikasi hanya berisi URL dasar desa, bukan
+    // token/kata sandi (kontrak API Android §2.1).
+    const [qrHubungkan, setQrHubungkan] = useState<string | null>(null);
+    const [targetPutus, setTargetPutus] =
+        useState<PerangkatTerhubung | null>(null);
+    const [memutus, setMemutus] = useState(false);
+
+    useEffect(() => {
+        let hidup = true;
+        QRCode.toDataURL(url_dasar, { width: 320, margin: 1 })
+            .then((dataUrl) => {
+                if (hidup) setQrHubungkan(dataUrl);
+            })
+            .catch(() => {
+                if (hidup) setQrHubungkan(null);
+            });
+        return () => {
+            hidup = false;
+        };
+    }, [url_dasar]);
+
+    function putusPerangkat() {
+        if (!targetPutus) return;
+        setMemutus(true);
+        router.delete(`/admin/pengaturan/akun/token/${targetPutus.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setTargetPutus(null);
+                toast.success(
+                    `Perangkat ${targetPutus.nama_perangkat} berhasil diputus.`,
+                );
+            },
+            onError: () =>
+                toast.error('Perangkat tidak dapat diputus. Coba lagi.'),
+            onFinish: () => setMemutus(false),
+        });
+    }
     const [dialogTerbuka, setDialogTerbuka] = useState(false);
     const [sedangDiubah, setSedangDiubah] = useState<Akun | null>(null);
     const form = useForm<DataForm>(formKosong);
@@ -222,16 +281,136 @@ export default function Akun() {
                 label="Bagian akun pengguna"
                 aktif={tab}
                 onPilih={(tujuan) => {
-                    setTab(tujuan as 'daftar' | 'peran');
+                    setTab(tujuan as 'daftar' | 'peran' | 'aplikasi');
                     tulisTabKeUrl(tujuan, 'daftar');
                 }}
                 items={[
                     { nilai: 'daftar', label: 'Daftar Akun', jumlah: akun.length },
                     { nilai: 'peran', label: 'Peran & Izin' },
+                    {
+                        nilai: 'aplikasi',
+                        label: 'Aplikasi HP',
+                        jumlah: perangkat_terhubung.length,
+                    },
                 ]}
             />
 
-            {tab === 'peran' ? (
+            {tab === 'aplikasi' ? (
+                <div className="mt-6 flex flex-col gap-6">
+                    <section
+                        aria-label="Hubungkan aplikasi HP"
+                        className="grid gap-5 rounded-lg border border-border bg-card p-5 text-card-foreground sm:grid-cols-[auto_1fr] sm:items-center"
+                    >
+                        <div className="mx-auto w-fit rounded-lg bg-white p-3">
+                            {qrHubungkan ? (
+                                <img
+                                    src={qrHubungkan}
+                                    alt={`QR alamat desa ${url_dasar}`}
+                                    className="size-44"
+                                />
+                            ) : (
+                                <div className="flex size-44 items-center justify-center text-sm text-neutral-500">
+                                    QR tidak dapat dibuat
+                                </div>
+                            )}
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-bold">
+                                Hubungkan Aplikasi HP
+                            </h2>
+                            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                                Perangkat desa membuka aplikasi AwanDesa di
+                                HP, memindai QR ini, lalu masuk memakai akun
+                                masing-masing. QR hanya berisi alamat desa{' '}
+                                <span className="font-medium text-foreground">
+                                    {url_dasar}
+                                </span>{' '}
+                                — tidak ada kata sandi atau token di dalamnya,
+                                jadi aman dibagikan.
+                            </p>
+                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                                Bila kamera HP bermasalah, alamat di atas
+                                dapat diketik manual di aplikasi.
+                            </p>
+                        </div>
+                    </section>
+
+                    <section aria-label="Perangkat terhubung">
+                        <h2 className="text-lg font-bold">
+                            Perangkat Terhubung
+                        </h2>
+                        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                            HP yang sedang masuk ke aplikasi. Putus perangkat
+                            yang hilang atau tidak dipakai lagi; akunnya
+                            tetap dapat masuk kembali dari HP lain.
+                        </p>
+                        {perangkat_terhubung.length === 0 ? (
+                            <p className="mt-3 rounded-lg border border-border bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
+                                Belum ada perangkat yang terhubung.
+                            </p>
+                        ) : (
+                            <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Perangkat</TableHead>
+                                            <TableHead>Akun</TableHead>
+                                            <TableHead>Terhubung</TableHead>
+                                            <TableHead>
+                                                Terakhir Dipakai
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                Aksi
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {perangkat_terhubung.map((item) => (
+                                            <TableRow key={item.id}>
+                                                <TableCell className="font-medium">
+                                                    {item.nama_perangkat}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {item.akun}
+                                                    {item.username && (
+                                                        <span className="block text-sm text-muted-foreground">
+                                                            {item.username}
+                                                        </span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {formatTanggalWaktu(
+                                                        item.dibuat_pada,
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {item.terakhir_dipakai_pada
+                                                        ? formatTanggalWaktu(
+                                                              item.terakhir_dipakai_pada,
+                                                          )
+                                                        : 'Belum pernah'}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setTargetPutus(item)
+                                                        }
+                                                    >
+                                                        Putus
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </section>
+                </div>
+            ) : tab === 'peran' ? (
                 <div className="mt-6 flex flex-col gap-6">
                     <section aria-label="Paket peran">
                         <h2 className="text-lg font-bold">Paket peran</h2>
@@ -608,6 +787,40 @@ export default function Akun() {
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={targetPutus !== null}
+                onOpenChange={(terbuka) => {
+                    if (!terbuka) setTargetPutus(null);
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Putus Perangkat?</DialogTitle>
+                        <DialogDescription>
+                            {targetPutus &&
+                                `Perangkat ${targetPutus.nama_perangkat} milik ${targetPutus.akun} akan langsung keluar dari aplikasi dan harus masuk kembali bila ingin dipakai lagi.`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setTargetPutus(null)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={memutus}
+                            onClick={putusPerangkat}
+                        >
+                            {memutus ? 'Memutus…' : 'Putus Perangkat'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </AdminLayout>

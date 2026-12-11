@@ -58,10 +58,13 @@ class BackupService
      * privatnya di prefix pengaduan/foto, dan tabel aset_desa
      * v0.5.0 beserta foto privatnya di prefix inventaris/foto
      * (berkas privat generik, ekstensi daftar putih saja).
+     * personal_access_tokens (token HP aplikasi Android) juga
+     * dilewati: restore tidak boleh menghidupkan lagi token yang
+     * sudah dicabut, sama seperti sesi panel.
      */
     private const TABEL_DILEWATI = [
         'sessions', 'cache', 'cache_locks', 'jobs', 'job_batches',
-        'failed_jobs', 'password_reset_tokens',
+        'failed_jobs', 'password_reset_tokens', 'personal_access_tokens',
     ];
 
     /** @param  (Closure(): void)|null  $migrator  pengganti `migrate` untuk tes */
@@ -625,8 +628,13 @@ class BackupService
         }
 
         // Cabut semua sesi: akun dan kata sandi bisa berubah oleh restore.
+        // Token HP aplikasi Android ikut dicabut dengan alasan
+        // yang sama; tabelnya memang tidak ikut isi backup.
         if (Schema::hasTable('sessions')) {
             DB::table('sessions')->delete();
+        }
+        if (Schema::hasTable('personal_access_tokens')) {
+            DB::table('personal_access_tokens')->delete();
         }
 
         // Akun pelaku mungkin tidak ada di database hasil restore;

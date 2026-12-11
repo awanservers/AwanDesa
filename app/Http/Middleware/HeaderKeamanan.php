@@ -28,13 +28,21 @@ class HeaderKeamanan
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
         ];
+        if ($request->is('api/*')) {
+            // JSON/CSV/PDF/foto privat API tidak boleh disimpan
+            // cache bersama maupun peramban.
+            $header['Cache-Control'] = 'no-store';
+        }
         if ($request->secure()) {
             $header['Strict-Transport-Security'] =
                 'max-age=31536000; includeSubDomains';
         }
 
         foreach ($header as $nama => $nilai) {
-            if (! $respons->headers->has($nama)) {
+            // Cache-Control API dipaksa no-store menimpa bawaan
+            // Laravel (no-cache, private).
+            if ($nama === 'Cache-Control'
+                || ! $respons->headers->has($nama)) {
                 $respons->headers->set($nama, $nilai);
             }
         }
