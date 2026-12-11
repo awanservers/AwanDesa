@@ -7,6 +7,63 @@ on:
     branches: [main]
 
 jobs:
+  trivy-scan:
+    name: Trivy security scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # Laporan lengkap HIGH dan CRITICAL, termasuk yang belum ada
+      # perbaikannya. Langkah ini tidak menggagalkan CI.
+      - name: Trivy report (HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          format: table
+          output: trivy-report.txt
+          exit-code: '0'
+          skip-dirs: vendor,node_modules,.cache
+          skip-files: trivy-report.txt
+
+      - name: Show Trivy report
+        if: always()
+        run: cat trivy-report.txt
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trivy-report
+          path: trivy-report.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Gerbang: CRITICAL yang sudah ada perbaikannya menggagalkan CI.
+      # CRITICAL tanpa perbaikan hulu tetap terlihat di laporan di atas.
+      - name: Trivy gate (fixable CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: '1'
+          skip-dirs: vendor,node_modules,.cache
+          skip-files: trivy-report.txt
+
   test-and-build:
     runs-on: ubuntu-latest
     strategy:
