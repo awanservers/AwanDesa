@@ -22,6 +22,9 @@ class ServerCheck
         'pdo_mysql', 'mbstring', 'xml', 'curl', 'zip',
         'gd', 'intl', 'bcmath', 'fileinfo', 'tokenizer',
         'openssl', 'ctype', 'dom', 'json',
+        // iconv: bacon-qr-code (QR surat/label) dan parser CSS
+        // dompdf memanggilnya tanpa penjaga.
+        'iconv',
         // sodium wajib: verifikasi tanda tangan paket update
         // (UpdateService) fatal tanpa ekstensi ini.
         'sodium',

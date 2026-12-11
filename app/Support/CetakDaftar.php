@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Models\Penduduk;
 use App\Models\PengaturanDesa;
 use App\Models\PerangkatDesa;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,9 +30,38 @@ class CetakDaftar
      */
     public static function halaman(array $data): Response
     {
+        return Inertia::render('Cetak/Daftar', self::props($data));
+    }
+
+    /**
+     * PDF lembar yang sama untuk API Android (kontrak §7): data,
+     * kop, dan penandatangan persis halaman cetak panel, hanya
+     * dirender server menjadi berkas unduhan.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function pdf(array $data, string $namaBerkas): HttpResponse
+    {
+        $props = self::props($data);
+        $props['logo_data_uri'] = self::logoDataUri(
+            PengaturanDesa::current()->logo_path,
+        );
+
+        return Pdf::loadView('cetak.daftar', $props)
+            ->setPaper('a4', ($data['orientasi'] ?? '') === 'mendatar'
+                ? 'landscape' : 'portrait')
+            ->download($namaBerkas);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function props(array $data): array
+    {
         $pengaturan = PengaturanDesa::current();
 
-        return Inertia::render('Cetak/Daftar', [
+        return [
             ...$data,
             'kop' => self::kop($pengaturan),
             'tanggal_label' => RenderSurat::formatTanggalIndonesia(
@@ -44,7 +75,23 @@ class CetakDaftar
                 ),
                 'jabatan' => 'Kepala Desa',
             ],
-        ]);
+        ];
+    }
+
+    /** Logo kop tertanam; hanya berkas logo bentuk dikenal. */
+    private static function logoDataUri(mixed $path): ?string
+    {
+        if (self::logoUrl($path) === null) {
+            return null;
+        }
+        $disk = Storage::disk('public');
+        $path = trim((string) $path);
+        if (! $disk->exists($path)) {
+            return null;
+        }
+        $mime = $disk->mimeType($path);
+
+        return 'data:'.$mime.';base64,'.base64_encode($disk->get($path));
     }
 
     /** Catat audit cetak; kata cari digit panjang tidak disimpan utuh. */

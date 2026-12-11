@@ -12,7 +12,6 @@ use App\Support\OpsiWilayah;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -68,43 +67,10 @@ class PeristiwaController extends Controller
 
     public function store(Request $request, Penduduk $penduduk): RedirectResponse
     {
-        $valid = $request->validate([
-            'jenis' => ['required', Rule::in(PeristiwaPenduduk::JENIS)],
-            'tanggal' => ['required', 'date'],
-            'versi' => ['required', 'integer'],
-            'keterangan' => ['nullable', 'string', 'max:1000'],
-            'tujuan' => ['nullable', 'string', 'max:255'],
-            'asal' => ['nullable', 'string', 'max:255'],
-            'sebab' => ['nullable', 'string', 'max:255'],
-            'kepala_pengganti_id' => ['nullable', 'integer'],
-            'keluarga_id' => ['nullable', 'integer'],
-            'dusun_id' => ['nullable', 'integer'],
-            'rw_id' => ['nullable', 'integer'],
-            'rt_id' => ['nullable', 'integer'],
-            'alamat' => ['nullable', 'string', 'max:500'],
-            'domisili_luar' => ['nullable', 'boolean'],
-            'perubahan' => ['nullable', 'array'],
-            'perubahan_kolom' => ['nullable', 'string', 'max:40'],
-            'perubahan_nilai' => ['nullable', 'string', 'max:500'],
-        ], [
-            'jenis.required' => 'Jenis peristiwa wajib dipilih.',
-            'tanggal.required' => 'Tanggal peristiwa wajib diisi.',
-            'versi.required' => 'Versi data wajib disertakan.',
-        ]);
-
-        $data = $this->saring($valid);
-        unset($data['jenis'], $data['tanggal']);
-        // Formulir perubahan data mengirim satu kolom dan nilai baru.
-        if (! empty($valid['perubahan_kolom'])) {
-            $data['perubahan'] = [
-                $valid['perubahan_kolom'] => $valid['perubahan_nilai'] ?? '',
-            ];
-        }
-        unset($data['perubahan_kolom'], $data['perubahan_nilai']);
-        $data['user'] = $request->user();
-
+        $masukan = $this->layanan->validasiMasukanCatat($request);
         $peristiwa = $this->layanan->catat(
-            $penduduk, $valid['jenis'], Carbon::parse($valid['tanggal']), $data,
+            $penduduk, $masukan['jenis'],
+            Carbon::parse($masukan['tanggal']), $masukan['data'],
         );
 
         return redirect()->route('penduduk.peristiwa', $penduduk->id)
@@ -115,41 +81,13 @@ class PeristiwaController extends Controller
         Request $request, Penduduk $penduduk, PeristiwaPenduduk $peristiwa,
     ): RedirectResponse {
         abort_unless($peristiwa->penduduk_id === $penduduk->id, 404);
-        $valid = $request->validate([
-            'alasan_koreksi' => ['required', 'string', 'min:3', 'max:255'],
-            'tanggal' => ['nullable', 'date'],
-            'keterangan' => ['nullable', 'string', 'max:1000'],
-            'dibatalkan' => ['nullable', 'boolean'],
-            'versi' => ['required', 'integer'],
-        ], [
-            'versi.required' => 'Versi riwayat wajib disertakan.',
-            'alasan_koreksi.required' => 'Alasan koreksi wajib diisi.',
-            'alasan_koreksi.min' => 'Alasan koreksi minimal 3 karakter.',
-        ]);
-
+        $masukan = $this->layanan->validasiMasukanKoreksi($request);
         $this->layanan->koreksi(
-            $peristiwa,
-            $this->saring($valid),
-            $valid['alasan_koreksi'],
+            $peristiwa, $masukan['data'], $masukan['alasan'],
             $request->user(),
         );
 
         return redirect()->route('penduduk.peristiwa', $penduduk->id)
             ->with('status', 'Koreksi riwayat berhasil disimpan dan tercatat di audit log.');
-    }
-
-    /**
-     * Buang nilai kosong tanpa membuang false (mis. dibatalkan=false
-     * atau domisili_luar=false harus tetap sampai ke layanan).
-     *
-     * @param  array<string, mixed>  $valid
-     * @return array<string, mixed>
-     */
-    private function saring(array $valid): array
-    {
-        return array_filter(
-            array_map(fn ($nilai) => $nilai === '' ? null : $nilai, $valid),
-            fn ($nilai) => $nilai !== null,
-        );
     }
 }

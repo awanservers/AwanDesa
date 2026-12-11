@@ -531,8 +531,19 @@ nonaktif dapat diaktifkan kembali.
 ## Akun pengguna (admin)
 
 Menu **Akun Pengguna** hanya untuk admin, dengan tab
-**Daftar Akun** dan **Peran & Izin** (ringkasan paket peran
-dan katalog izin).
+**Daftar Akun**, **Peran & Izin** (ringkasan paket peran
+dan katalog izin), dan **Aplikasi HP**.
+
+Tab **Aplikasi HP** menghubungkan aplikasi Android AwanDesa
+perangkat desa ke alamat desa ini: pindai QR **Hubungkan
+Aplikasi HP** dari aplikasi (QR hanya berisi alamat desa,
+bukan kata sandi), atau ketik alamatnya manual. Setiap HP
+yang masuk tercatat sebagai perangkat terhubung; bila HP
+hilang atau petugas berhenti, tekan **Putus** pada perangkat
+itu agar aksesnya langsung berhenti. Menu yang tampil di
+aplikasi mengikuti peran dan izin akun yang masuk; backup,
+log aktivitas, update, dan pengaturan akun tetap hanya di
+panel web.
 
 - Buat akun per operator dengan peran secukupnya:
   **Operator Kependudukan** untuk data penduduk/keluarga/import,
@@ -576,9 +587,12 @@ dan katalog izin).
 - Backup memuat seluruh database dan berkas unggahan, termasuk
   pengaduan warga beserta foto lampiran privatnya, inventaris
   aset desa beserta foto aset privatnya, dan konten
-  website. Backup tidak memuat `.env`; bila restore dilakukan
-  ke server dengan APP_KEY berbeda, secret Turnstile harus
-  diisi ulang (lihat bagian captcha Turnstile).
+  website. Backup tidak memuat `.env` dan tidak memuat sesi
+  login HP aplikasi Android; restore juga mencabut semua sesi
+  panel dan akses HP yang sedang terhubung, jadi perangkat
+  desa masuk ulang sesudahnya. Bila restore dilakukan ke
+  server dengan APP_KEY berbeda, secret Turnstile harus diisi
+  ulang (lihat bagian captcha Turnstile).
 
 ## Update aplikasi (admin)
 
@@ -618,7 +632,11 @@ dan katalog izin).
    tampil di redaksi template; keduanya tetap boleh dikosongkan
    dan barisnya tidak tercetak bila kosong. Pada update ke versi
    0.8.4, isi surat cetak rata kiri alami dengan jarak kata normal
-   dan kolom label, titik dua, serta nilai yang sejajar.
+   dan kolom label, titik dua, serta nilai yang sejajar. Pada
+   update ke versi 0.9.0, API aplikasi Android perangkat desa
+   tersedia di alamat desa yang sama dan tab **Aplikasi HP**
+   muncul di menu Akun Pengguna; data lama tidak berubah dan
+   tidak ada akun yang otomatis terhubung ke HP mana pun.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan

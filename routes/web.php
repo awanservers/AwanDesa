@@ -127,6 +127,9 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
             ->name('pengaturan.akun.store');
         Route::put('/pengaturan/akun/{user}', [AkunController::class, 'update'])
             ->name('pengaturan.akun.update');
+        // Cabut token aplikasi HP akun mana pun (tab Aplikasi HP).
+        Route::delete('/pengaturan/akun/token/{token}', [AkunController::class, 'cabutToken'])
+            ->name('pengaturan.akun.token.cabut');
 
         // Backup/restore dan update manual hanya admin. Backup dibuat
         // per potongan request berantai, tanpa queue worker.

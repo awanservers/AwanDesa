@@ -10,6 +10,7 @@ use App\Models\Pengaduan;
 use App\Models\PeristiwaPenduduk;
 use App\Models\Rt;
 use App\Models\Rw;
+use App\Models\TokenApi;
 use App\Models\User;
 use App\Services\StatistikService;
 use App\Support\KatalogIzin;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -35,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Token API Android memakai model sendiri agar jendela
+        // konfirmasi kata sandi melekat pada token (kontrak §2.3).
+        Sanctum::usePersonalAccessTokenModel(TokenApi::class);
+
         // Lapis kedua pengenalan HTTPS di belakang proxy/tunnel:
         // bila APP_URL resmi https, semua URL absolut yang dibuat
         // aplikasi (redirect sesudah login, tautan) memakai https
@@ -85,7 +91,12 @@ class AppServiceProvider extends ServiceProvider
         // banyak IP) dengan jendela makin panjang, tanpa mengunci total
         // satu IP kantor desa untuk username lain.
         RateLimiter::for('login', function (Request $request): array {
-            $username = strtolower(trim((string) $request->input('username')));
+            // Login membawa username di body; ganti/konfirmasi
+            // sandi (panel maupun API) memakai akun yang masuk
+            // agar batasnya tetap per akun, bukan ember bersama.
+            $username = strtolower(trim((string) (
+                $request->input('username') ?? $request->user()?->username ?? ''
+            )));
 
             return [
                 Limit::perMinute(5)->by("{$username}|{$request->ip()}"),

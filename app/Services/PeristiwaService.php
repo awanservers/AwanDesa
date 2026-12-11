@@ -15,7 +15,9 @@ use App\Support\OpsiWilayah;
 use App\Support\TautanPerangkat;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -49,6 +51,96 @@ class PeristiwaService
         'golongan_darah_id' => 'golongan_darah',
         'disabilitas_id' => 'disabilitas',
     ];
+
+    /**
+     * Validasi masukan catat peristiwa dari formulir panel dan API
+     * Android: satu aturan agar keduanya tidak menyimpang.
+     *
+     * @return array{jenis: string, tanggal: string, data: array<string, mixed>}
+     */
+    public function validasiMasukanCatat(Request $request): array
+    {
+        $valid = $request->validate([
+            'jenis' => ['required', Rule::in(PeristiwaPenduduk::JENIS)],
+            'tanggal' => ['required', 'date'],
+            'versi' => ['required', 'integer'],
+            'keterangan' => ['nullable', 'string', 'max:1000'],
+            'tujuan' => ['nullable', 'string', 'max:255'],
+            'asal' => ['nullable', 'string', 'max:255'],
+            'sebab' => ['nullable', 'string', 'max:255'],
+            'kepala_pengganti_id' => ['nullable', 'integer'],
+            'keluarga_id' => ['nullable', 'integer'],
+            'dusun_id' => ['nullable', 'integer'],
+            'rw_id' => ['nullable', 'integer'],
+            'rt_id' => ['nullable', 'integer'],
+            'alamat' => ['nullable', 'string', 'max:500'],
+            'domisili_luar' => ['nullable', 'boolean'],
+            'perubahan' => ['nullable', 'array'],
+            'perubahan_kolom' => ['nullable', 'string', 'max:40'],
+            'perubahan_nilai' => ['nullable', 'string', 'max:500'],
+        ], [
+            'jenis.required' => 'Jenis peristiwa wajib dipilih.',
+            'tanggal.required' => 'Tanggal peristiwa wajib diisi.',
+            'versi.required' => 'Versi data wajib disertakan.',
+        ]);
+
+        $data = $this->saringMasukan($valid);
+        unset($data['jenis'], $data['tanggal']);
+        // Formulir perubahan data mengirim satu kolom dan nilai baru.
+        if (! empty($valid['perubahan_kolom'])) {
+            $data['perubahan'] = [
+                $valid['perubahan_kolom'] => $valid['perubahan_nilai'] ?? '',
+            ];
+        }
+        unset($data['perubahan_kolom'], $data['perubahan_nilai']);
+        $data['user'] = $request->user();
+
+        return [
+            'jenis' => $valid['jenis'],
+            'tanggal' => $valid['tanggal'],
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * Validasi masukan koreksi peristiwa (panel dan API sama).
+     *
+     * @return array{data: array<string, mixed>, alasan: string}
+     */
+    public function validasiMasukanKoreksi(Request $request): array
+    {
+        $valid = $request->validate([
+            'alasan_koreksi' => ['required', 'string', 'min:3', 'max:255'],
+            'tanggal' => ['nullable', 'date'],
+            'keterangan' => ['nullable', 'string', 'max:1000'],
+            'dibatalkan' => ['nullable', 'boolean'],
+            'versi' => ['required', 'integer'],
+        ], [
+            'versi.required' => 'Versi riwayat wajib disertakan.',
+            'alasan_koreksi.required' => 'Alasan koreksi wajib diisi.',
+            'alasan_koreksi.min' => 'Alasan koreksi minimal 3 karakter.',
+        ]);
+
+        return [
+            'data' => $this->saringMasukan($valid),
+            'alasan' => $valid['alasan_koreksi'],
+        ];
+    }
+
+    /**
+     * Buang nilai kosong tanpa membuang false (mis. dibatalkan=false
+     * atau domisili_luar=false harus tetap sampai ke layanan).
+     *
+     * @param  array<string, mixed>  $valid
+     * @return array<string, mixed>
+     */
+    private function saringMasukan(array $valid): array
+    {
+        return array_filter(
+            array_map(fn ($nilai) => $nilai === '' ? null : $nilai, $valid),
+            fn ($nilai) => $nilai !== null,
+        );
+    }
 
     /**
      * Catat satu peristiwa dan terapkan akibatnya pada status aktif,

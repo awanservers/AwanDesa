@@ -299,6 +299,26 @@ class BackupTest extends TestCase
         $this->assertDatabaseHas('audit_log', ['aksi' => 'backup.restore']);
     }
 
+    public function test_restore_mencabut_token_hp_aplikasi_android(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $nama = $this->buatBackup();
+        $admin->createToken('HP Uji');
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        // Akun/kata sandi bisa berubah oleh restore: token HP
+        // lama tidak boleh tetap sah, sama seperti sesi panel.
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
     public function test_backup_dan_restore_memuat_foto_konten_publik(): void
     {
         // Foto konten website publik di disk publik: sampul artikel,

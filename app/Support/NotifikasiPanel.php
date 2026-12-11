@@ -18,8 +18,14 @@ use Illuminate\Support\Facades\Schema;
  */
 class NotifikasiPanel
 {
-    /** @return array{total: int, items: list<array{jenis: string, judul: string, keterangan: string, href: string}>} */
-    public static function untuk(?User $user): array
+    /**
+     * $sertakanUpdate false untuk API Android: Update Aplikasi
+     * menu web-saja, app tidak menampilkan "update tersedia"
+     * (kontrak §5.1).
+     *
+     * @return array{total: int, items: list<array{jenis: string, judul: string, keterangan: string, href: string}>}
+     */
+    public static function untuk(?User $user, bool $sertakanUpdate = true): array
     {
         if ($user === null) {
             return ['total' => 0, 'items' => []];
@@ -56,7 +62,7 @@ class NotifikasiPanel
             }
         }
 
-        if ($user->punyaIzin('update.lihat')) {
+        if ($sertakanUpdate && $user->punyaIzin('update.lihat')) {
             $terbaru = self::versiTerbaru();
             if ($terbaru !== null
                 && version_compare($terbaru, VersiApp::terpasang(), '>')) {
