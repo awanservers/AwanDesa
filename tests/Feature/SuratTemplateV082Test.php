@@ -62,24 +62,22 @@ class SuratTemplateV082Test extends TestCase
 
     public function test_semua_field_baku_muncul_di_redaksi_atau_render(): void
     {
-        // Field tidak wajib tidak dirujuk redaksi (aturan field
-        // dirujuk wajib diisi); keduanya dicetak SuratService hanya
-        // bila diisi, dibuktikan tes render di bawah.
-        $dinamis = ['penghasilan_per_bulan', 'jumlah_pengikut'];
+        // Sejak v0.8.3 semua field baku dirujuk redaksi; dua field
+        // opsional tetap tidak wajib dan barisnya hilang bila kosong.
+        $opsional = ['penghasilan_per_bulan', 'jumlah_pengikut'];
 
         foreach (KatalogJenisSurat::baku() as $definisi) {
             foreach ($definisi['field_tambahan'] as $field) {
-                if (in_array($field['kunci'], $dinamis, true)) {
-                    $this->assertFalse($field['wajib'], $field['kunci']);
-
-                    continue;
-                }
                 $this->assertStringContainsString(
                     '{{isian_'.$field['kunci'].'}}',
                     $definisi['template_redaksi'],
                     "{$definisi['kunci_baku']}: {$field['kunci']} tidak muncul di redaksi",
                 );
-                $this->assertTrue($field['wajib'], $field['kunci']);
+                if (in_array($field['kunci'], $opsional, true)) {
+                    $this->assertFalse($field['wajib'], $field['kunci']);
+                } else {
+                    $this->assertTrue($field['wajib'], $field['kunci']);
+                }
             }
         }
 
@@ -252,13 +250,14 @@ class SuratTemplateV082Test extends TestCase
         // Sebab meninggal kini dirujuk redaksi, jadi wajib diisi.
         $this->assertTrue($field['sebab_meninggal']['wajib']);
 
-        // Penghasilan kembali sebagai field, tetapi tidak disisipkan
-        // ke redaksi: tidak wajib, dicetak saat render bila diisi.
+        // Penghasilan kembali sebagai field dan placeholder redaksi
+        // (v0.8.3), tetap tidak wajib.
         $this->assertArrayHasKey('penghasilan_per_bulan', $this->field('sktm'));
-        $this->assertStringNotContainsString(
-            'isian_penghasilan_per_bulan',
+        $this->assertStringContainsString(
+            '{{isian_penghasilan_per_bulan}}',
             $this->jenis('sktm')->template_redaksi,
         );
+        $this->assertFalse($this->field('sktm')['penghasilan_per_bulan']['wajib']);
 
         // Idempoten: sinkronisasi kedua tidak mengubah apa pun.
         $redaksiSekali = $kematian->template_redaksi;
