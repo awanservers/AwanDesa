@@ -174,7 +174,12 @@ dan ekspor adalah izin yang berbeda.
    **Cetak / Simpan PDF**. Menyimpan PDF memakai dialog cetak yang
    sama di browser; tidak ada berkas PDF yang dibuat server.
    Tanda tangan basah dan stempel fisik tetap dipakai seperti
-   biasa.
+   biasa. Tanggal dan judul halaman di tepi kertas adalah header
+   dan footer bawaan dialog cetak browser, bukan isi surat dan
+   tidak dapat dimatikan aplikasi: di dialog cetak buka **More
+   settings** (Pengaturan lainnya), lalu hilangkan centang
+   **Headers and footers** (Header dan footer) sebelum mencetak
+   atau menyimpan PDF.
 
 Di kaki surat tercetak kode QR verifikasi. Siapa pun yang memindai
 QR membuka halaman publik yang menunjukkan nama desa, jenis surat,
@@ -611,7 +616,9 @@ dan katalog izin).
    terlanjur dobel tetap utuh sebagai arsip. Pada update ke versi
    0.8.3, baris penghasilan SKTM dan jumlah pengikut surat pindah
    tampil di redaksi template; keduanya tetap boleh dikosongkan
-   dan barisnya tidak tercetak bila kosong.
+   dan barisnya tidak tercetak bila kosong. Pada update ke versi
+   0.8.4, isi surat cetak rata kiri alami dengan jarak kata normal
+   dan kolom label, titik dua, serta nilai yang sejajar.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan
