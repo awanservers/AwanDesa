@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -12,9 +13,16 @@ class ThemePreferenceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_default_tema_adalah_dark_dan_pilihan_tersimpan(): void
+    public function test_default_tema_adalah_light_dan_pilihan_tersimpan(): void
     {
         $user = User::factory()->create();
+
+        $this->assertSame('light', $user->fresh()->tema);
+
+        // Toggle tetap jalan dua arah dan tersimpan per akun.
+        $this->actingAs($user)
+            ->patch('/admin/pengaturan/tema', ['tema' => 'dark'])
+            ->assertRedirect();
 
         $this->assertSame('dark', $user->fresh()->tema);
 
@@ -33,7 +41,7 @@ class ThemePreferenceTest extends TestCase
             ->patch('/admin/pengaturan/tema', ['tema' => 'ungu'])
             ->assertSessionHasErrors('tema');
 
-        $this->assertSame('dark', $user->fresh()->tema);
+        $this->assertSame('light', $user->fresh()->tema);
     }
 
     public function test_tamu_tidak_bisa_mengubah_tema(): void
@@ -72,5 +80,50 @@ class ThemePreferenceTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         User::factory()->create(['tema' => 'ungu']);
+    }
+
+    public function test_migrasi_default_light_tidak_mengubah_akun_lama(): void
+    {
+        $gelap = User::factory()->create(['tema' => 'dark']);
+        $terang = User::factory()->create(['tema' => 'light']);
+
+        $migrasi = require database_path(
+            'migrations/2026_12_11_100000_tema_default_light.php'
+        );
+
+        // Simulasi skema v0.8.0 (default dark), lalu update dua kali:
+        // baris lama tidak berubah dan migrasi idempoten.
+        $migrasi->down();
+        $migrasi->up();
+        $migrasi->up();
+
+        $this->assertSame('dark', $gelap->fresh()->tema);
+        $this->assertSame('light', $terang->fresh()->tema);
+
+        // Baris baru tanpa menyebut tema memakai DEFAULT kolom: light.
+        DB::table('users')->insert([
+            'name' => 'Akun Baru Tanpa Tema',
+            'email' => 'tanpa-tema@contoh.test',
+            'password' => 'bukan-kata-sandi-asli',
+        ]);
+
+        $this->assertSame(
+            'light',
+            DB::table('users')
+                ->where('email', 'tanpa-tema@contoh.test')
+                ->value('tema')
+        );
+    }
+
+    public function test_fallback_tanpa_preferensi_adalah_light(): void
+    {
+        $this->withoutVite();
+
+        // Tamu tanpa preferensi akun: skrip awal app.blade.php jatuh
+        // ke light dan html tidak dimulai dengan kelas dark.
+        $respons = $this->get('/login')->assertOk();
+
+        $respons->assertSee("tema = 'light';", false);
+        $respons->assertDontSee('class="dark"', false);
     }
 }
