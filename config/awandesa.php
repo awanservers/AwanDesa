@@ -13,7 +13,7 @@ return [
     ),
 
     /* Versi aplikasi yang dicatat saat instalasi selesai. */
-    'versi' => env('AWANDESA_VERSI', '0.9.0'),
+    'versi' => env('AWANDESA_VERSI', '0.9.1'),
 
     /*
      * API aplikasi Android (docs/kontrak-api-android.md). Versi API
