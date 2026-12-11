@@ -222,8 +222,11 @@ class UpdateFase2Test extends TestCase
         $this->assertDatabaseMissing('jenis_surat', ['kunci_baku' => 'umum']);
         $sktm->refresh();
         $this->assertSame('SKTM Versi Desa', $sktm->nama);
+        // Kalimat desa utuh; placeholder penghasilan disisipkan
+        // sinkronisasi v0.8.3.
         $this->assertSame(
-            'Redaksi desa {{nama}} untuk {{keperluan}}.',
+            "Redaksi desa {{nama}} untuk {{keperluan}}.\n\n"
+            .'Penghasilan per bulan: Rp{{isian_penghasilan_per_bulan}}',
             $sktm->template_redaksi,
         );
         $this->assertFalse($sktm->aktif);
@@ -235,6 +238,6 @@ class UpdateFase2Test extends TestCase
 
     public function test_versi_aplikasi_fase_2(): void
     {
-        $this->assertSame('0.8.2', config('awandesa.versi'));
+        $this->assertSame('0.8.3', config('awandesa.versi'));
     }
 }
