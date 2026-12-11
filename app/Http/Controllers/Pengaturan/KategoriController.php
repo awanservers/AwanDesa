@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\KategoriReferensi as Kategori;
 use App\Support\Audit;
 use App\Support\KategoriReferensi;
+use App\Support\PelanggaranUnik;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,10 +81,21 @@ class KategoriController extends Controller
                     ->where('jenis', $data['jenis'])->max('urutan') + 1),
                 'aktif' => true,
             ]);
-        } catch (QueryException) {
-            throw ValidationException::withMessages([
-                'nama' => 'Kategori dengan nama tersebut sudah ada pada jenis ini.',
-            ]);
+        } catch (QueryException $e) {
+            // Hanya tabrakan unik yang berarti "sudah ada"; data
+            // terlalu panjang untuk kolom adalah soal batas panjang.
+            if (PelanggaranUnik::adalah($e)) {
+                throw ValidationException::withMessages([
+                    'nama' => 'Kategori dengan nama tersebut sudah ada pada jenis ini.',
+                ]);
+            }
+            if ((int) ($e->errorInfo[1] ?? 0) === 1406
+                || str_contains(strtolower($e->getMessage()), 'too long')) {
+                throw ValidationException::withMessages([
+                    'nama' => 'Nama kategori terlalu panjang. Maksimal 100 karakter dan ringkasannya maksimal 80 karakter; persingkat nama lalu coba lagi.',
+                ]);
+            }
+            throw $e;
         }
         // Membuat ulang kategori baku yang pernah dihapus keras
         // membatalkan tombstone-nya, agar sinkronisasi berikutnya
@@ -112,7 +124,7 @@ class KategoriController extends Controller
             'urutan.integer' => 'Urutan harus berupa angka.',
         ]);
         $nama = trim($data['nama']);
-        $this->pastikanNamaBoleh($kategori->jenis, $nama, $kategori->id);
+        $this->pastikanNamaBoleh($kategori->jenis, $nama, $kategori->id, cekKode: false);
 
         $sebelum = ['nama' => $kategori->nama, 'urutan' => $kategori->urutan];
         // Kode sengaja tidak berubah saat nama diganti: import lama
@@ -186,8 +198,22 @@ class KategoriController extends Controller
         );
     }
 
-    private function pastikanNamaBoleh(string $jenis, string $nama, ?int $abaikanId): void
-    {
+    private function pastikanNamaBoleh(
+        string $jenis,
+        string $nama,
+        ?int $abaikanId,
+        bool $cekKode = true,
+    ): void {
+        // Kolom kode ringkasan nama hanya 80 karakter: nama 81-100
+        // karakter tanpa spasi melewatinya dan dulu di MySQL
+        // meledak jadi pesan "sudah ada" yang salah. Cek ini hanya
+        // saat membuat baru; rename tidak mengubah kode, jadi nama
+        // panjang hasil rename tetap sah selama <= 100 karakter.
+        if ($cekKode && mb_strlen(KategoriReferensi::kode($nama)) > 80) {
+            throw ValidationException::withMessages([
+                'nama' => 'Nama kategori terlalu panjang. Maksimal 100 karakter dan ringkasannya maksimal 80 karakter; persingkat nama lalu coba lagi.',
+            ]);
+        }
         if ($nama === '' || KategoriReferensi::kode($nama) === '') {
             throw ValidationException::withMessages([
                 'nama' => 'Nama kategori wajib berisi huruf atau angka.',

@@ -253,6 +253,9 @@
         </div>
     </section>
 
+    {{-- Sambutan kepala masa jabatan lewat disembunyikan utuh,
+         bukan ditampilkan sebagai "belum diisi". --}}
+    @unless ($sambutan_kepala_disembunyikan ?? false)
     <section class="bagian" aria-labelledby="judul-sambutan">
         <div class="wadah">
           <div class="@if ($desa?->sambutan_kepala_desa) sambutan-kartu @endif">
@@ -273,6 +276,7 @@
           </div>
         </div>
     </section>
+    @endunless
 
     <section class="bagian" aria-labelledby="judul-statistik">
         <div class="wadah">

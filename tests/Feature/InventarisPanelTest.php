@@ -647,7 +647,20 @@ class InventarisPanelTest extends TestCase
             ->delete("/admin/inventaris/{$aset->id}")->assertForbidden();
         $this->assertDatabaseHas('aset_desa', ['id' => $aset->id]);
 
-        $penghapus = $this->operator(['inventaris.lihat', 'inventaris.hapus']);
+        $penghapus = $this->operator([
+            'inventaris.lihat', 'inventaris.ubah', 'inventaris.hapus',
+        ]);
+        // Aset aktif tidak bisa dihapus permanen langsung: wajib
+        // hapuskan beralasan dulu (v0.8.2).
+        $this->actingAs($penghapus)
+            ->delete("/admin/inventaris/{$aset->id}")
+            ->assertSessionHasErrors('aset');
+        $this->assertDatabaseHas('aset_desa', ['id' => $aset->id]);
+        $this->actingAs($penghapus)
+            ->post("/admin/inventaris/{$aset->id}/hapuskan", [
+                'alasan_penghapusan' => 'Catatan salah dibuat.',
+                'tanggal_penghapusan' => '2026-12-01',
+            ])->assertSessionHasNoErrors();
         $this->actingAs($penghapus)
             ->delete("/admin/inventaris/{$aset->id}")
             ->assertSessionHasNoErrors()

@@ -54,7 +54,7 @@ interface DataForm {
 }
 
 const REDAKSI_AWAL = [
-    'Yang bertanda tangan di bawah ini, Kepala Desa {{nama_desa}}, Kecamatan {{kecamatan}}, Kabupaten {{kabupaten}}, menerangkan bahwa:',
+    'Yang bertanda tangan di bawah ini, {{pembuka_penandatangan}}, menerangkan bahwa:',
     'Nama: {{nama}}\nNIK: {{nik}}\nAlamat: {{alamat}}, Dusun {{dusun}}, RT {{rt}}/RW {{rw}}, Desa {{nama_desa}}',
     'Yang bersangkutan adalah benar penduduk Desa {{nama_desa}}.',
     'Surat keterangan ini dibuat untuk keperluan {{keperluan}}.',
@@ -233,7 +233,7 @@ export default function Form() {
                         id="kode_klasifikasi"
                         label="Kode klasifikasi"
                         galat={galat.kode_klasifikasi}
-                        bantuan="Dipakai pada nomor surat, misalnya 470 atau 503."
+                        bantuan="Angka saja, dipakai pada nomor surat. Misalnya 470 atau 474.1."
                     >
                         <Input
                             id="kode_klasifikasi"
@@ -312,10 +312,10 @@ export default function Form() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={form.data.field_tambahan.length >= 20}
+                            disabled={form.data.field_tambahan.length >= 40}
                             title={
-                                form.data.field_tambahan.length >= 20
-                                    ? 'Maksimal 20 isian tambahan'
+                                form.data.field_tambahan.length >= 40
+                                    ? 'Maksimal 40 isian tambahan'
                                     : undefined
                             }
                             onClick={() =>

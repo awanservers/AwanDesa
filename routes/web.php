@@ -216,12 +216,17 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     // sebagai id.
     Route::get('/penduduk', [PendudukController::class, 'index'])
         ->middleware('can:penduduk.lihat')->name('penduduk.index');
+    // Pencarian NIK lengkap lewat POST agar nomor tidak masuk URL;
+    // URL daftar hanya membawa token sesi acak (lihat CariNomor).
+    Route::post('/penduduk/cari', [PendudukController::class, 'cari'])
+        ->middleware(['can:penduduk.lihat', 'throttle:cari'])
+        ->name('penduduk.cari');
     Route::get('/penduduk/cetak', [PendudukController::class, 'cetak'])
         ->middleware('can:penduduk.lihat')->name('penduduk.cetak');
     Route::get('/penduduk/ekspor', [PendudukController::class, 'ekspor'])
         ->middleware(['can:penduduk.ekspor', 'throttle:10,1'])
         ->name('penduduk.ekspor');
-    Route::get('/penduduk/cari-keluarga', [PendudukController::class, 'cariKeluarga'])
+    Route::post('/penduduk/cari-keluarga', [PendudukController::class, 'cariKeluarga'])
         ->middleware('throttle:cari')->name('penduduk.cari-keluarga');
     // Import Excel penduduk: izin khusus, pratinjau sebelum eksekusi.
     // Didaftarkan sebelum rute {penduduk} agar tidak tertangkap id.
@@ -270,9 +275,14 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
 
     Route::get('/keluarga', [KeluargaController::class, 'index'])
         ->middleware('can:keluarga.lihat')->name('keluarga.index');
+    // Pencarian nomor KK lengkap lewat POST agar nomor tidak masuk
+    // URL; URL daftar hanya membawa token sesi acak (CariNomor).
+    Route::post('/keluarga/cari', [KeluargaController::class, 'cari'])
+        ->middleware(['can:keluarga.lihat', 'throttle:cari'])
+        ->name('keluarga.cari');
     Route::get('/keluarga/cetak', [KeluargaController::class, 'cetak'])
         ->middleware('can:keluarga.lihat')->name('keluarga.cetak');
-    Route::get('/keluarga/cari-anggota', [KeluargaController::class, 'cariAnggota'])
+    Route::post('/keluarga/cari-anggota', [KeluargaController::class, 'cariAnggota'])
         ->middleware('throttle:cari')->name('keluarga.cari-anggota');
     Route::get('/keluarga/tambah', [KeluargaController::class, 'create'])
         ->middleware('can:keluarga.tambah')->name('keluarga.create');
@@ -293,7 +303,7 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
         ->middleware('can:perangkat.lihat')->name('perangkat.index');
     Route::get('/perangkat/cetak', [PerangkatDesaController::class, 'cetak'])
         ->middleware('can:perangkat.lihat')->name('perangkat.cetak');
-    Route::get('/perangkat/cari-penduduk', [PerangkatDesaController::class, 'cariPenduduk'])
+    Route::post('/perangkat/cari-penduduk', [PerangkatDesaController::class, 'cariPenduduk'])
         ->middleware('throttle:cari')->name('perangkat.cari-penduduk');
     Route::post('/perangkat', [PerangkatDesaController::class, 'store'])
         ->middleware('can:perangkat.tambah')->name('perangkat.store');
@@ -330,7 +340,7 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::middleware('can:surat.tambah')->group(function (): void {
         Route::get('/surat/buat', [SuratController::class, 'create'])
             ->name('surat.buat');
-        Route::get('/surat/cari-penduduk', [SuratController::class, 'cariPenduduk'])
+        Route::post('/surat/cari-penduduk', [SuratController::class, 'cariPenduduk'])
             ->middleware(['can:penduduk.lihat', 'throttle:cari'])
             ->name('surat.cari-penduduk');
         Route::post('/surat/pratinjau', [SuratController::class, 'pratinjau'])
@@ -494,6 +504,9 @@ Route::middleware('auth')->prefix('admin')->group(function (): void {
     Route::post('/inventaris/{aset}/hapuskan', [InventarisController::class, 'hapuskan'])
         ->whereNumber('aset')
         ->middleware('can:inventaris.ubah')->name('inventaris.hapuskan');
+    Route::post('/inventaris/{aset}/pulihkan', [InventarisController::class, 'pulihkan'])
+        ->whereNumber('aset')
+        ->middleware('can:inventaris.ubah')->name('inventaris.pulihkan');
     // Peminjaman aset ke warga (v0.7.0): pinjamkan dan catat
     // pengembalian berizin inventaris.ubah yang sama.
     Route::post('/inventaris/{aset}/pinjamkan', [InventarisController::class, 'pinjamkan'])

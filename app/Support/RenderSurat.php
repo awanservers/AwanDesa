@@ -37,6 +37,7 @@ class RenderSurat
         'alamat', 'dusun', 'rw', 'rt', 'keperluan', 'nama_desa',
         'kecamatan', 'kabupaten', 'tanggal_surat', 'nomor_surat',
         'nama_kepala_desa', 'hari_meninggal', 'hari_lahir_bayi',
+        'pembuka_penandatangan',
     ];
 
     /** @var array<int, string> */
@@ -69,6 +70,50 @@ class RenderSurat
     }
 
     /**
+     * Normalisasi akhir baris redaksi ke LF. Textarea browser
+     * mengirim CRLF, jadi redaksi tersimpan dapat ber-CRLF;
+     * pencocokan redaksi lama dan sisipan paragraf bekerja di atas
+     * bentuk LF agar keduanya tidak meleset hanya karena akhir
+     * baris.
+     */
+    public static function normalisasiRedaksi(string $template): string
+    {
+        return str_replace(["\r\n", "\r"], "\n", $template);
+    }
+
+    /**
+     * Ganti pembuka literal "Yang bertanda tangan di bawah ini,
+     * Kepala Desa {{nama_desa}} ..." menjadi placeholder
+     * {{pembuka_penandatangan}}, agar surat a.n./Plt. tidak
+     * berbunyi seolah kepala desa sendiri yang menerangkan.
+     * Koma antarwilayah (dan sebelum "menerangkan") opsional:
+     * varian buatan desa tanpa koma tetap dikenali. Segmen
+     * Kecamatan/Kabupaten boleh tidak ada. Kalimat lain yang
+     * menyebut Kepala Desa di luar pembuka ini tidak disentuh.
+     */
+    public static function gantiPembukaLiteral(string $template): string
+    {
+        $template = self::normalisasiRedaksi($template);
+        $spasi = '[ \t\n]+';
+        $wilayah = '\{\{[ \t]*nama_desa[ \t]*\}\}'
+            .'(?:[ \t\n]*,?'.$spasi.'Kecamatan'.$spasi
+            .'\{\{[ \t]*kecamatan[ \t]*\}\})?'
+            .'(?:[ \t\n]*,?'.$spasi.'Kabupaten'.$spasi
+            .'\{\{[ \t]*kabupaten[ \t]*\}\})?';
+
+        return preg_replace(
+            '/Yang'.$spasi.'bertanda[ \t]*tangan'.$spasi
+            .'di[ \t]*bawah'.$spasi.'ini[ \t\n]*,?'.$spasi
+            .'(?:adalah'.$spasi.')?Kepala'.$spasi.'Desa'.$spasi
+            .$wilayah.'[ \t\n]*,?'.$spasi
+            .'menerangkan(?:'.$spasi.'bahwa)?[ \t]*:/i',
+            'Yang bertanda tangan di bawah ini, '
+            .'{{pembuka_penandatangan}}, menerangkan bahwa:',
+            $template,
+        ) ?? $template;
+    }
+
+    /**
      * Render template menjadi HTML: paragraf dipisah baris kosong
      * menjadi <p>, baris tunggal di dalam paragraf menjadi <br>.
      *
@@ -77,7 +122,7 @@ class RenderSurat
     public static function render(string $template, array $nilai): string
     {
         $nilai = self::siapkanNilai($nilai);
-        $template = str_replace(["\r\n", "\r"], "\n", $template);
+        $template = self::normalisasiRedaksi($template);
 
         $paragrafHtml = [];
         foreach (preg_split('/\n[ \t]*\n/', $template) ?: [] as $paragraf) {
@@ -94,6 +139,38 @@ class RenderSurat
         }
 
         return implode('', $paragrafHtml);
+    }
+
+    /**
+     * Sisipkan paragraf tepat sebelum paragraf keperluan
+     * ("...dibuat untuk keperluan...") atau penutup ("Demikian..."),
+     * mana yang lebih dulu; tanpa keduanya, di akhir template.
+     * Dipakai melengkapi redaksi (sinkronisasi template baku dan
+     * baris dinamis saat render) tanpa mengubah kalimat yang ada.
+     */
+    public static function sisipkanParagrafSebelumPenutup(
+        string $template,
+        string $paragraf,
+    ): string {
+        // Redaksi CRLF dinormalisasi dulu; tanpa ini pemisah
+        // paragraf "\n\n" tidak ditemukan dan sisipan menempel di
+        // akhir sesudah penutup.
+        $template = self::normalisasiRedaksi($template);
+        foreach (['dibuat untuk keperluan', 'Demikian'] as $penanda) {
+            if (preg_match(
+                '/\n\n(?=[^\n]*'.preg_quote($penanda, '/').')/',
+                $template,
+                $cocok,
+                PREG_OFFSET_CAPTURE,
+            )) {
+                $posisi = $cocok[0][1];
+
+                return substr($template, 0, $posisi)
+                    ."\n\n".$paragraf.substr($template, $posisi);
+            }
+        }
+
+        return $template."\n\n".$paragraf;
     }
 
     /**

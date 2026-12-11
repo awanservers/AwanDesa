@@ -109,7 +109,7 @@ class SuratControllerTest extends TestCase
 
         $this->actingAs($bukanPenerbit)->get('/admin/surat/buat')->assertForbidden();
         $this->actingAs($bukanPenerbit)
-            ->get('/admin/surat/cari-penduduk?q=Siti')->assertForbidden();
+            ->postJson('/admin/surat/cari-penduduk', ['q' => 'Siti'])->assertForbidden();
         $this->actingAs($bukanPenerbit)
             ->postJson('/admin/surat/pratinjau', $this->muatan($penduduk))
             ->assertForbidden();
@@ -250,7 +250,7 @@ class SuratControllerTest extends TestCase
         // Nama sebagian cocok; status nonaktif ikut tampil agar surat
         // kematian/pindah dapat memilih orangnya, NIK tetap tersamar.
         $hasil = $this->actingAs($this->operator)
-            ->getJson('/admin/surat/cari-penduduk?q=Siti')->assertOk()->json();
+            ->postJson('/admin/surat/cari-penduduk', ['q' => 'Siti'])->assertOk()->json();
         $this->assertCount(2, $hasil);
         // Urut nama: Siti Meninggal sebelum Siti Warga.
         $this->assertSame('320101******0002', $hasil[0]['nik_masked']);
@@ -260,15 +260,15 @@ class SuratControllerTest extends TestCase
 
         // NIK sebagian tidak pernah menjadi oracle.
         $this->actingAs($this->operator)
-            ->getJson('/admin/surat/cari-penduduk?q=3201014912')
+            ->postJson('/admin/surat/cari-penduduk', ['q' => '3201014912'])
             ->assertOk()->assertExactJson([]);
         $this->actingAs($this->operator)
-            ->getJson('/admin/surat/cari-penduduk?q=0001')
+            ->postJson('/admin/surat/cari-penduduk', ['q' => '0001'])
             ->assertOk()->assertExactJson([]);
 
         // NIK persis 16 digit cocok untuk pemegang penduduk.lihat.
         $persis = $this->actingAs($this->operator)
-            ->getJson('/admin/surat/cari-penduduk?q=3201014912000001')
+            ->postJson('/admin/surat/cari-penduduk', ['q' => '3201014912000001'])
             ->assertOk()->json();
         $this->assertCount(1, $persis);
         $this->assertSame('Siti Warga', $persis[0]['nama']);
@@ -277,20 +277,20 @@ class SuratControllerTest extends TestCase
         // hasil nama pun membocorkan id dan status penduduk.
         $tanpaLihat = User::factory()->operatorDenganIzin(['surat.tambah'])->create();
         $this->actingAs($tanpaLihat)
-            ->getJson('/admin/surat/cari-penduduk?q=3201014912000001')
+            ->postJson('/admin/surat/cari-penduduk', ['q' => '3201014912000001'])
             ->assertForbidden();
         $this->actingAs($tanpaLihat)
-            ->getJson('/admin/surat/cari-penduduk?q=Siti%20Warga')
+            ->postJson('/admin/surat/cari-penduduk', ['q' => 'Siti Warga'])
             ->assertForbidden();
 
         // Hasil dibatasi 20.
         $banyak = $this->actingAs($this->operator)
-            ->getJson('/admin/surat/cari-penduduk?q=Warga%20Serupa')
+            ->postJson('/admin/surat/cari-penduduk', ['q' => 'Warga Serupa'])
             ->assertOk()->json();
         $this->assertCount(20, $banyak);
 
         // Kata kosong tidak membocorkan daftar penduduk.
-        $this->actingAs($this->operator)->getJson('/admin/surat/cari-penduduk?q=')
+        $this->actingAs($this->operator)->postJson('/admin/surat/cari-penduduk', ['q' => ''])
             ->assertOk()->assertExactJson([]);
     }
 

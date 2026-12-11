@@ -241,8 +241,12 @@ class AkunController extends Controller
         }
 
         if ($request->user()->is($user)) {
+            // Pesan pada kolom yang diubah agar tampil sebaris di
+            // form, bukan hilang di kolom lain.
             throw ValidationException::withMessages([
-                'peran' => 'Anda tidak dapat menonaktifkan atau menurunkan peran akun Anda sendiri.',
+                ! $validated['aktif'] ? 'aktif' : 'peran' => ! $validated['aktif']
+                    ? 'Anda tidak dapat menonaktifkan akun Anda sendiri.'
+                    : 'Anda tidak dapat menurunkan peran akun Anda sendiri.',
             ]);
         }
 
@@ -253,7 +257,7 @@ class AkunController extends Controller
 
         if (! $adminAktifLain) {
             throw ValidationException::withMessages([
-                'peran' => 'Desa harus memiliki minimal satu admin aktif.',
+                ! $validated['aktif'] ? 'aktif' : 'peran' => 'Akun ini admin aktif terakhir. Desa harus memiliki minimal satu admin aktif, jadi akun ini tidak dapat dinonaktifkan atau diturunkan perannya.',
             ]);
         }
     }

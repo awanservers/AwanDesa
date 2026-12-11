@@ -32,6 +32,20 @@ use Inertia\Response;
  */
 class JenisSuratController extends Controller
 {
+    /**
+     * Batas form jenis surat. Cukup longgar untuk hasil
+     * sinkronisasi katalog: desa yang sudah memakai 20 field
+     * buatan sendiri dapat menerima sampai 13 field baku
+     * kelahiran, dan redaksi yang hampir menyentuh batas lama
+     * 20000 karakter menerima sisipan placeholder baku. Nilai
+     * tersimpan yang sudah melewati batas ini tetap boleh
+     * disimpan apa adanya (lihat validasi), agar sinkronisasi
+     * tidak pernah mengunci admin dari formnya sendiri.
+     */
+    private const MAKS_FIELD_TAMBAHAN = 40;
+
+    private const MAKS_REDAKSI = 30000;
+
     /** Label Indonesia placeholder daftar putih untuk editor redaksi. */
     private const LABEL_PLACEHOLDER = [
         'nama' => 'Nama warga',
@@ -56,6 +70,7 @@ class JenisSuratController extends Controller
         'nama_kepala_desa' => 'Nama kepala desa',
         'hari_meninggal' => 'Hari meninggal (dari tanggal meninggal)',
         'hari_lahir_bayi' => 'Hari lahir bayi (dari tanggal lahir bayi)',
+        'pembuka_penandatangan' => 'Pembuka sesuai penandatangan (Kepala Desa / a.n. / Plt.)',
     ];
 
     public function index(): Response
@@ -260,11 +275,24 @@ class JenisSuratController extends Controller
      */
     private function validasi(Request $request, ?JenisSurat $jenis): array
     {
+        // Hasil sinkronisasi katalog (field baku tambahan, sisipan
+        // placeholder) dapat melewati batas form; nilai tersimpan
+        // yang sudah sebesar itu tidak boleh membuat admin gagal
+        // menyimpan perubahan lain, jadi batas update tidak pernah
+        // lebih kecil dari yang sudah tersimpan.
+        $maksField = max(
+            self::MAKS_FIELD_TAMBAHAN,
+            count($jenis?->field_tambahan ?? []),
+        );
+        $maksRedaksi = max(
+            self::MAKS_REDAKSI,
+            mb_strlen((string) ($jenis?->template_redaksi ?? '')),
+        );
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
-            'kode_klasifikasi' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9][A-Za-z0-9.\/-]*$/'],
-            'template_redaksi' => ['required', 'string', 'max:20000'],
-            'field_tambahan' => ['nullable', 'array', 'max:20'],
+            'kode_klasifikasi' => ['required', 'string', 'max:20'],
+            'template_redaksi' => ['required', 'string', "max:{$maksRedaksi}"],
+            'field_tambahan' => ['nullable', 'array', "max:{$maksField}"],
             // Kunci field hanya [a-z0-9_]+: di luar itu placeholder
             // {{isian_<kunci>}} tidak akan pernah cocok grammar render.
             'field_tambahan.*.kunci' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_]+$/'],
@@ -279,11 +307,10 @@ class JenisSuratController extends Controller
             'nama.max' => 'Nama jenis surat maksimal 150 karakter.',
             'kode_klasifikasi.required' => 'Kode klasifikasi wajib diisi.',
             'kode_klasifikasi.max' => 'Kode klasifikasi maksimal 20 karakter.',
-            'kode_klasifikasi.regex' => 'Kode klasifikasi hanya boleh berisi huruf, angka, titik, garis miring, atau tanda hubung.',
             'template_redaksi.required' => 'Redaksi surat wajib diisi.',
             'template_redaksi.max' => 'Redaksi surat terlalu panjang.',
             'field_tambahan.array' => 'Field tambahan tidak sah.',
-            'field_tambahan.max' => 'Field tambahan maksimal 20 field.',
+            'field_tambahan.max' => "Field tambahan maksimal {$maksField} field.",
             'field_tambahan.*.kunci.required' => 'Kunci field tambahan wajib diisi.',
             'field_tambahan.*.kunci.regex' => 'Kunci field hanya boleh huruf kecil, angka, dan garis bawah, misalnya nama_usaha.',
             'field_tambahan.*.label.required' => 'Label field tambahan wajib diisi.',
@@ -291,6 +318,19 @@ class JenisSuratController extends Controller
             'field_tambahan.*.tipe.in' => 'Tipe field tambahan harus teks, tanggal, angka, atau jam.',
             'urutan.integer' => 'Urutan harus berupa angka.',
         ]);
+
+        // Kode klasifikasi wajib angka (segmen titik boleh, mis.
+        // 474.1). Kode lama non-angka dari instalasi sebelum aturan
+        // ini tidak mengunci admin: selama kodenya tidak diganti,
+        // perubahan lain tetap bisa disimpan; kode baru atau yang
+        // diganti harus angka.
+        $kodeKlasifikasi = trim($data['kode_klasifikasi']);
+        if (preg_match('/^\d+(\.\d+)*$/', $kodeKlasifikasi) !== 1
+            && $kodeKlasifikasi !== trim((string) $jenis?->kode_klasifikasi)) {
+            throw ValidationException::withMessages([
+                'kode_klasifikasi' => 'Kode klasifikasi harus berupa angka, misalnya 470 atau 474.1.',
+            ]);
+        }
 
         $nama = trim($data['nama']);
         $bentrok = JenisSurat::query()
@@ -319,7 +359,10 @@ class JenisSuratController extends Controller
             ]);
         }
 
-        $template = trim($data['template_redaksi']);
+        // Textarea browser mengirim CRLF; simpan LF agar
+        // pencocokan redaksi lama dan sisipan sinkronisasi tidak
+        // meleset hanya karena akhir baris.
+        $template = trim(RenderSurat::normalisasiRedaksi($data['template_redaksi']));
         $asing = RenderSurat::placeholderTakDikenal($template, $field);
         if ($asing !== []) {
             throw ValidationException::withMessages([
@@ -345,7 +388,7 @@ class JenisSuratController extends Controller
 
         return [
             'nama' => $nama,
-            'kode_klasifikasi' => trim($data['kode_klasifikasi']),
+            'kode_klasifikasi' => $kodeKlasifikasi,
             'template_redaksi' => $template,
             'field_tambahan' => $field,
             // Kolom yang tidak dikirim saat update mempertahankan

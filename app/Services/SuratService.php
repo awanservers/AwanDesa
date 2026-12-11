@@ -80,7 +80,8 @@ class SuratService
      * - penandatangan_id: perangkat aktif penandatangan Plt.
      * - boleh_detail_status_penduduk: true hanya bila pemanggil
      *   berizin penduduk.lihat; tanpa itu pesan penolakan manual
-     *   ber-NIK nonaktif generik agar statusnya tidak bocor
+     *   ber-NIK generik dan identik untuk penduduk aktif maupun
+     *   meninggal/pindah agar statusnya tidak bocor
      *
      * @param  array<string, mixed>  $data
      *
@@ -282,8 +283,12 @@ class SuratService
      * Nilai field tambahan sesuai definisi jenis; kunci di luar
      * definisi dibuang, yang wajib tidak boleh kosong, tipe tanggal
      * harus Y-m-d sah, tipe jam HH:MM sah, tipe angka numerik, dan
-     * NIK pelapor 16 digit. Nilai disimpan
-     * mentah (tanggal tetap Y-m-d) agar render yang memformatnya.
+     * NIK pelapor 16 digit. Penghasilan per bulan dan jumlah
+     * pengikut wajib bilangan bulat 0 atau lebih (pemisah ribuan
+     * titik boleh, desimal dan negatif tidak) dan disimpan dalam
+     * bentuk kanonis tanpa pemisah/nol di depan. Nilai lain
+     * disimpan mentah (tanggal tetap Y-m-d) agar render yang
+     * memformatnya.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, string>
@@ -335,6 +340,19 @@ class SuratService
                     "isian_tambahan.{$kunci}",
                     "{$label} harus 16 digit angka.",
                 );
+            }
+            if (in_array($kunci, ['penghasilan_per_bulan', 'jumlah_pengikut'], true)) {
+                // Bilangan bulat nonnegatif; titik hanya sebagai
+                // pemisah ribuan berkelompok tiga ("1.500.000"),
+                // sehingga "1.5" dan "1,5" desimal ikut tertolak.
+                if (preg_match('/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/', $nilai) !== 1) {
+                    $this->gagal(
+                        "isian_tambahan.{$kunci}",
+                        "{$label} harus bilangan bulat 0 atau lebih.",
+                    );
+                }
+                $nilai = ltrim(str_replace('.', '', $nilai), '0');
+                $nilai = $nilai === '' ? '0' : $nilai;
             }
             if ($tipe === 'angka' && ! is_numeric(str_replace(['.', ','], ['', '.'], $nilai))) {
                 $this->gagal(
@@ -400,7 +418,7 @@ class SuratService
         }
 
         $isianManual = $this->isianManual($manual);
-        $this->pastikanManualBukanNonaktifTerlarang(
+        $this->pastikanManualBolehDipakai(
             $jenis,
             $isianManual,
             ($data['boleh_detail_status_penduduk'] ?? false) === true,
@@ -434,20 +452,27 @@ class SuratService
     }
 
     /**
-     * Isian manual ber-NIK tidak boleh melewati aturan penduduk
-     * nonaktif: bila NIK-nya cocok dengan penduduk tercatat yang
-     * nonaktif dan jenis ini tidak melayani status itu, tolak.
-     * Baris yang cocok dikunci agar status tidak berubah di tengah
-     * penerbitan, sama seperti jalur penduduk tercatat.
+     * Isian manual ber-NIK tidak boleh melewati data penduduk
+     * tercatat:
      *
-     * Detail status hanya disebut bila pemanggil berizin
-     * penduduk.lihat. Tanpa izin itu pesannya generik dan sama
-     * untuk semua status, agar menebak NIK lewat isian manual
-     * tidak menjadi oracle meninggal/pindah seseorang.
+     * - NIK penduduk aktif: selalu tolak, nama bebas pada isian
+     *   manual tidak boleh menggantikan data tercatatnya. Operator
+     *   diarahkan memilih penduduk tercatat.
+     * - NIK penduduk nonaktif: tolak bila jenis ini tidak melayani
+     *   status itu (aturan lama); jenis yang sesuai tetap boleh
+     *   manual, misalnya surat kematian untuk yang meninggal.
+     * - NIK belum tercatat: boleh manual seperti biasa.
+     *
+     * Baris yang cocok dikunci agar status tidak berubah di tengah
+     * penerbitan, sama seperti jalur penduduk tercatat. Detail
+     * status hanya disebut bila pemanggil berizin penduduk.lihat;
+     * tanpa izin itu pesan penolakan penduduk aktif dan
+     * meninggal/pindah identik persis, agar menebak NIK lewat
+     * isian manual tidak menjadi oracle status seseorang.
      *
      * @param  array<string, string>  $isianManual
      */
-    private function pastikanManualBukanNonaktifTerlarang(
+    private function pastikanManualBolehDipakai(
         JenisSurat $jenis,
         array $isianManual,
         bool $bolehDetailStatus,
@@ -457,11 +482,28 @@ class SuratService
             return;
         }
 
+        // Satu pesan generik yang sama untuk semua penolakan tanpa
+        // izin penduduk.lihat: beda redaksi saja sudah membocorkan
+        // apakah NIK itu penduduk aktif atau meninggal/pindah.
+        $pesanGenerik = 'Isian manual dengan NIK ini tidak dapat '
+            .'dipakai. Periksa kembali NIK yang diisi atau hubungi '
+            .'admin desa.';
         $tercatat = Penduduk::query()->where('nik', $nik)
             ->lockForUpdate()->get();
         foreach ($tercatat as $penduduk) {
-            if ($penduduk->status_aktif !== 'aktif'
-                && ! $this->statusDiizinkan($jenis, $penduduk->status_aktif)) {
+            if ($penduduk->status_aktif === 'aktif') {
+                $this->gagal(
+                    'isian_manual.nik',
+                    $bolehDetailStatus
+                        ? 'NIK ini tercatat sebagai penduduk aktif. '
+                            .'Pilih penduduk tercatat tersebut, jangan '
+                            .'memakai isian manual.'
+                        : $pesanGenerik,
+                );
+            }
+        }
+        foreach ($tercatat as $penduduk) {
+            if (! $this->statusDiizinkan($jenis, $penduduk->status_aktif)) {
                 $this->gagal(
                     'isian_manual.nik',
                     $bolehDetailStatus
@@ -470,9 +512,7 @@ class SuratService
                             .'; surat ini tidak dapat diterbitkan untuknya. '
                             .'Gunakan data penduduk tercatat bila memang jenis '
                             .'suratnya sesuai.'
-                        : 'Surat ini tidak dapat diterbitkan dengan data '
-                            .'manual tersebut. Periksa kembali isian manual '
-                            .'atau hubungi admin desa.',
+                        : $pesanGenerik,
                 );
             }
         }
@@ -553,8 +593,26 @@ class SuratService
         };
 
         if ($mode === 'kepala') {
-            $nama = PerangkatDesa::kepalaDesaAktif()?->nama
-                ?: trim((string) $pengaturan->nama_kepala_desa);
+            $kepala = PerangkatDesa::kepalaDesaAktif();
+            $namaPengaturan = trim((string) $pengaturan->nama_kepala_desa);
+            if ($kepala === null) {
+                $tercatat = PerangkatDesa::kepalaDesaTercatatAktif();
+                // Nama pengaturan yang sama dengan kepala yang masa
+                // jabatannya lewat bukan jalan pintas penandatangan.
+                // Nama pengaturan berbeda tetap dihormati sebagai
+                // isian manual operator.
+                if ($tercatat !== null && $tercatat->masaJabatanLewat()
+                    && ($namaPengaturan === '' || $namaPengaturan === $tercatat->nama)) {
+                    $this->gagal(
+                        'penandatangan',
+                        "Masa jabatan Kepala Desa {$tercatat->nama} sudah lewat pada "
+                        .RenderSurat::formatTanggalIndonesia($tercatat->selesai)
+                        .'. Perpanjang masa jabatannya di menu Perangkat Desa, '
+                        .'atau pilih penandatangan a.n./Plt. yang masih menjabat.',
+                    );
+                }
+            }
+            $nama = $kepala?->nama ?: $namaPengaturan;
             if ($nama === '') {
                 $this->gagal(
                     'penandatangan',
@@ -574,10 +632,17 @@ class SuratService
         if ($mode === 'an_sekdes') {
             $sekdes = $this->perangkatAktif('sekretaris desa');
             if ($sekdes === null) {
+                $tercatat = PerangkatDesa::query()->aktif()
+                    ->where('jabatan_normalisasi', 'sekretaris desa')->first();
                 $this->gagal(
                     'penandatangan',
-                    'Tidak ada Sekretaris Desa aktif untuk menandatangani '
-                    .'a.n. Kepala Desa.',
+                    $tercatat !== null && $tercatat->masaJabatanLewat()
+                        ? "Masa jabatan Sekretaris Desa {$tercatat->nama} sudah lewat pada "
+                            .RenderSurat::formatTanggalIndonesia($tercatat->selesai)
+                            .'. Perpanjang masa jabatannya di menu Perangkat Desa, '
+                            .'atau pilih penandatangan lain yang masih menjabat.'
+                        : 'Tidak ada Sekretaris Desa yang masih menjabat untuk '
+                            .'menandatangani a.n. Kepala Desa.',
                 );
             }
 
@@ -589,16 +654,25 @@ class SuratService
             ];
         }
 
-        // Plt.: perangkat aktif pilihan operator, bawaan sekretaris.
+        // Plt.: perangkat yang masih menjabat pilihan operator,
+        // bawaan sekretaris yang masih menjabat.
         $plt = null;
         if (is_numeric($perangkatId) && (int) $perangkatId > 0) {
-            $plt = PerangkatDesa::query()->aktif()
+            $plt = PerangkatDesa::query()->masihMenjabat()
                 ->whereKey((int) $perangkatId)->first();
             if ($plt === null) {
+                $tercatat = PerangkatDesa::query()
+                    ->whereKey((int) $perangkatId)->first();
                 $this->gagal(
                     'penandatangan',
-                    'Perangkat desa penandatangan Plt. tidak ditemukan '
-                    .'atau sedang nonaktif.',
+                    $tercatat !== null && $tercatat->masaJabatanLewat()
+                        ? "Masa jabatan {$tercatat->nama} sudah lewat pada "
+                            .RenderSurat::formatTanggalIndonesia($tercatat->selesai)
+                            .', jadi tidak bisa menjadi Plt. Kepala Desa. '
+                            .'Perpanjang masa jabatannya di menu Perangkat Desa '
+                            .'atau pilih perangkat yang masih menjabat.'
+                        : 'Perangkat desa penandatangan Plt. tidak ditemukan '
+                            .'atau sedang nonaktif.',
                 );
             }
         } else {
@@ -606,7 +680,7 @@ class SuratService
             if ($plt === null) {
                 $this->gagal(
                     'penandatangan',
-                    'Pilih perangkat desa aktif sebagai Plt. Kepala Desa.',
+                    'Pilih perangkat desa yang masih menjabat sebagai Plt. Kepala Desa.',
                 );
             }
         }
@@ -619,9 +693,10 @@ class SuratService
         ];
     }
 
+    /** Perangkat jabatan ini yang masih menjabat hari ini. */
     private function perangkatAktif(string $jabatanNormalisasi): ?PerangkatDesa
     {
-        return PerangkatDesa::query()->aktif()
+        return PerangkatDesa::query()->masihMenjabat()
             ->where('jabatan_normalisasi', $jabatanNormalisasi)
             ->first();
     }
@@ -674,7 +749,12 @@ class SuratService
      * Baris penghitung dibuat dulu (insertOrIgnore) lalu dikunci
      * dalam transaksi yang sama; unik (kode, tahun) menjamin satu
      * baris yang sama dikunci dua operator bersamaan walau jenis
-     * suratnya berbeda. Pemanggil wajib sudah di dalam transaksi.
+     * suratnya berbeda. Di bawah kunci itu nomor berikutnya
+     * melewati yang terbesar dari penghitung dan nomor_urut arsip
+     * kode+tahun yang sama, agar restore yang mengembalikan
+     * penghitung tertinggal (atau tanpa baris penghitung) tidak
+     * membuat nomor dobel baru; nomor dobel lama tidak diubah.
+     * Pemanggil wajib sudah di dalam transaksi.
      */
     private function ambilNomorUrut(string $kodeKlasifikasi, int $tahun): int
     {
@@ -699,7 +779,11 @@ class SuratService
             );
         }
 
-        $nomor = (int) $penghitung->nilai_terakhir + 1;
+        $maksArsip = DB::table('surat')
+            ->where('kode_klasifikasi', $kodeKlasifikasi)
+            ->where('tahun', $tahun)
+            ->max('nomor_urut');
+        $nomor = max((int) $penghitung->nilai_terakhir, (int) $maksArsip) + 1;
         DB::table('penghitung_nomor_surat')
             ->where('id', $penghitung->id)
             ->update([
@@ -743,9 +827,14 @@ class SuratService
         Carbon $sekarang,
         bool $bekukanLogo = true,
     ): array {
-        $namaKepalaDesa = PerangkatDesa::kepalaDesaAktif()?->nama
-            ?: trim((string) $pengaturan->nama_kepala_desa)
-            ?: $penandatangan['nama'];
+        // Kepala masa lewat tidak mengisi variabel template,
+        // walau penandatangannya Plt/a.n. yang sah; fallback
+        // manual nama pengaturan berbeda tetap dihormati, dan
+        // bila tidak ada nama kepala sah yang tampil adalah
+        // penandatangan surat ini.
+        $namaKepalaDesa = PerangkatDesa::namaKepalaDesaSah(
+            $pengaturan->nama_kepala_desa,
+        ) ?? $penandatangan['nama'];
 
         $nilai = [
             'nama' => $warga['nama'],
@@ -770,6 +859,10 @@ class SuratService
             'nomor_surat' => $nomorLengkap
                 ?? '(nomor terbit saat surat diterbitkan)',
             'nama_kepala_desa' => $namaKepalaDesa,
+            'pembuka_penandatangan' => $this->pembukaPenandatangan(
+                $penandatangan,
+                $pengaturan,
+            ),
         ];
         foreach ($isianTambahan as $kunci => $isi) {
             $nilai['isian_'.$kunci] = $kunci === 'penghasilan_per_bulan'
@@ -850,11 +943,18 @@ class SuratService
      *   keterangan berdasarkan keterangan yang diberikan + belum
      *   tercatat; template buatan desa yang tidak memuat frasa itu
      *   mendapat paragraf catatan yang sama agar tetap jujur.
-     * - Penghasilan per bulan (SKTM) yang diisi harus tercetak:
-     *   field-nya tidak wajib, jadi tidak dirujuk template baku
-     *   (field dirujuk redaksi wajib diisi). Bila diisi dan
-     *   template belum merujuknya, barisnya disisipkan sebelum
-     *   paragraf keperluan/penutup. Kosong: tidak ada baris.
+     * - Pembuka lama yang menulis Kepala Desa secara harfiah
+     *   diganti placeholder pembuka_penandatangan, agar surat
+     *   a.n./Plt. tidak berbunyi seolah kepala desa sendiri yang
+     *   menerangkan, termasuk varian buatan desa tanpa koma
+     *   antarwilayah. Template katalog baru sudah memakai
+     *   placeholder itu; snapshot surat lama tidak disentuh.
+     * - Penghasilan per bulan (SKTM) dan jumlah pengikut (pindah)
+     *   yang diisi harus tercetak: field-nya tidak wajib, jadi
+     *   tidak dirujuk template baku (field dirujuk redaksi wajib
+     *   diisi). Bila diisi dan template belum merujuknya, barisnya
+     *   disisipkan sebelum paragraf keperluan/penutup. Kosong:
+     *   tidak ada baris.
      *
      * @param  array<string, string>  $isianTambahan
      */
@@ -863,6 +963,11 @@ class SuratService
         bool $manual,
         array $isianTambahan,
     ): string {
+        // CRLF dinormalisasi agar sisipan paragraf di bawah
+        // menemukan pemisah paragrafnya; template tersimpan dan
+        // snapshot template_redaksi tidak diubah.
+        $template = RenderSurat::gantiPembukaLiteral($template);
+
         if ($manual) {
             $template = preg_replace(
                 '/Yang bersangkutan adalah benar penduduk Desa '
@@ -890,7 +995,7 @@ class SuratService
             if (! str_contains($template, 'belum tercatat')) {
                 // Catatan sebelum paragraf keperluan/penutup, bukan
                 // sesudah "Demikian..." di akhir surat.
-                $template = self::sisipkanSebelumPenutup(
+                $template = RenderSurat::sisipkanParagrafSebelumPenutup(
                     $template,
                     'Catatan: surat ini dibuat berdasarkan keterangan '
                     .'yang diberikan; yang bersangkutan belum tercatat '
@@ -899,48 +1004,68 @@ class SuratService
             }
         }
 
-        $penghasilan = trim($isianTambahan['penghasilan_per_bulan'] ?? '');
-        if ($penghasilan !== ''
-            && ! str_contains($template, 'isian_penghasilan_per_bulan')) {
-            $template = self::sisipkanSebelumPenutup(
-                $template,
-                'Penghasilan per bulan: Rp{{isian_penghasilan_per_bulan}}',
-            );
+        foreach ([
+            'penghasilan_per_bulan' => 'Penghasilan per bulan: '
+                .'Rp{{isian_penghasilan_per_bulan}}',
+            'jumlah_pengikut' => 'Jumlah pengikut: '
+                .'{{isian_jumlah_pengikut}} orang',
+        ] as $kunci => $baris) {
+            $nilai = trim($isianTambahan[$kunci] ?? '');
+            if ($nilai !== ''
+                && preg_match(
+                    '/\{\{[ \t]*isian_'.$kunci.'[ \t]*\}\}/',
+                    $template,
+                ) !== 1) {
+                $template = RenderSurat::sisipkanParagrafSebelumPenutup(
+                    $template,
+                    $baris,
+                );
+            }
         }
 
         return $template;
     }
 
     /**
-     * Sisipkan paragraf tepat sebelum paragraf keperluan
-     * ("...dibuat untuk keperluan...") atau penutup ("Demikian..."),
-     * mana yang lebih dulu; tanpa keduanya, di akhir template.
+     * Frasa jabatan + wilayah untuk pembuka surat, mengikuti
+     * penandatangan: kepala desa sendiri, Sekretaris Desa atas
+     * nama kepala desa, atau Plt. kepala desa.
+     *
+     * @param  array{nama: string, jabatan: string, keterangan: ?string, mode: string}  $penandatangan
      */
-    private static function sisipkanSebelumPenutup(
-        string $template,
-        string $paragraf,
+    private function pembukaPenandatangan(
+        array $penandatangan,
+        PengaturanDesa $pengaturan,
     ): string {
-        foreach (['dibuat untuk keperluan', 'Demikian'] as $penanda) {
-            if (preg_match(
-                '/\n\n(?=[^\n]*'.preg_quote($penanda, '/').')/',
-                $template,
-                $cocok,
-                PREG_OFFSET_CAPTURE,
-            )) {
-                $posisi = $cocok[0][1];
-
-                return substr($template, 0, $posisi)
-                    ."\n\n".$paragraf.substr($template, $posisi);
-            }
+        $wilayah = 'Desa '.trim((string) $pengaturan->nama_desa);
+        if (trim((string) $pengaturan->kecamatan) !== '') {
+            $wilayah .= ', Kecamatan '.trim((string) $pengaturan->kecamatan);
+        }
+        if (trim((string) $pengaturan->kabupaten) !== '') {
+            $wilayah .= ', Kabupaten '.trim((string) $pengaturan->kabupaten);
         }
 
-        return $template."\n\n".$paragraf;
+        return match ($penandatangan['mode']) {
+            'an_sekdes' => 'Sekretaris '.$wilayah
+                .', atas nama Kepala Desa',
+            'plt' => 'Plt. Kepala '.$wilayah,
+            default => 'Kepala '.$wilayah,
+        };
     }
 
     /** Angka penghasilan menjadi pemisah ribuan Indonesia. */
     private function formatRupiah(string $nilai): string
     {
         $bersih = str_replace(['.', ' '], '', trim($nilai));
+        if (preg_match('/^\d+$/', $bersih) === 1) {
+            // Kelompokkan sebagai string agar bilangan bulat besar
+            // tidak kehilangan ketepatan lewat float.
+            $bersih = ltrim($bersih, '0');
+
+            return $bersih === ''
+                ? '0'
+                : strrev(implode('.', str_split(strrev($bersih), 3)));
+        }
         $bersih = str_replace(',', '.', $bersih);
         if (! is_numeric($bersih)) {
             return $nilai;

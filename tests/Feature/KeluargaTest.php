@@ -37,16 +37,29 @@ class KeluargaTest extends TestCase
     public function test_tambah_tanpa_kk_dan_alamat_sama_boleh_banyak_kk(): void
     {
         $admin = User::factory()->admin()->create();
-
-        $this->actingAs($admin)->post('/admin/keluarga', [
+        // Nomor KK boleh kosong dan alamat sama boleh banyak KK,
+        // asal tiap keluarga berkepala, berwilayah, dan beranggota.
+        $muatan = fn (Penduduk $kepala, array $tambahan = []): array => [
             'alamat' => 'Jalan Kenanga No. 1',
-        ])->assertRedirect('/admin/keluarga')->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post('/admin/keluarga', [
-            'nomor_kk' => '3201010101800010', 'alamat' => 'Jalan Kenanga No. 1',
-        ])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post('/admin/keluarga', [
-            'nomor_kk' => '3201010101800011', 'alamat' => 'Jalan Kenanga No. 1',
-        ])->assertSessionHasNoErrors();
+            'dusun_id' => $kepala->dusun_id,
+            'rw_id' => $kepala->rw_id,
+            'rt_id' => $kepala->rt_id,
+            'kepala_keluarga_id' => $kepala->id,
+            'anggota_ids' => [$kepala->id],
+            ...$tambahan,
+        ];
+
+        $this->actingAs($admin)->post('/admin/keluarga', $muatan(
+            Penduduk::factory()->create(),
+        ))->assertRedirect('/admin/keluarga')->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/keluarga', $muatan(
+            Penduduk::factory()->create(),
+            ['nomor_kk' => '3201010101800010'],
+        ))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/keluarga', $muatan(
+            Penduduk::factory()->create(),
+            ['nomor_kk' => '3201010101800011'],
+        ))->assertSessionHasNoErrors();
 
         $this->assertSame(3, Keluarga::where('alamat', 'Jalan Kenanga No. 1')->count());
         $this->assertDatabaseHas('audit_log', ['aksi' => 'keluarga_dibuat']);
@@ -56,12 +69,21 @@ class KeluargaTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $keluarga = Keluarga::factory()->create();
+        $calon = Penduduk::factory()->create();
+        $lengkap = [
+            'alamat' => 'Alamat lain',
+            'dusun_id' => $calon->dusun_id,
+            'rw_id' => $calon->rw_id,
+            'rt_id' => $calon->rt_id,
+            'kepala_keluarga_id' => $calon->id,
+            'anggota_ids' => [$calon->id],
+        ];
 
         $this->actingAs($admin)->post('/admin/keluarga', [
-            'nomor_kk' => $keluarga->nomor_kk, 'alamat' => 'Alamat lain',
+            ...$lengkap, 'nomor_kk' => $keluarga->nomor_kk,
         ])->assertSessionHasErrors('nomor_kk');
         $this->actingAs($admin)->post('/admin/keluarga', [
-            'nomor_kk' => '123', 'alamat' => 'Alamat lain',
+            ...$lengkap, 'nomor_kk' => '123',
         ])->assertSessionHasErrors('nomor_kk');
     }
 
@@ -72,11 +94,19 @@ class KeluargaTest extends TestCase
         $orangLuar = Penduduk::factory()->create();
         $anggota = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
 
+        $wilayah = [
+            'dusun_id' => $anggota->dusun_id,
+            'rw_id' => $anggota->rw_id,
+            'rt_id' => $anggota->rt_id,
+            'anggota_ids' => [$anggota->id],
+        ];
         $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
+            ...$wilayah,
             'kepala_keluarga_id' => $orangLuar->id, 'versi' => $keluarga->versi,
         ])->assertSessionHasErrors('kepala_keluarga_id');
 
         $this->actingAs($admin)->patch("/admin/keluarga/{$keluarga->id}", [
+            ...$wilayah,
             'kepala_keluarga_id' => $anggota->id, 'versi' => $keluarga->versi,
         ])->assertSessionHasNoErrors();
         $this->assertSame($anggota->id, $keluarga->fresh()->kepala_keluarga_id);
@@ -97,6 +127,9 @@ class KeluargaTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Melati No. 2',
+            'dusun_id' => $calon->dusun_id,
+            'rw_id' => $calon->rw_id,
+            'rt_id' => $calon->rt_id,
             'anggota_ids' => [$calon->id],
             'kepala_keluarga_id' => $calon->id,
         ])->assertSessionHasNoErrors();
@@ -166,7 +199,14 @@ class KeluargaTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/keluarga?q='.substr($keluarga->nomor_kk, 0, 12))
             ->assertInertia(fn (Assert $page) => $page->has('keluarga.data', 0));
-        $this->actingAs($admin)->get("/admin/keluarga?q={$keluarga->nomor_kk}")
+        // Nomor KK lengkap lewat POST, URL hasil hanya token sesi.
+        $cariKk = $this->actingAs($admin)
+            ->post('/admin/keluarga/cari', ['q' => $keluarga->nomor_kk]);
+        $cariKk->assertRedirect();
+        $this->assertStringNotContainsString(
+            $keluarga->nomor_kk, $cariKk->headers->get('Location'),
+        );
+        $this->actingAs($admin)->get($cariKk->headers->get('Location'))
             ->assertInertia(fn (Assert $page) => $page->has('keluarga.data', 1));
     }
 
@@ -177,18 +217,22 @@ class KeluargaTest extends TestCase
 
         $tanpaIzin = User::factory()
             ->operatorDenganIzin(['keluarga.tambah'])->create();
-        $this->actingAs($tanpaIzin)->post('/admin/keluarga', [
+        $muatanPindah = [
             'alamat' => 'Jalan Pindah 1',
+            'dusun_id' => $anggota->dusun_id,
+            'rw_id' => $anggota->rw_id,
+            'rt_id' => $anggota->rt_id,
+            'kepala_keluarga_id' => $anggota->id,
             'anggota_ids' => [$anggota->id],
-        ])->assertSessionHasErrors('anggota_ids');
+        ];
+        $this->actingAs($tanpaIzin)->post('/admin/keluarga', $muatanPindah)
+            ->assertSessionHasErrors('anggota_ids');
         $this->assertSame($keluargaLama->id, $anggota->fresh()->keluarga_id);
 
         $berizin = User::factory()
             ->operatorDenganIzin(['keluarga.tambah', 'penduduk.ubah'])->create();
-        $this->actingAs($berizin)->post('/admin/keluarga', [
-            'alamat' => 'Jalan Pindah 1',
-            'anggota_ids' => [$anggota->id],
-        ])->assertSessionHasNoErrors();
+        $this->actingAs($berizin)->post('/admin/keluarga', $muatanPindah)
+            ->assertSessionHasNoErrors();
         $keluargaBaru = Keluarga::where('alamat', 'Jalan Pindah 1')->firstOrFail();
         $this->assertSame($keluargaBaru->id, $anggota->fresh()->keluarga_id);
         $this->assertDatabaseHas('audit_log', [
@@ -207,6 +251,10 @@ class KeluargaTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/keluarga', [
             'alamat' => 'Jalan Kepala Lain 1',
+            'dusun_id' => $kepala->dusun_id,
+            'rw_id' => $kepala->rw_id,
+            'rt_id' => $kepala->rt_id,
+            'kepala_keluarga_id' => $kepala->id,
             'anggota_ids' => [$kepala->id],
         ])->assertSessionHasErrors('anggota_ids');
         $this->assertSame($keluargaLama->id, $kepala->fresh()->keluarga_id);
@@ -216,6 +264,13 @@ class KeluargaTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $keluarga = Keluarga::factory()->create();
+        $kepala = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
+        $keluarga->update([
+            'kepala_keluarga_id' => $kepala->id,
+            'dusun_id' => $kepala->dusun_id,
+            'rw_id' => $kepala->rw_id,
+            'rt_id' => $kepala->rt_id,
+        ]);
         Penduduk::factory()->create([
             'keluarga_id' => $keluarga->id, 'status_aktif' => 'meninggal',
         ]);
@@ -240,12 +295,12 @@ class KeluargaTest extends TestCase
         $bebas = Penduduk::factory()->create(['nama' => 'Calon Unik Bebas']);
 
         $tanpaIzin = User::factory()->operatorDenganIzin(['keluarga.lihat'])->create();
-        $this->actingAs($tanpaIzin)->get('/admin/keluarga/cari-anggota?q=Unik')
+        $this->actingAs($tanpaIzin)->postJson('/admin/keluarga/cari-anggota', ['q' => 'Unik'])
             ->assertForbidden();
 
         $berizin = User::factory()->operatorDenganIzin(['keluarga.ubah'])->create();
         $respons = $this->actingAs($berizin)
-            ->get("/admin/keluarga/cari-anggota?q=Unik&keluarga_id={$keluarga->id}");
+            ->postJson('/admin/keluarga/cari-anggota', ['q' => 'Unik', 'keluarga_id' => $keluarga->id]);
         $respons->assertOk();
         $ids = collect($respons->json())->pluck('id')->all();
         $this->assertContains($anggota->id, $ids);
@@ -255,7 +310,7 @@ class KeluargaTest extends TestCase
 
         // NIK sebagian tidak menemukan apa pun.
         $this->actingAs($berizin)
-            ->get('/admin/keluarga/cari-anggota?q='.substr($bebas->nik, 0, 12))
+            ->postJson('/admin/keluarga/cari-anggota', ['q' => substr($bebas->nik, 0, 12)])
             ->assertOk()->assertJsonCount(0);
     }
 
@@ -302,10 +357,10 @@ class KeluargaTest extends TestCase
             'keluarga.lihat', 'keluarga.tambah', 'keluarga.ubah',
         ])->create();
         $this->actingAs($tanpaNik)
-            ->get("/admin/keluarga/cari-anggota?q={$bebas->nik}")
+            ->postJson('/admin/keluarga/cari-anggota', ['q' => $bebas->nik])
             ->assertOk()->assertJsonCount(0);
         $respons = $this->actingAs($tanpaNik)
-            ->get('/admin/keluarga/cari-anggota?q=Oracle');
+            ->postJson('/admin/keluarga/cari-anggota', ['q' => 'Oracle']);
         $respons->assertOk();
         foreach ($respons->json() as $baris) {
             $this->assertNull($baris['nik_masked']);
@@ -326,7 +381,7 @@ class KeluargaTest extends TestCase
             'keluarga.lihat', 'keluarga.ubah', 'penduduk.lihat',
         ])->create();
         $this->actingAs($denganNik)
-            ->get("/admin/keluarga/cari-anggota?q={$bebas->nik}")
+            ->postJson('/admin/keluarga/cari-anggota', ['q' => $bebas->nik])
             ->assertOk()
             ->assertJsonPath('0.id', $bebas->id)
             ->assertJsonPath('0.nik_masked', Penduduk::samarkan($bebas->nik));
@@ -347,10 +402,10 @@ class KeluargaTest extends TestCase
         // Autocomplete dibatasi throttle per akun.
         $pemindai = User::factory()->operatorDenganIzin(['keluarga.ubah'])->create();
         for ($i = 0; $i < 60; $i++) {
-            $this->actingAs($pemindai)->get('/admin/keluarga/cari-anggota?q=x')
+            $this->actingAs($pemindai)->postJson('/admin/keluarga/cari-anggota', ['q' => 'x'])
                 ->assertOk();
         }
-        $this->actingAs($pemindai)->get('/admin/keluarga/cari-anggota?q=x')
+        $this->actingAs($pemindai)->postJson('/admin/keluarga/cari-anggota', ['q' => 'x'])
             ->assertStatus(429);
     }
 }

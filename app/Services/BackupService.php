@@ -10,7 +10,9 @@ use App\Support\Audit;
 use App\Support\KatalogIzin;
 use App\Support\KatalogJenisSurat;
 use App\Support\KategoriReferensi;
+use App\Support\RenderSurat;
 use App\Support\VersiApp;
+use Carbon\Carbon;
 use Closure;
 use DomainException;
 use Illuminate\Database\QueryException;
@@ -310,9 +312,16 @@ class BackupService
     }
 
     /**
-     * Daftar backup tersimpan di server, terbaru dulu.
+     * Daftar backup tersimpan di server, terbaru dulu. Umur dan
+     * label tanggal dihitung dari waktu buat sebenarnya pada meta
+     * (bukan nama berkas yang memakai UTC), ditampilkan dalam
+     * Asia/Jakarta. Backup pengaman hanya dapat dipilih untuk
+     * restore/update bila umurnya tidak lebih dari 24 jam. Meta
+     * dengan waktu buat rusak atau di masa depan tidak membuat
+     * daftar gagal: umurnya tidak diketahui, tidak dapat dipilih,
+     * dan urutannya di belakang yang waktunya sah.
      *
-     * @return list<array{nama: string, jenis: string, dibuat: string, ukuran: int, versi_app: string}>
+     * @return list<array{nama: string, jenis: string, dibuat: string, dibuat_label: string, umur_detik: int, umur_label: string, dapat_dipilih_pengaman: bool, ukuran: int, versi_app: string}>
      */
     public function daftar(): array
     {
@@ -321,14 +330,117 @@ class BackupService
         foreach (File::glob($this->backupPath().'/*.json') ?: [] as $metaPath) {
             $meta = json_decode((string) File::get($metaPath), true);
             if (is_array($meta) && isset($meta['nama'])
-                && preg_match('/^(backup|pengaman)-[A-Za-z0-9-]+\.zip$/', (string) $meta['nama']) === 1
+                && is_string($meta['nama'])
+                && preg_match('/^(backup|pengaman)-[A-Za-z0-9-]+\.zip$/', $meta['nama']) === 1
                 && is_file($this->backupPath().'/'.$meta['nama'])) {
-                $hasil[] = $meta;
+                $hasil[] = $this->lengkapiMeta($meta);
             }
         }
-        usort($hasil, fn (array $a, array $b): int => strcmp($b['dibuat'], $a['dibuat']));
+        usort($hasil, function (array $a, array $b): int {
+            $aSah = $a['umur_detik'] !== PHP_INT_MAX;
+            $bSah = $b['umur_detik'] !== PHP_INT_MAX;
+            if ($aSah !== $bSah) {
+                return $aSah ? -1 : 1;
+            }
+
+            return $aSah
+                ? strcmp($b['dibuat'], $a['dibuat'])
+                : strcmp($a['nama'], $b['nama']);
+        });
 
         return $hasil;
+    }
+
+    /**
+     * Lengkapi meta backup dengan umur, label tanggal Jakarta,
+     * dan kelayakan dipilih sebagai backup pengaman.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    private function lengkapiMeta(array $meta): array
+    {
+        $dibuat = $this->parseDibuatMeta($meta['dibuat'] ?? null);
+        // Waktu buat di masa depan tidak dipercaya: dulu umurnya
+        // ter-clamp 0 sehingga pengaman masa depan bisa dipilih
+        // melewati batas 24 jam. Sekarang sama seperti parse
+        // gagal, umurnya tidak diketahui dan tidak dapat dipilih.
+        $umurDetik = $dibuat === null || $dibuat->timestamp > now()->timestamp
+            ? PHP_INT_MAX
+            : now()->timestamp - $dibuat->timestamp;
+        $jakarta = $dibuat?->copy()->setTimezone('Asia/Jakarta');
+        $versi = $meta['versi_app'] ?? null;
+
+        return [
+            ...$meta,
+            'nama' => (string) $meta['nama'],
+            'jenis' => ($meta['jenis'] ?? null) === 'pengaman' ? 'pengaman' : 'manual',
+            'dibuat' => is_string($meta['dibuat'] ?? null) ? $meta['dibuat'] : '',
+            'dibuat_label' => $jakarta === null
+                ? 'waktu buat tidak diketahui'
+                : RenderSurat::formatTanggalIndonesia($jakarta)
+                    .' pukul '.$jakarta->format('H.i').' WIB',
+            'umur_detik' => $umurDetik,
+            'umur_label' => $this->labelUmur($umurDetik),
+            'dapat_dipilih_pengaman' => ($meta['jenis'] ?? null) === 'pengaman'
+                && $umurDetik <= 24 * 3600,
+            'ukuran' => is_numeric($meta['ukuran'] ?? null)
+                ? (int) $meta['ukuran'] : 0,
+            'versi_app' => is_scalar($versi) && (string) $versi !== ''
+                ? (string) $versi : 'tidak diketahui',
+        ];
+    }
+
+    /**
+     * Parse waktu buat meta secara ketat. Aplikasi menulis
+     * ISO 8601 (now()->toIso8601String()); bentuk lain, tanggal
+     * kalender tidak sah (30 Februari), string kosong (yang oleh
+     * Carbon::parse dibaca sebagai sekarang), dan nilai bukan
+     * string dianggap rusak, bukan ditebak.
+     */
+    private function parseDibuatMeta(mixed $nilai): ?Carbon
+    {
+        if (! is_string($nilai)
+            || preg_match(
+                '/^(\d{4})-(\d{2})-(\d{2})'
+                .'(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?'
+                .'\s*(?:Z|[+-]\d{2}:?\d{2})?)?$/',
+                trim($nilai),
+                $m,
+            ) !== 1
+            || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+            || (isset($m[4]) && $m[4] !== ''
+                && ((int) $m[4] > 23 || (int) $m[5] > 59
+                    || (isset($m[6]) && $m[6] !== '' && (int) $m[6] > 59)))) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse(trim($nilai));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** Umur backup dalam bahasa manusia, mis. "7 jam 30 menit". */
+    private function labelUmur(int $detik): string
+    {
+        if ($detik === PHP_INT_MAX) {
+            return 'umur tidak diketahui';
+        }
+        if ($detik < 3600) {
+            return max(1, intdiv($detik, 60)).' menit';
+        }
+        if ($detik < 24 * 3600) {
+            $jam = intdiv($detik, 3600);
+            $menit = intdiv($detik % 3600, 60);
+
+            return $menit > 0 ? "{$jam} jam {$menit} menit" : "{$jam} jam";
+        }
+        $hari = intdiv($detik, 24 * 3600);
+        $jam = intdiv($detik % (24 * 3600), 3600);
+
+        return $jam > 0 ? "{$hari} hari {$jam} jam" : "{$hari} hari";
     }
 
     /** Path berkas backup untuk diunduh, atau null bila nama tidak sah. */
@@ -354,15 +466,22 @@ class BackupService
         return true;
     }
 
-    /** Backup pengaman wajib ada dan berumur <24 jam sebelum restore/update. */
+    /**
+     * Backup pengaman wajib ada dan berumur tidak lebih 24 jam
+     * sebelum restore/update. Meta rusak atau waktu buat di masa
+     * depan juga ditolak di server, walau dipaksakan klien.
+     */
     public function pastikanPengamanSegar(?string $nama): string
     {
+        $ditemukan = null;
         foreach ($this->daftar() as $meta) {
-            if ($meta['nama'] === $nama && $meta['jenis'] === 'pengaman'
-                && strtotime($meta['dibuat']) >= now()->subDay()->timestamp) {
-                $this->pastikanIntegritasPengaman($meta);
+            if ($meta['nama'] === $nama) {
+                $ditemukan = $meta;
+                if ($meta['dapat_dipilih_pengaman']) {
+                    $this->pastikanIntegritasPengaman($meta);
 
-                return $nama;
+                    return $nama;
+                }
             }
         }
         throw ValidationException::withMessages([
@@ -370,8 +489,14 @@ class BackupService
                 ? 'Backup pengaman belum dipilih. Buat backup pengaman terlebih dahulu '
                     .'(menu Backup & Restore, jenis pengaman, maksimal berumur 24 jam), '
                     .'lalu pilih backup itu di sini sebelum melanjutkan.'
-                : "Backup pengaman {$nama} tidak ditemukan atau sudah berumur lebih dari "
-                    .'24 jam. Buat backup pengaman baru, lalu pilih backup itu di sini.',
+                : ($ditemukan !== null
+                    && $ditemukan['umur_label'] === 'umur tidak diketahui'
+                    ? "Backup pengaman {$nama} umurnya tidak diketahui "
+                        .'(waktu buat pada meta rusak atau di masa depan), '
+                        .'jadi tidak dapat dipilih. Buat backup pengaman baru, '
+                        .'lalu pilih backup itu di sini.'
+                    : "Backup pengaman {$nama} tidak ditemukan atau sudah berumur lebih dari "
+                        .'24 jam. Buat backup pengaman baru, lalu pilih backup itu di sini.'),
         ]);
     }
 

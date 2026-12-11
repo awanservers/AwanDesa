@@ -21,6 +21,7 @@ import { toast } from '@/components/ui/toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { cariServer } from '@/lib/cari-server';
 import { kunciDraf } from '@/lib/draf';
+import { formatTanggal } from '@/lib/tipe-data';
 import { cn } from '@/lib/utils';
 import type { PropsBersama } from '@/types';
 
@@ -49,7 +50,14 @@ interface Perangkat {
 interface BuatProps {
     jenis: JenisSurat[];
     perangkat: Perangkat[];
-    penandatangan: { kepala_nama: string | null; sekdes_nama: string | null };
+    penandatangan: {
+        kepala_nama: string | null;
+        kepala_masa_lewat: boolean;
+        kepala_selesai: string | null;
+        sekdes_nama: string | null;
+        sekdes_masa_lewat: boolean;
+        sekdes_selesai: string | null;
+    };
     kop: Kop;
     tanggal_hari_ini: string;
     tanggal_label: string;
@@ -403,9 +411,9 @@ export default function Buat() {
         // belakangan tidak boleh menimpa hasil kata terbaru.
         let masihBerlaku = true;
         const penunda = window.setTimeout(() => {
-            cariServer<HasilCari>(
-                `/admin/surat/cari-penduduk?q=${encodeURIComponent(kata)}`,
-            )
+            cariServer<HasilCari>('/admin/surat/cari-penduduk', {
+                q: kata,
+            })
                 .then((hasil) => {
                     if (!masihBerlaku) return;
                     setHasilCari(hasil);
@@ -518,16 +526,18 @@ export default function Buat() {
             }
         }
         if (data.penandatangan === 'kepala' && !penandatangan.kepala_nama) {
-            galatBaru.penandatangan =
-                'Nama kepala desa belum diisi pada perangkat desa atau pengaturan desa.';
+            galatBaru.penandatangan = penandatangan.kepala_masa_lewat
+                ? `Masa jabatan Kepala Desa sudah lewat pada ${formatTanggal(penandatangan.kepala_selesai)}. Perpanjang masa jabatannya di menu Perangkat Desa, atau pilih penandatangan a.n./Plt. yang masih menjabat.`
+                : 'Nama kepala desa belum diisi pada perangkat desa atau pengaturan desa.';
         }
         if (data.penandatangan === 'an_sekdes' && !penandatangan.sekdes_nama) {
-            galatBaru.penandatangan =
-                'Tidak ada Sekretaris Desa aktif untuk menandatangani a.n. Kepala Desa.';
+            galatBaru.penandatangan = penandatangan.sekdes_masa_lewat
+                ? `Masa jabatan Sekretaris Desa sudah lewat pada ${formatTanggal(penandatangan.sekdes_selesai)}. Perpanjang masa jabatannya di menu Perangkat Desa, atau pilih penandatangan lain yang masih menjabat.`
+                : 'Tidak ada Sekretaris Desa yang masih menjabat untuk menandatangani a.n. Kepala Desa.';
         }
         if (data.penandatangan === 'plt' && data.penandatangan_id === '') {
             galatBaru.penandatangan_id =
-                'Pilih perangkat desa aktif sebagai Plt. Kepala Desa.';
+                'Pilih perangkat desa yang masih menjabat sebagai Plt. Kepala Desa.';
         }
         if (Object.keys(galatBaru).length > 0) {
             setGalat(galatBaru);
@@ -892,7 +902,11 @@ export default function Buat() {
                                                 id="cari_penduduk"
                                                 value={kataCari}
                                                 autoComplete="off"
-                                                placeholder="Nama penduduk"
+                                                placeholder={
+                                                    boleh_lihat_penduduk
+                                                        ? 'Nama, atau NIK lengkap 16 digit'
+                                                        : 'Nama penduduk'
+                                                }
                                                 className="pl-9"
                                                 onChange={(e) =>
                                                     setKataCari(e.target.value)
@@ -1106,7 +1120,12 @@ export default function Buat() {
                                               : 'text'
                                     }
                                     inputMode={
-                                        field.tipe === 'angka' ? 'decimal' : undefined
+                                        field.kunci === 'penghasilan_per_bulan' ||
+                                        field.kunci === 'jumlah_pengikut'
+                                            ? 'numeric'
+                                            : field.tipe === 'angka'
+                                              ? 'decimal'
+                                              : undefined
                                     }
                                     value={data.isian[field.kunci] ?? ''}
                                     aria-invalid={Boolean(
@@ -1136,19 +1155,24 @@ export default function Buat() {
                                 [
                                     'kepala',
                                     'Kepala Desa',
-                                    penandatangan.kepala_nama ?? 'Nama belum diisi',
+                                    penandatangan.kepala_masa_lewat
+                                        ? `Masa jabatan lewat ${formatTanggal(penandatangan.kepala_selesai)}, perpanjang di menu Perangkat Desa`
+                                        : (penandatangan.kepala_nama ??
+                                          'Nama belum diisi'),
                                 ],
                                 [
                                     'an_sekdes',
                                     'a.n. Kepala Desa',
                                     penandatangan.sekdes_nama
                                         ? `Sekretaris Desa ${penandatangan.sekdes_nama}`
-                                        : 'Tidak ada Sekretaris Desa aktif',
+                                        : penandatangan.sekdes_masa_lewat
+                                          ? `Masa jabatan Sekretaris Desa lewat ${formatTanggal(penandatangan.sekdes_selesai)}, perpanjang di menu Perangkat Desa`
+                                          : 'Tidak ada Sekretaris Desa yang masih menjabat',
                                 ],
                                 [
                                     'plt',
                                     'Plt. Kepala Desa',
-                                    'Perangkat desa aktif pilihan operator',
+                                    'Perangkat desa yang masih menjabat pilihan operator',
                                 ],
                             ] as [ModePenandatangan, string, string][]
                         ).map(([nilai, label, keterangan]) => (

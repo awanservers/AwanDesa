@@ -156,8 +156,12 @@ class SuratKelahiranKematianV080Test extends TestCase
         );
     }
 
-    public function test_sinkronkan_tidak_menimpa_ubahan_desa(): void
+    public function test_sinkronkan_redaksi_buatan_desa_dilengkapi_tanpa_ditimpa(): void
     {
+        // Aturan v0.8.2: redaksi buatan desa tidak ditimpa, tetapi
+        // field baku yang hilang ditambahkan dan placeholder-nya
+        // disisipkan, agar template live yang belum lengkap ikut
+        // lengkap tanpa menghapus kalimat atau field desa.
         $this->jenis('kelahiran')->update([
             'template_redaksi' => 'Redaksi buatan desa {{nama}}.',
         ]);
@@ -169,14 +173,20 @@ class SuratKelahiranKematianV080Test extends TestCase
 
         KatalogJenisSurat::sinkronkan();
 
-        $this->assertSame(
+        $kelahiran = $this->jenis('kelahiran');
+        $this->assertStringStartsWith(
             'Redaksi buatan desa {{nama}}.',
-            $this->jenis('kelahiran')->template_redaksi,
+            $kelahiran->template_redaksi,
         );
-        $this->assertSame(
-            'catatan_desa',
-            $this->jenis('kematian')->field_tambahan[0]['kunci'],
+        $this->assertStringContainsString(
+            '{{isian_jam_lahir_bayi}}',
+            $kelahiran->template_redaksi,
         );
+        $kematian = $this->jenis('kematian');
+        $kunci = collect($kematian->field_tambahan)->pluck('kunci');
+        $this->assertSame('catatan_desa', $kunci[0]);
+        $this->assertContains('jam_meninggal', $kunci);
+        $this->assertContains('sebab_meninggal', $kunci);
     }
 
     public function test_terbit_kelahiran_dan_kematian_lengkap(): void

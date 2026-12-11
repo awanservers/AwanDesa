@@ -146,6 +146,11 @@ export default function Form() {
     const kategoriTerkunci = KATEGORI_TERKUNCI_SATUAN.includes(
         form.data.kategori,
     );
+    // Aset massal tersimpan berjumlah lebih dari 1 tidak boleh
+    // berubah menjadi satuan, termasuk lewat kategori terkunci:
+    // jumlahnya akan hilang diam-diam. Server juga memblokirnya.
+    const massalBanyakTersimpan =
+        aset !== null && aset.pencatatan === 'massal' && aset.jumlah > 1;
     const pencatatanEfektif = kategoriTerkunci
         ? 'satuan'
         : form.data.pencatatan;
@@ -300,7 +305,16 @@ export default function Form() {
                                 }}
                             >
                                 {kategori.map((item) => (
-                                    <option key={item.nilai} value={item.nilai}>
+                                    <option
+                                        key={item.nilai}
+                                        value={item.nilai}
+                                        disabled={
+                                            massalBanyakTersimpan &&
+                                            KATEGORI_TERKUNCI_SATUAN.includes(
+                                                item.nilai,
+                                            )
+                                        }
+                                    >
                                         {item.label}
                                     </option>
                                 ))}
@@ -335,9 +349,11 @@ export default function Form() {
                             id="pencatatan"
                             label="Pencatatan"
                             bantuan={
-                                kategoriTerkunci
-                                    ? 'Kategori ini selalu dicatat satuan: satu data satu barang atau bidang berkode sendiri.'
-                                    : 'Satuan: satu data satu barang (elektronik, kendaraan, mesin bernomor seri; 3 laptop = 3 data). Massal: barang semerk tanpa nomor seri seperti kursi atau meja boleh satu data dengan jumlah banyak.'
+                                massalBanyakTersimpan
+                                    ? `Jumlah sekarang ${aset.jumlah} ${aset.satuan}, jadi pencatatan tidak bisa diubah menjadi satuan karena jumlah itu akan hilang dari catatan. Kurangi jumlah menjadi 1 dulu selagi tetap massal bila memang tinggal satu.`
+                                    : kategoriTerkunci
+                                      ? 'Kategori ini selalu dicatat satuan: satu data satu barang atau bidang berkode sendiri.'
+                                      : 'Satuan: satu data satu barang (elektronik, kendaraan, mesin bernomor seri; 3 laptop = 3 data). Massal: barang semerk tanpa nomor seri seperti kursi atau meja boleh satu data dengan jumlah banyak.'
                             }
                             galat={galat.pencatatan}
                         >
@@ -362,7 +378,14 @@ export default function Form() {
                                 }}
                             >
                                 {pencatatan.map((item) => (
-                                    <option key={item.nilai} value={item.nilai}>
+                                    <option
+                                        key={item.nilai}
+                                        value={item.nilai}
+                                        disabled={
+                                            massalBanyakTersimpan &&
+                                            item.nilai === 'satuan'
+                                        }
+                                    >
                                         {item.label}
                                     </option>
                                 ))}

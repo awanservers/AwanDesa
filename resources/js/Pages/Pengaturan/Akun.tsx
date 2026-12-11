@@ -91,7 +91,7 @@ const formKosong: DataForm = {
 };
 
 export default function Akun() {
-    const { tab: tabAwal, akun, katalog, paket, peran, flash } =
+    const { tab: tabAwal, akun, katalog, paket, peran, flash, auth } =
         usePage<PropsBersama & AkunProps>().props;
     const [tab, setTab] = useState<'daftar' | 'peran'>(tabAwal);
     const [dialogTerbuka, setDialogTerbuka] = useState(false);
@@ -175,6 +175,17 @@ export default function Akun() {
         }
     }
     const galat = form.errors as Partial<Record<string, string>>;
+    // Akun sendiri yang admin (atau admin aktif terakhir) tidak
+    // dapat diturunkan perannya/dinonaktifkan; server menegakkan
+    // hal yang sama, form mengunci pilihannya sejak awal.
+    const akunSendiri =
+        sedangDiubah !== null && sedangDiubah.id === auth.user?.id;
+    const jumlahAdminAktif = akun.filter(
+        (item) => item.peran === 'admin' && item.aktif,
+    ).length;
+    const peranTerkunci =
+        sedangDiubah?.peran === 'admin' &&
+        (akunSendiri || (sedangDiubah.aktif && jumlahAdminAktif <= 1));
 
     return (
         <AdminLayout judul="Akun Pengguna">
@@ -460,6 +471,7 @@ export default function Akun() {
                             <Label htmlFor="peran">Peran</Label>
                             <Select
                                 value={form.data.peran}
+                                disabled={peranTerkunci}
                                 onValueChange={(nilai) =>
                                     form.setData('peran', nilai)
                                 }
@@ -490,6 +502,13 @@ export default function Akun() {
                                 <p className="text-sm text-muted-foreground">
                                     Admin memegang semua izin; pilihan izin di
                                     bawah tidak berlaku.
+                                </p>
+                            )}
+                            {peranTerkunci && (
+                                <p className="text-sm text-muted-foreground">
+                                    {akunSendiri
+                                        ? 'Ini akun Anda sendiri: peran dan status aktifnya tidak dapat diubah dari sini agar Anda tidak terkunci di luar.'
+                                        : 'Ini admin aktif terakhir: peran dan status aktifnya tidak dapat diubah.'}
                                 </p>
                             )}
                             {paketTerpilih && (
@@ -549,17 +568,28 @@ export default function Akun() {
                                 ))}
                         </fieldset>
 
-                        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
-                            <input
-                                type="checkbox"
-                                className="size-5 accent-primary"
-                                checked={form.data.aktif}
-                                onChange={(e) =>
-                                    form.setData('aktif', e.target.checked)
-                                }
-                            />
-                            Akun aktif (dapat masuk)
-                        </label>
+                        <div className="flex flex-col gap-1">
+                            <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+                                <input
+                                    type="checkbox"
+                                    className="size-5 accent-primary"
+                                    checked={form.data.aktif}
+                                    disabled={peranTerkunci}
+                                    onChange={(e) =>
+                                        form.setData('aktif', e.target.checked)
+                                    }
+                                />
+                                Akun aktif (dapat masuk)
+                            </label>
+                            {galat.aktif && (
+                                <p
+                                    role="alert"
+                                    className="text-sm text-destructive"
+                                >
+                                    {galat.aktif}
+                                </p>
+                            )}
+                        </div>
 
                         <DialogFooter>
                             <Button

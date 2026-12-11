@@ -167,6 +167,16 @@ class InventarisController extends Controller
 
     public function update(Request $request, AsetDesa $aset): RedirectResponse
     {
+        // Massal berjumlah lebih dari 1 tidak boleh berubah
+        // menjadi satuan: jumlahnya akan hilang diam-diam.
+        // Pemeriksaan awal ini memberi pesan menyebut jumlah
+        // sekarang; pemeriksaan di dalam transaksi terkunci di
+        // bawah yang menentukan saat ada ubah bersamaan.
+        $this->pastikanTidakMassalKeSatuan(
+            $aset,
+            (string) $request->input('kategori', $aset->kategori),
+            (string) $request->input('pencatatan', $aset->pencatatan),
+        );
         // Gabung data lama dengan isian yang dikirim agar ubah
         // sebagian tidak mengosongkan kolom lain.
         $gabungan = array_merge(
@@ -183,6 +193,9 @@ class InventarisController extends Controller
                         ->whereKey($aset->getKey())
                         ->lockForUpdate()->firstOrFail();
                     $sebelum = $this->ringkas($terkunci);
+                    $this->pastikanTidakMassalKeSatuan(
+                        $terkunci, $data['kategori'], $data['pencatatan'],
+                    );
                     $fotoLamaPath = $terkunci->foto_path;
                     // Jumlah tidak boleh turun di bawah unit yang
                     // sedang dipinjam warga.
@@ -252,7 +265,8 @@ class InventarisController extends Controller
         $valid = $request->validate([
             'alasan_penghapusan' => ['required', 'string', 'min:3', 'max:1000'],
             'tanggal_penghapusan' => [
-                'required', 'date_format:Y-m-d', 'before_or_equal:today',
+                'required', 'date_format:Y-m-d',
+                'before_or_equal:'.WaktuSurat::sekarang()->format('Y-m-d'),
             ],
         ], [
             'alasan_penghapusan.required' => 'Alasan penghapusan wajib diisi.',
@@ -308,6 +322,48 @@ class InventarisController extends Controller
 
         return $this->tujuanDetail($request, $aset)
             ->with('status', "Aset {$aset->kode} berhasil dihapuskan dari daftar aktif.");
+    }
+
+    /**
+     * Pulihkan aset yang sudah dihapuskan menjadi aktif lagi.
+     * Berizin inventaris.ubah, sama seperti menghapuskan. Alasan
+     * dan tanggal penghapusan lama dibersihkan dari catatan aktif
+     * tetapi tetap tercatat pada audit pemulihan. Aset yang
+     * sedang dipinjam (keadaan aneh data lama) tidak dipulihkan
+     * sebelum pengembaliannya dicatat.
+     */
+    public function pulihkan(Request $request, AsetDesa $aset): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $aset): void {
+            $terkunci = AsetDesa::query()->whereKey($aset->getKey())
+                ->lockForUpdate()->firstOrFail();
+            if ($terkunci->status !== AsetDesa::STATUS_DIHAPUSKAN) {
+                throw ValidationException::withMessages([
+                    'aset' => 'Aset ini tidak sedang dihapuskan, jadi tidak perlu dipulihkan.',
+                ]);
+            }
+            if ($terkunci->peminjamanAktif()->exists()) {
+                throw ValidationException::withMessages([
+                    'aset' => 'Aset ini tercatat dihapuskan tetapi masih dipinjam warga. Catat pengembaliannya dulu sebelum memulihkan.',
+                ]);
+            }
+            $alasanLama = $terkunci->alasan_penghapusan;
+            $tanggalLama = $terkunci->tanggal_penghapusan?->format('Y-m-d');
+            $terkunci->update([
+                'status' => AsetDesa::STATUS_AKTIF,
+                'alasan_penghapusan' => null,
+                'tanggal_penghapusan' => null,
+            ]);
+            Audit::catat($request->user(), 'inventaris_dipulihkan', $terkunci, [
+                'kode' => [$terkunci->kode, $terkunci->kode],
+                'status' => [AsetDesa::STATUS_DIHAPUSKAN, AsetDesa::STATUS_AKTIF],
+                'alasan_penghapusan' => [$alasanLama, null],
+                'tanggal_penghapusan' => [$tanggalLama, null],
+            ]);
+        });
+
+        return $this->tujuanDetail($request, $aset)
+            ->with('status', "Aset {$aset->kode} berhasil dipulihkan ke daftar aktif.");
     }
 
     /**
@@ -494,6 +550,8 @@ class InventarisController extends Controller
      * Hapus permanen beserta fotonya. Berizin inventaris.hapus
      * (tidak masuk paket operator, tetap admin/izin manual) dan
      * tercatat audit log tanpa nilai aset dan tanpa path foto.
+     * Wajib lewat hapuskan beralasan dulu: aset aktif tidak bisa
+     * dihapus permanen langsung.
      */
     public function destroy(Request $request, AsetDesa $aset): RedirectResponse
     {
@@ -505,6 +563,11 @@ class InventarisController extends Controller
                     'aset' => 'Aset ini sedang dipinjam warga. Catat pengembaliannya dulu sebelum menghapus permanen.',
                 ]);
             }
+            if ($terkunci->status !== AsetDesa::STATUS_DIHAPUSKAN) {
+                throw ValidationException::withMessages([
+                    'aset' => 'Aset aktif tidak bisa dihapus permanen langsung. Hapuskan dulu dengan alasan dan tanggal penghapusan, baru hapus permanen dari catatan yang sudah dihapuskan.',
+                ]);
+            }
             $fotoLama = $terkunci->foto_path;
             Audit::catat($request->user(), 'inventaris_dihapus_permanen',
                 $terkunci, [
@@ -512,6 +575,12 @@ class InventarisController extends Controller
                     'nama' => [$terkunci->nama, null],
                     'kategori' => [$terkunci->kategori, null],
                     'status' => [$terkunci->status, null],
+                    // Alasan hapuskan ikut di baris permanen agar
+                    // satu baris log ini tetap bermakna penuh.
+                    'alasan_penghapusan' => [$terkunci->alasan_penghapusan, null],
+                    'tanggal_penghapusan' => [
+                        $terkunci->tanggal_penghapusan?->format('Y-m-d'), null,
+                    ],
                     'foto' => [self::penandaFoto($fotoLama), null],
                 ]);
             $terkunci->delete();
@@ -627,7 +696,6 @@ class InventarisController extends Controller
                 'filter' => [null, $this->filterAudit($filter)],
             ]);
         $pengaturan = PengaturanDesa::current();
-        $kepala = PerangkatDesa::kepalaDesaAktif();
 
         return Inertia::render('Inventaris/Cetak', [
             'kop' => $this->kop($pengaturan),
@@ -658,9 +726,11 @@ class InventarisController extends Controller
                 WaktuSurat::sekarang(),
             ),
             'penandatangan' => [
-                'nama' => $kepala?->nama
-                    ?: (trim((string) $pengaturan->nama_kepala_desa)
-                        ?: null),
+                // Kepala masa lewat tidak dipakai; fallback manual
+                // nama pengaturan berbeda tetap dihormati.
+                'nama' => PerangkatDesa::namaKepalaDesaSah(
+                    $pengaturan->nama_kepala_desa,
+                ),
                 'jabatan' => 'Kepala Desa',
             ],
         ]);
@@ -936,6 +1006,27 @@ class InventarisController extends Controller
                     ->count(),
             ],
         ];
+    }
+
+    /**
+     * Blokir ubah pencatatan massal berjumlah lebih dari 1 menjadi
+     * satuan (termasuk lewat kategori terkunci satuan), agar
+     * jumlah tidak hilang diam-diam. Jalan sahnya: kurangi jumlah
+     * menjadi 1 dulu selagi massal, atau catat unit lain sebagai
+     * data tersendiri.
+     */
+    private function pastikanTidakMassalKeSatuan(
+        AsetDesa $aset,
+        string $kategoriBaru,
+        string $pencatatanBaru,
+    ): void {
+        if ($aset->pencatatan === AsetDesa::PENCATATAN_MASSAL
+            && $aset->jumlah > 1
+            && AsetDesa::satuan($kategoriBaru, $pencatatanBaru)) {
+            throw ValidationException::withMessages([
+                'pencatatan' => "Pencatatan massal aset ini berjumlah {$aset->jumlah} {$aset->satuan}, jadi tidak bisa diubah menjadi satuan karena {$aset->jumlah} {$aset->satuan} itu akan hilang dari catatan. Kurangi jumlahnya menjadi 1 dulu selagi tetap massal bila memang tinggal satu, atau catat unit lainnya sebagai data tersendiri berkode sendiri.",
+            ]);
+        }
     }
 
     /**

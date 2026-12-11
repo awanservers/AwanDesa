@@ -170,10 +170,15 @@
                         @if ($desa->nama_kepala_desa)
                             <p><strong>{{ $desa->nama_kepala_desa }}</strong>, Kepala {{ $namaDesa }}.</p>
                         @endif
+                    @elseif ($sambutan_kepala_disembunyikan ?? false)
+                        <p>
+                            Halaman ini memuat identitas {{ $namaDesa }} dan
+                            perangkat desa yang masih menjabat.
+                        </p>
                     @else
                         <p>
                             Halaman ini memuat identitas {{ $namaDesa }} dan
-                            perangkat desa aktif. Sambutan kepala desa dapat
+                            perangkat desa yang masih menjabat. Sambutan kepala desa dapat
                             dibaca di <a href="{{ route('publik.beranda') }}">beranda</a>.
                         </p>
                     @endif
@@ -188,7 +193,7 @@
                 <h2 id="judul-perangkat">Perangkat Desa</h2>
             </div>
             @if (! $ada_perangkat)
-                <p class="kosong">Belum ada perangkat desa aktif yang tercatat. Nama dan jabatan perangkat akan tampil di sini setelah diisi operator.</p>
+                <p class="kosong">Belum ada perangkat desa yang masih menjabat dan tercatat. Nama dan jabatan perangkat akan tampil di sini setelah diisi operator.</p>
             @else
                 @if ($kepala_desa)
                     <article class="kepala-desa">

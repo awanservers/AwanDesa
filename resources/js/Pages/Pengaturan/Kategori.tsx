@@ -341,7 +341,15 @@ export default function KategoriMaster() {
                                 }
                                 maxLength={100}
                                 required
+                                aria-describedby="bantuan-nama-kategori"
                             />
+                            <p
+                                id="bantuan-nama-kategori"
+                                className="text-sm text-muted-foreground"
+                            >
+                                Maksimal 100 karakter (ringkasannya
+                                maksimal 80 karakter).
+                            </p>
                             {galat.nama && (
                                 <p
                                     role="alert"

@@ -53,6 +53,8 @@ interface BarisPenduduk {
 
 interface Filter {
     q: string;
+    cari: string;
+    cari_label: string;
     dusun_id: string;
     rw_id: string;
     rt_id: string;
@@ -63,6 +65,7 @@ interface Filter {
 interface PendudukProps {
     penduduk: Halaman<BarisPenduduk>;
     filter: Filter;
+    cari_kedaluwarsa: boolean;
     wilayah: Dusun[];
     kategori: Kategori;
     izin: {
@@ -76,7 +79,15 @@ interface PendudukProps {
 }
 
 export default function Index() {
-    const { penduduk, filter, wilayah, kategori, izin, flash } =
+    const {
+        penduduk,
+        filter,
+        cari_kedaluwarsa,
+        wilayah,
+        kategori,
+        izin,
+        flash,
+    } =
         usePage<PropsBersama & PendudukProps>().props;
     const [cari, setCari] = useState<Filter>(filter);
     const [memuat, setMemuat] = useState(false);
@@ -85,17 +96,42 @@ export default function Index() {
     const [menghapus, setMenghapus] = useState(false);
     const [galatHapus, setGalatHapus] = useState<string | undefined>();
 
-    const adaFilter = Object.values(filter).some((nilai) => nilai !== '');
+    const adaFilter =
+        cari_kedaluwarsa ||
+        Object.values(filter).some((nilai) => nilai !== '');
 
     function muat(parameter: Filter) {
         setGalatMuat(false);
-        router.get('/admin/penduduk', { ...parameter }, {
+        const { cari_label: _label, ...isi } = parameter;
+        const pilihan = {
             preserveState: true,
             preserveScroll: true,
             onStart: () => setMemuat(true),
             onError: () => setGalatMuat(true),
             onFinish: () => setMemuat(false),
-        });
+        };
+        // NIK lengkap dikirim lewat POST agar tidak masuk URL;
+        // sesudahnya kotak cari dikosongkan dan hasil ditandai
+        // label tersamar dari server.
+        if (/^\d{16}$/.test(parameter.q.trim())) {
+            router.post('/admin/penduduk/cari', { ...isi, cari: '' }, {
+                ...pilihan,
+                onSuccess: () =>
+                    setCari((sebelum) => ({ ...sebelum, q: '' })),
+            });
+            return;
+        }
+        router.get(
+            '/admin/penduduk',
+            { ...isi, cari: parameter.q === '' ? parameter.cari : '' },
+            pilihan,
+        );
+    }
+
+    function hapusCariNomor() {
+        const berikut = { ...cari, q: '', cari: '', cari_label: '' };
+        setCari(berikut);
+        muat(berikut);
     }
 
     const { ubahFilter, ubahFilterBanyak } = useFilterLangsung(
@@ -107,8 +143,8 @@ export default function Index() {
 
     function aturUlang() {
         const kosong: Filter = {
-            q: '', dusun_id: '', rw_id: '', rt_id: '',
-            status_domisili_id: '', status_aktif: '',
+            q: '', cari: '', cari_label: '', dusun_id: '', rw_id: '',
+            rt_id: '', status_domisili_id: '', status_aktif: '',
         };
         setCari(kosong);
         router.get('/admin/penduduk', {}, {
@@ -141,7 +177,9 @@ export default function Index() {
     }
 
     const parameterEkspor = new URLSearchParams(
-        Object.entries(filter).filter(([, nilai]) => nilai !== ''),
+        Object.entries(filter).filter(
+            ([kunci, nilai]) => nilai !== '' && kunci !== 'cari_label',
+        ),
     ).toString();
 
     return (
@@ -202,9 +240,9 @@ export default function Index() {
             <FilterBar className="mt-6">
                 <FilterCari
                     id="q"
-                    label="Cari nama atau NIK"
+                    label="Cari nama atau NIK lengkap"
                     value={cari.q}
-                    placeholder="Cari nama atau NIK…"
+                    placeholder="Cari nama, atau NIK lengkap 16 digit…"
                     onChange={(nilai) => ubahFilter('q', nilai)}
                 />
                 <PilihanWilayah
@@ -246,6 +284,38 @@ export default function Index() {
                 {adaFilter && <FilterReset onClick={aturUlang} />}
             </FilterBar>
 
+            {cari_kedaluwarsa && (
+                <p
+                    role="alert"
+                    className="mt-3 flex flex-wrap items-center gap-2 text-sm text-destructive"
+                >
+                    Pencarian nomor sudah kedaluwarsa. Cari ulang
+                    nomornya untuk melihat hasil.
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={aturUlang}
+                    >
+                        Atur Ulang Filter
+                    </Button>
+                </p>
+            )}
+
+            {filter.cari_label && (
+                <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    Hasil pencarian NIK {filter.cari_label}.
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={hapusCariNomor}
+                    >
+                        Hapus pencarian nomor
+                    </Button>
+                </p>
+            )}
+
             <div className="mt-6 overflow-hidden rounded-lg border border-border">
                 {galatMuat ? (
                     <DataState
@@ -259,11 +329,13 @@ export default function Index() {
                         keadaan="kosong"
                         judul={adaFilter ? 'Tidak ada penduduk yang cocok' : 'Belum ada data penduduk'}
                         keterangan={
-                            adaFilter
-                                ? 'Ubah kata pencarian atau atur ulang filter untuk melihat data lain.'
-                                : izin.tambah
-                                  ? 'Tambahkan penduduk pertama untuk mulai mengisi data desa.'
-                                  : 'Data penduduk belum diisi. Minta operator berizin tambah untuk mengisinya.'
+                            cari_kedaluwarsa
+                                ? 'Pencarian nomor sudah kedaluwarsa. Cari ulang nomornya untuk melihat hasil.'
+                                : adaFilter
+                                  ? 'Ubah kata pencarian atau atur ulang filter untuk melihat data lain.'
+                                  : izin.tambah
+                                    ? 'Tambahkan penduduk pertama untuk mulai mengisi data desa.'
+                                    : 'Data penduduk belum diisi. Minta operator berizin tambah untuk mengisinya.'
                         }
                         aksi={
                             adaFilter ? (

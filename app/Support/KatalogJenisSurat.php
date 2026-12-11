@@ -10,20 +10,30 @@ use Illuminate\Support\Facades\Schema;
  * Katalog jenis surat baku layanan surat operator (fase 2).
  *
  * Delapan jenis awal disediakan aplikasi sebagai template teks
- * ber-placeholder; redaksi, kode klasifikasi, dan status aktif dapat
- * diubah admin dan tidak pernah ditimpa sinkronisasi. Jenis baku yang
- * dihapus keras dicatat sebagai tombstone (pola kategori master
- * fase 1) agar tidak hidup lagi saat update/restore, karena jalur
- * update tidak menjalankan db:seed.
+ * ber-placeholder; nama, kode klasifikasi, status aktif, dan urutan
+ * dapat diubah admin dan tidak pernah ditimpa sinkronisasi. Jenis
+ * baku yang dihapus keras dicatat sebagai tombstone (pola kategori
+ * master fase 1) agar tidak hidup lagi saat update/restore, karena
+ * jalur update tidak menjalankan db:seed.
+ *
+ * Sinkronisasi update melengkapi template baku yang belum lengkap
+ * (lihat lengkapiTemplateBaku): redaksi yang masih persis versi baku
+ * lama yang dikenal diganti redaksi katalog terbaru, redaksi buatan
+ * desa tidak ditimpa melainkan disisipi placeholder field baku wajib
+ * yang belum ada, dan field baku yang hilang ditambahkan tanpa
+ * menghapus field buatan desa.
  *
  * Placeholder redaksi hanya dari daftar putih RenderSurat (nama, nik,
  * tempat_lahir, tanggal_lahir, umur, jenis_kelamin, agama, pekerjaan,
  * status_perkawinan, alamat, dusun, rw, rt, keperluan, nama_desa,
  * hari_meninggal dan hari_lahir_bayi (turunan tanggal isian),
- * kecamatan, kabupaten, tanggal_surat, nomor_surat, nama_kepala_desa)
- * ditambah {{isian_<kunci>}} untuk field tambahan jenis itu. Field
- * yang dirujuk redaksi selalu wajib, agar surat tidak tercetak dengan
- * lubang kosong; field tidak wajib hanya tercatat di snapshot.
+ * pembuka_penandatangan (jabatan penandatangan + wilayah, mengikuti
+ * Kepala Desa/a.n./Plt.), kecamatan, kabupaten, tanggal_surat,
+ * nomor_surat, nama_kepala_desa) ditambah {{isian_<kunci>}} untuk
+ * field tambahan jenis itu. Field yang dirujuk redaksi selalu wajib,
+ * agar surat tidak tercetak dengan lubang kosong. Dua field tidak
+ * wajib (penghasilan_per_bulan SKTM, jumlah_pengikut pindah) tidak
+ * dirujuk redaksi; SuratService mencetaknya hanya bila diisi.
  */
 class KatalogJenisSurat
 {
@@ -247,84 +257,174 @@ class KatalogJenisSurat
                 ['kunci_baku' => $definisi['kunci_baku']],
                 [...$definisi, 'aktif' => true, 'urutan' => $urutan + 1],
             );
-            self::naikkanTemplateLama($jenis, $definisi);
+            self::lengkapiTemplateBaku($jenis, $definisi);
         }
     }
 
     /**
-     * Definisi lama (sebelum v0.8.0) persis seperti yang dulu
-     * dibagikan katalog, untuk mengenali jenis yang belum pernah
-     * diubah desa.
+     * Redaksi baku lama yang dikenal untuk satu jenis: versi
+     * sebelum v0.8.2 (pembuka masih menulis Kepala Desa secara
+     * harfiah) dan, untuk kelahiran/kematian, versi sebelum v0.8.0
+     * (tanpa jam dan data pelapor lengkap). Tiap versi juga dikenal
+     * dalam varian alamat lama "RT {{rt}} RW {{rw}}" tanpa garis
+     * miring, karena template yang terpasang sebelum kerapian cetak
+     * memakai bentuk itu dan pencocokan persis satu bentuk saja
+     * membuat template live tidak pernah naik (temuan QA v0.8.2).
      *
-     * @return array<string, array{field_tambahan: list<array{kunci: string, label: string, tipe: string, wajib: bool}>, template_redaksi: string}>
+     * @param  array{kunci_baku: string, template_redaksi: string}  $definisi
+     * @return list<string>
      */
-    private static function definisiLama(): array
+    private static function redaksiLamaDikenal(array $definisi): array
     {
-        return [
-            'kelahiran' => [
-                'field_tambahan' => [
-                    ['kunci' => 'nama_bayi', 'label' => 'Nama bayi', 'tipe' => 'teks', 'wajib' => true],
-                    ['kunci' => 'jenis_kelamin_bayi', 'label' => 'Jenis kelamin bayi', 'tipe' => 'teks', 'wajib' => true],
-                    ['kunci' => 'tempat_lahir_bayi', 'label' => 'Tempat lahir bayi', 'tipe' => 'teks', 'wajib' => true],
-                    ['kunci' => 'tanggal_lahir_bayi', 'label' => 'Tanggal lahir bayi', 'tipe' => 'tanggal', 'wajib' => true],
-                    ['kunci' => 'nama_ayah', 'label' => 'Nama ayah', 'tipe' => 'teks', 'wajib' => true],
-                    ['kunci' => 'nama_ibu', 'label' => 'Nama ibu', 'tipe' => 'teks', 'wajib' => true],
-                ],
-                'template_redaksi' => implode("\n\n", [
-                    self::pembuka(),
-                    'Pada tanggal {{isian_tanggal_lahir_bayi}} di '
-                    .'{{isian_tempat_lahir_bayi}} telah lahir seorang anak '
-                    .'{{isian_jenis_kelamin_bayi}} bernama {{isian_nama_bayi}}, '
-                    .'anak dari {{isian_nama_ayah}} dan {{isian_nama_ibu}}.',
-                    'Surat keterangan kelahiran ini dibuat berdasarkan '
-                    ."keterangan pelapor berikut:\n".self::blokIdentitas(denganUmur: false),
-                    self::keperluan(),
-                    self::penutup(),
-                ]),
-            ],
-            'kematian' => [
-                'field_tambahan' => [
-                    ['kunci' => 'tanggal_meninggal', 'label' => 'Tanggal meninggal', 'tipe' => 'tanggal', 'wajib' => true],
-                    ['kunci' => 'tempat_meninggal', 'label' => 'Tempat meninggal', 'tipe' => 'teks', 'wajib' => true],
-                    ['kunci' => 'sebab_meninggal', 'label' => 'Sebab meninggal', 'tipe' => 'teks', 'wajib' => false],
-                ],
-                'template_redaksi' => self::redaksi(
-                    'adalah benar penduduk Desa {{nama_desa}} yang telah '
-                    .'meninggal dunia pada tanggal {{isian_tanggal_meninggal}} '
-                    .'di {{isian_tempat_meninggal}}.',
-                    denganUmur: false,
-                ),
-            ],
-        ];
+        $versi = [str_replace(
+            self::pembuka(),
+            self::pembukaLama(),
+            $definisi['template_redaksi'],
+        )];
+
+        if ($definisi['kunci_baku'] === 'kelahiran') {
+            $versi[] = implode("\n\n", [
+                self::pembukaLama(),
+                'Pada tanggal {{isian_tanggal_lahir_bayi}} di '
+                .'{{isian_tempat_lahir_bayi}} telah lahir seorang anak '
+                .'{{isian_jenis_kelamin_bayi}} bernama {{isian_nama_bayi}}, '
+                .'anak dari {{isian_nama_ayah}} dan {{isian_nama_ibu}}.',
+                'Surat keterangan kelahiran ini dibuat berdasarkan '
+                ."keterangan pelapor berikut:\n".self::blokIdentitas(denganUmur: false),
+                self::keperluan(),
+                self::penutup(),
+            ]);
+        }
+        if ($definisi['kunci_baku'] === 'kematian') {
+            $versi[] = implode("\n\n", [
+                self::pembukaLama(),
+                self::blokIdentitas(denganUmur: false),
+                'Yang bersangkutan adalah benar penduduk Desa {{nama_desa}} '
+                .'yang telah meninggal dunia pada tanggal '
+                .'{{isian_tanggal_meninggal}} di {{isian_tempat_meninggal}}.',
+                self::keperluan(),
+                self::penutup(),
+            ]);
+        }
+
+        $dikenal = [];
+        foreach ($versi as $redaksi) {
+            $dikenal[] = $redaksi;
+            $dikenal[] = str_replace(
+                'RT {{rt}}/RW {{rw}}',
+                'RT {{rt}} RW {{rw}}',
+                $redaksi,
+            );
+        }
+
+        return array_values(array_unique($dikenal));
     }
 
     /**
-     * Naikkan template lama ke definisi lengkap v0.8.0 (jam dan
-     * data pelapor) hanya bila redaksi dan field tambahannya masih
-     * persis bawaan lama. Ubahan desa sekecil apa pun pada salah
-     * satunya membuat jenis itu tidak disentuh; nama, kode, status
-     * aktif, dan urutan tidak pernah ditimpa.
+     * Lengkapi template baku yang belum lengkap tanpa menimpa
+     * ubahan desa. Aturannya:
      *
-     * @param  array{field_tambahan: mixed, template_redaksi: string}  $definisi
+     * - Nama, kode klasifikasi, status aktif, dan urutan tidak
+     *   pernah disentuh.
+     * - Field baku yang hilang ditambahkan di akhir daftar field;
+     *   definisi field yang sudah ada (termasuk field buatan desa)
+     *   dipertahankan apa adanya, kecuali flag wajib field baku yang
+     *   placeholder-nya dirujuk redaksi dinaikkan menjadi wajib
+     *   agar surat tidak tercetak dengan lubang kosong.
+     * - Redaksi yang masih persis salah satu versi baku lama yang
+     *   dikenal diganti redaksi katalog terbaru utuh. Pencocokan
+     *   dan sisipan bekerja di atas redaksi ternormalisasi CRLF
+     *   ke LF, karena textarea browser menyimpan CRLF.
+     * - Redaksi buatan desa tidak ditimpa: pembuka literal Kepala
+     *   Desa (termasuk varian tanpa koma antarwilayah) diganti
+     *   placeholder pembuka_penandatangan agar a.n./Plt. benar,
+     *   dan placeholder field baku wajib yang belum ada (dan
+     *   penanda hari kelahiran/kematian) disisipkan sebagai baris
+     *   berlabel sebelum paragraf keperluan/penutup. Field baku
+     *   tidak wajib (penghasilan SKTM, jumlah pengikut pindah)
+     *   tidak disisipkan ke redaksi; SuratService mencetaknya
+     *   saat render hanya bila diisi.
+     *
+     * Idempoten: sinkronisasi berikutnya tidak mengubah apa pun.
+     *
+     * @param  array{kunci_baku: string, field_tambahan: list<array{kunci: string, label: string, tipe: string, wajib: bool}>, template_redaksi: string}  $definisi
      */
-    private static function naikkanTemplateLama(
+    private static function lengkapiTemplateBaku(
         JenisSurat $jenis,
         array $definisi,
     ): void {
         // Jenis yang baru dibuat sudah memakai definisi lengkap.
-        $lama = self::definisiLama()[$jenis->kunci_baku ?? ''] ?? null;
-        if ($lama === null || $jenis->wasRecentlyCreated) {
+        if ($jenis->wasRecentlyCreated) {
             return;
         }
-        if ($jenis->template_redaksi !== $lama['template_redaksi']
-            || self::normalisasiField($jenis->field_tambahan)
-                !== self::normalisasiField($lama['field_tambahan'])) {
-            return;
+
+        $field = self::normalisasiField($jenis->field_tambahan);
+        $indeks = [];
+        foreach ($field as $i => $satu) {
+            $indeks[$satu['kunci']] ??= $i;
         }
-        $jenis->update([
-            'field_tambahan' => $definisi['field_tambahan'],
-            'template_redaksi' => $definisi['template_redaksi'],
-        ]);
+        foreach ($definisi['field_tambahan'] as $baku) {
+            if (! isset($indeks[$baku['kunci']])) {
+                $indeks[$baku['kunci']] = count($field);
+                $field[] = $baku;
+            }
+        }
+
+        $redaksi = RenderSurat::normalisasiRedaksi(
+            (string) $jenis->template_redaksi,
+        );
+        if (in_array(trim($redaksi), self::redaksiLamaDikenal($definisi), true)) {
+            $redaksi = $definisi['template_redaksi'];
+        } elseif (trim($redaksi) !== trim($definisi['template_redaksi'])) {
+            $redaksi = RenderSurat::gantiPembukaLiteral($redaksi);
+            $baris = [];
+            $hari = match ($definisi['kunci_baku']) {
+                'kelahiran' => ['hari_lahir_bayi', 'Hari lahir bayi'],
+                'kematian' => ['hari_meninggal', 'Hari meninggal'],
+                default => null,
+            };
+            if ($hari !== null
+                && ! self::placeholderAda($redaksi, $hari[0])) {
+                $baris[] = $hari[1].': {{'.$hari[0].'}}';
+            }
+            foreach ($definisi['field_tambahan'] as $baku) {
+                if ($baku['wajib']
+                    && ! self::placeholderAda($redaksi, 'isian_'.$baku['kunci'])) {
+                    $label = $field[$indeks[$baku['kunci']]]['label'];
+                    $baris[] = $label.': {{isian_'.$baku['kunci'].'}}';
+                }
+            }
+            if ($baris !== []) {
+                $redaksi = RenderSurat::sisipkanParagrafSebelumPenutup(
+                    $redaksi,
+                    implode("\n", $baris),
+                );
+            }
+        }
+
+        foreach ($definisi['field_tambahan'] as $baku) {
+            $i = $indeks[$baku['kunci']];
+            if (! $field[$i]['wajib']
+                && self::placeholderAda($redaksi, 'isian_'.$baku['kunci'])) {
+                $field[$i]['wajib'] = true;
+            }
+        }
+
+        if ($field !== self::normalisasiField($jenis->field_tambahan)
+            || $redaksi !== (string) $jenis->template_redaksi) {
+            $jenis->update([
+                'field_tambahan' => $field,
+                'template_redaksi' => $redaksi,
+            ]);
+        }
+    }
+
+    private static function placeholderAda(string $redaksi, string $nama): bool
+    {
+        return preg_match(
+            '/\{\{[ \t]*'.preg_quote($nama, '/').'[ \t]*\}\}/',
+            $redaksi,
+        ) === 1;
     }
 
     /** @return list<array{kunci: string, label: string, tipe: string, wajib: bool}> */
@@ -334,12 +434,20 @@ class KatalogJenisSurat
             return [];
         }
 
-        return array_values(array_map(fn ($satu): array => [
-            'kunci' => (string) ($satu['kunci'] ?? ''),
-            'label' => (string) ($satu['label'] ?? ''),
-            'tipe' => (string) ($satu['tipe'] ?? ''),
-            'wajib' => (bool) ($satu['wajib'] ?? false),
-        ], $field));
+        $hasil = [];
+        foreach ($field as $satu) {
+            if (! is_array($satu)) {
+                continue;
+            }
+            $hasil[] = [
+                'kunci' => (string) ($satu['kunci'] ?? ''),
+                'label' => (string) ($satu['label'] ?? ''),
+                'tipe' => (string) ($satu['tipe'] ?? ''),
+                'wajib' => (bool) ($satu['wajib'] ?? false),
+            ];
+        }
+
+        return $hasil;
     }
 
     /**
@@ -371,7 +479,20 @@ class KatalogJenisSurat
         ]);
     }
 
+    /**
+     * Pembuka mengikuti penandatangan: SuratService mengisi
+     * {{pembuka_penandatangan}} dengan "Kepala Desa ...",
+     * "Sekretaris Desa ..., atas nama Kepala Desa", atau
+     * "Plt. Kepala Desa ..." beserta kecamatan dan kabupatennya.
+     */
     private static function pembuka(): string
+    {
+        return 'Yang bertanda tangan di bawah ini, '
+            .'{{pembuka_penandatangan}}, menerangkan bahwa:';
+    }
+
+    /** Pembuka versi sebelum v0.8.2, untuk mengenali redaksi lama. */
+    private static function pembukaLama(): string
     {
         return 'Yang bertanda tangan di bawah ini, Kepala Desa '
             .'{{nama_desa}}, Kecamatan {{kecamatan}}, Kabupaten '

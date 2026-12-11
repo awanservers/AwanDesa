@@ -238,6 +238,10 @@ export default function Detail() {
     });
     const [konfirmasiHapus, setKonfirmasiHapus] = useState(false);
     const [menghapus, setMenghapus] = useState(false);
+    const [konfirmasiPulih, setKonfirmasiPulih] = useState(false);
+    const [memulihkan, setMemulihkan] = useState(false);
+    const [galatPulih, setGalatPulih] = useState<string | undefined>();
+    const [galatHapus, setGalatHapus] = useState<string | undefined>();
 
     function hapuskan(event: FormEvent) {
         event.preventDefault();
@@ -259,10 +263,35 @@ export default function Detail() {
     }
 
     function hapusPermanen() {
+        setGalatHapus(undefined);
         router.delete(`/admin/inventaris/${aset.id}`, {
+            preserveScroll: true,
             onStart: () => setMenghapus(true),
+            onError: (galatBaru) =>
+                setGalatHapus(
+                    galatBaru.aset ??
+                        'Aset tidak dapat dihapus permanen.',
+                ),
             onFinish: () => setMenghapus(false),
         });
+    }
+
+    function pulihkan() {
+        setGalatPulih(undefined);
+        router.post(
+            `/admin/inventaris/${aset.id}/pulihkan`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setMemulihkan(true),
+                onSuccess: () => setKonfirmasiPulih(false),
+                onError: (galatBaru) =>
+                    setGalatPulih(
+                        galatBaru.aset ?? 'Aset tidak dapat dipulihkan.',
+                    ),
+                onFinish: () => setMemulihkan(false),
+            },
+        );
     }
 
     const aktif = aset.status === 'aktif';
@@ -345,6 +374,52 @@ export default function Detail() {
                     <p className="mt-1 text-sm text-muted-foreground">
                         {`Tanggal penghapusan: ${formatTanggal(aset.tanggal_penghapusan)}. Catatan aset tetap disimpan untuk audit dan tidak masuk ringkasan aset aktif.`}
                     </p>
+                    {izin.ubah &&
+                        (konfirmasiPulih ? (
+                            <div className="mt-3 grid gap-2">
+                                <p className="text-sm font-medium">
+                                    {`Pulihkan aset ${aset.kode} ke daftar aktif? Alasan dan tanggal penghapusan lama tetap tercatat di riwayat aktivitas.`}
+                                </p>
+                                {galatPulih && (
+                                    <p
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {galatPulih}
+                                    </p>
+                                )}
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        disabled={memulihkan}
+                                        onClick={pulihkan}
+                                    >
+                                        {memulihkan
+                                            ? 'Memulihkan…'
+                                            : 'Ya, Pulihkan Aset'}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={memulihkan}
+                                        onClick={() =>
+                                            setKonfirmasiPulih(false)
+                                        }
+                                    >
+                                        Batal
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="mt-3"
+                                onClick={() => setKonfirmasiPulih(true)}
+                            >
+                                Pulihkan Aset
+                            </Button>
+                        ))}
                 </section>
             )}
 
@@ -754,12 +829,19 @@ export default function Detail() {
                                 Hapus permanen
                             </h2>
                             <p className="mt-2 text-sm text-muted-foreground">
-                                Hanya bila catatan memang salah dibuat.
-                                Aset dan fotonya dihapus permanen dan
-                                tercatat di audit log. Untuk aset yang
-                                sudah tidak dipakai, gunakan hapuskan.
+                                {aktif
+                                    ? 'Aset aktif tidak bisa dihapus permanen langsung. Hapuskan dulu dengan alasan dan tanggal penghapusan, baru hapus permanen dari catatan yang sudah dihapuskan.'
+                                    : 'Hanya bila catatan memang salah dibuat. Aset dan fotonya dihapus permanen dan tercatat di audit log.'}
                             </p>
-                            {konfirmasiHapus ? (
+                            {galatHapus && (
+                                <p
+                                    role="alert"
+                                    className="mt-2 text-sm text-destructive"
+                                >
+                                    {galatHapus}
+                                </p>
+                            )}
+                            {aktif ? null : konfirmasiHapus ? (
                                 <div className="mt-3 grid gap-2">
                                     <p className="text-sm font-medium">
                                         {`Yakin hapus permanen aset ${aset.kode}?`}

@@ -24,7 +24,7 @@ import {
 export interface RingkasanModul {
     penduduk: { aktif: number; laki_laki: number; perempuan: number } | null;
     keluarga: { total: number; tanpa_kepala: number } | null;
-    perangkat: { aktif: number; total: number } | null;
+    perangkat: { aktif: number; masa_lewat: number; total: number } | null;
     surat: {
         terbit_bulan_ini: number;
         total_terbit: number;
@@ -142,12 +142,20 @@ export function RingkasanModulBeranda({
         kartu.push({
             kunci: 'perangkat',
             judul: 'Perangkat Desa',
-            keterangan: 'Jabatan yang sedang aktif dan riwayatnya.',
+            keterangan:
+                modul.perangkat.masa_lewat > 0
+                    ? 'Ada perangkat yang masa jabatannya sudah lewat dan perlu diperpanjang atau dinonaktifkan.'
+                    : 'Aktif dihitung dari yang masa jabatannya belum lewat.',
             href: '/admin/perangkat',
             labelTombol: 'Buka Perangkat',
             ikon: LandmarkIcon,
             angka: [
-                { label: 'Aktif', nilai: modul.perangkat.aktif },
+                { label: 'Masih menjabat', nilai: modul.perangkat.aktif },
+                {
+                    label: 'Masa jabatan lewat',
+                    nilai: modul.perangkat.masa_lewat,
+                    sorot: true,
+                },
                 { label: 'Total tercatat', nilai: modul.perangkat.total },
             ],
         });

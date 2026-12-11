@@ -54,7 +54,15 @@ penduduk.
   privat dan hanya tampil untuk pengguna berizin lihat penduduk.
 - **Ubah**: buka detail penduduk, lalu ubah. Perubahan identitas
   penting sebaiknya berdasarkan dokumen resmi warga.
-- **Cari**: kotak pencarian menerima nama, NIK, atau nomor KK.
+- **Cari**: kotak pencarian menerima nama (boleh sebagian) atau
+  NIK lengkap 16 digit. Nomor lengkap tidak tampil di alamat
+  halaman; di atas daftar hanya muncul penanda pencarian nomor
+  tersamar, misalnya "Hasil pencarian NIK 320101******0001",
+  dengan tombol **Hapus pencarian nomor** untuk kembali ke daftar
+  biasa. Pencarian nomor yang sudah kedaluwarsa menampilkan hasil
+  kosong dan pesan cari ulang, bukan semua data: ketik ulang
+  nomornya. Cara yang sama berlaku untuk nomor KK lengkap di menu
+  Keluarga.
 - **Ekspor**: tombol ekspor mengunduh data penduduk ke Excel.
   Berkas ekspor berisi data pribadi warga: simpan hanya di
   komputer kantor dan jangan kirim lewat grup chat umum.
@@ -79,7 +87,14 @@ keluarga dan perangkat desa.
 ## Keluarga
 
 - Menu **Keluarga** mengelompokkan penduduk berdasarkan nomor KK.
-- Satu keluarga punya satu kepala keluarga dari anggota aktifnya.
+- Keluarga baru wajib lengkap sebelum dapat disimpan: kepala
+  keluarga, wilayah (dusun, dan RW/RT bila dipilih berurutan), dan
+  minimal kepala sebagai anggota. Kepala dipilih dari anggota yang
+  dicentang. Nomor KK yang sudah dipakai keluarga lain ditolak.
+- Keluarga lama dari versi awal yang belum berkepala atau
+  berwilayah tetap dapat dibuka, tetapi simpan ubahan ditolak
+  sampai dilengkapi lewat **Ubah**; peringatan pada formulir
+  menunjukkan yang masih kurang.
 - Anggota ditambah dari penduduk yang sudah terdaftar. Bila orang
   belum ada di data penduduk, daftarkan dulu di menu Penduduk.
 - Kepala keluarga yang meninggal atau pindah harus diganti dulu
@@ -112,6 +127,13 @@ Cara tercepat mengisi data awal dari berkas Excel desa.
 - Hanya ada satu kepala desa aktif pada satu waktu. Mengganti
   kepala desa berarti mengakhiri masa tugas lama lalu menambah
   yang baru, bukan menimpa catatan lama.
+- Perangkat yang tanggal selesai masa jabatannya sudah lewat
+  ditandai **Masa jabatan lewat** di panel. Selama masa lewat, ia
+  tidak tampil di Beranda dan Profil publik dan tidak dapat
+  menjadi penandatangan surat, termasuk kepala desa pada sambutan
+  publik. Status datanya tidak berubah sendiri: perpanjang tanggal
+  selesai lewat **Ubah** bila masih bertugas, atau nonaktifkan
+  datanya bila sudah berhenti.
 - Foto perangkat disimpan privat sama seperti foto penduduk.
 
 ## Layanan surat
@@ -135,6 +157,8 @@ dan ekspor adalah izin yang berbeda.
    dilayani jenis surat kematian atau pengantar pindah. Bila orang
    belum tercatat sebagai penduduk, pakai isian manual (nama wajib,
    NIK dan data lain bila ada); surat manual ditandai di arsip.
+   Isian manual dengan NIK penduduk yang sudah tercatat aktif
+   ditolak: pilih penduduk tercatatnya, jangan isi manual.
 3. Isi keperluan, isian tambahan jenis itu (misalnya nama usaha
    untuk surat usaha, nama bayi untuk surat kelahiran), dan
    penandatangan: Kepala Desa, a.n. Kepala Desa oleh Sekretaris
@@ -142,8 +166,10 @@ dan ekspor adalah izin yang berbeda.
 4. Periksa **Pratinjau** surat utuh (kop, isi, blok tanda tangan),
    lalu terbitkan. Tanggal surat terkunci tanggal hari terbit dan
    tidak dapat dimundurkan. Nomor surat terbit otomatis berurutan
-   per jenis dan mulai lagi dari awal tiap tahun; pola nomornya
-   diatur di menu Pengaturan Desa.
+   per kode klasifikasi dan mulai lagi dari awal tiap tahun; pola
+   nomornya diatur di menu Pengaturan Desa. Kalimat pembuka surat
+   mengikuti penandatangan yang dipilih (Kepala Desa, Sekretaris
+   Desa atas nama Kepala Desa, atau Plt. Kepala Desa).
 5. Cetak dari halaman cetak: pilih kertas **A4** atau **F4**, lalu
    **Cetak / Simpan PDF**. Menyimpan PDF memakai dialog cetak yang
    sama di browser; tidak ada berkas PDF yang dibuat server.
@@ -172,12 +198,18 @@ surat, arahkan ke QR tersebut.
 - **Ekspor CSV** daftar arsip hanya untuk akun berizin ekspor.
   Berkasnya berisi data layanan warga: simpan hanya di komputer
   kantor.
+- Nomor surat lama yang terlanjur dobel dari versi awal aplikasi
+  adalah arsip resmi dan tidak diubah atau dinomori ulang oleh
+  sistem. Penerbitan berikutnya tetap berurutan unik per kode
+  klasifikasi. Bila perlu, desa mencatat penjelasan nomor dobel
+  lama itu secara manual di luar aplikasi.
 
 ### Mengelola jenis surat (izin ubah)
 
 Tombol **Kelola Jenis Surat** untuk mengubah nama, kode
 klasifikasi, redaksi, isian tambahan, dan status aktif jenis
-surat, serta menambah jenis baru. Redaksi memakai penanda seperti
+surat, serta menambah jenis baru. Kode klasifikasi harus berupa
+angka, misalnya 470 atau 474.1. Redaksi memakai penanda seperti
 `{{nama}}`, `{{nik}}`, dan `{{keperluan}}` yang diganti data warga
 saat surat dibuat; penanda yang tersedia ditampilkan pada formulir
 jenis surat. Jenis yang tidak dipakai sebaiknya **dinonaktifkan**
@@ -189,9 +221,12 @@ Surat Keterangan Kelahiran dan Surat Keterangan Kematian diisi
 lengkap: hari dan tanggal (hari terisi otomatis dari tanggal),
 jam, tempat, data bayi atau penyebab kematian, serta data pelapor
 (nama, NIK 16 digit, tanggal lahir, pekerjaan, alamat, dan hubungan
-dengan yang lahir/meninggal). Saat update, template baku lama yang
-belum pernah diubah desa dinaikkan ke isi lengkap ini; redaksi atau
-field yang sudah diubah desa tidak ditimpa.
+dengan yang lahir/meninggal). Penghasilan per bulan pada SKTM dan
+jumlah pengikut pada surat pindah ikut tercetak bila diisi. Saat
+update, template baku lama yang belum lengkap dilengkapi ke isi
+ini: nama, kode, status aktif, urutan, dan field buatan desa tidak
+diubah; redaksi buatan desa tidak ditimpa, hanya disisipi penanda
+isian baku yang belum ada.
 
 ## Cetak daftar
 
@@ -363,9 +398,14 @@ Menghapus aset secara permanen tetap wilayah admin. Tombol **Label QR** mencetak
   dan tanggal penghapusan. Aset itu keluar dari daftar dan
   ringkasan aktif, tetapi catatannya tetap tersimpan untuk
   audit dan dapat dilihat lagi lewat saring status
-  **Dihapuskan**. **Hapus permanen** hanya untuk catatan yang
-  memang keliru, berizin hapus (admin), dan tercatat di audit
-  log.
+  **Dihapuskan**. Bila penghapusan itu keliru, buka detail aset
+  berstatus Dihapuskan lalu klik **Pulihkan Aset** dan konfirmasi:
+  aset kembali ke daftar aktif, sedangkan alasan dan tanggal
+  penghapusan lama tetap tercatat di riwayat aktivitas. Aset yang
+  sedang dipinjam tidak dapat dihapuskan. **Hapus permanen** hanya
+  untuk catatan yang memang keliru, berizin hapus (admin), wajib
+  melewati **Hapuskan Aset** beralasan lebih dulu, dan tercatat di
+  audit log.
 - **Ekspor CSV** mengunduh daftar sesuai saring yang sedang
   aktif, dan **Cetak** mencetak laporan aset aktif
   sesuai saring dengan kop desa, total nilai, dan ruang tanda
@@ -381,7 +421,11 @@ Menu **Pengaturan Desa** mempunyai empat tab: **Identitas**,
 **Kop Surat**, **Keamanan** (captcha), dan **Publik** (jam
 layanan dan website). Isian berpindah tab tidak hilang; titik
 kuning pada tab berarti ada draf belum disimpan, titik merah
-berarti ada galat yang harus diperbaiki di tab itu. Menu ini
+berarti ada galat yang harus diperbaiki di tab itu. Galat isian
+tampil langsung di bawah kolomnya sebelum disimpan, dan bila
+galatnya ada di tab lain, peringatan di atas formulir menyebut
+tab tersebut: buka tab itu, perbaiki kolom bergalat, lalu simpan.
+Isian lain yang sudah diketik tidak hilang karena galat ini. Menu ini
 berisi identitas desa: nama, kecamatan,
 kabupaten/kota, provinsi, kode wilayah, alamat, kode pos, telepon,
 email, jam layanan kantor desa, website, nama kepala desa, dan
@@ -514,10 +558,16 @@ dan katalog izin).
   dapat dibuka kembali.
 - Buat backup sebelum import besar, sebelum update aplikasi, dan
   berkala (misalnya tiap pekan).
+- Restore dan update wajib memakai **backup pengaman** berumur
+  maksimal 24 jam. Buat di tab **Backup** dengan jenis
+  **pengaman**, lalu pilih backup itu pada formulir restore atau
+  update. Backup pengaman yang sudah lebih dari 24 jam, atau yang
+  umurnya tidak diketahui, tampil nonaktif dan tidak dapat
+  dipilih: buat backup pengaman baru, jangan memaksakan yang lama.
 - Restore menimpa data saat ini dengan isi backup. Hanya lakukan
-  bila memang perlu, setelah membuat backup kondisi terbaru,
-  dan pastikan tidak ada operator lain yang sedang bekerja.
-  Paket dari versi aplikasi yang lebih baru ditolak.
+  bila memang perlu, setelah membuat backup pengaman kondisi
+  terbaru, dan pastikan tidak ada operator lain yang sedang
+  bekerja. Paket dari versi aplikasi yang lebih baru ditolak.
 - Backup memuat seluruh database dan berkas unggahan, termasuk
   pengaduan warga beserta foto lampiran privatnya, inventaris
   aset desa beserta foto aset privatnya, dan konten
@@ -527,7 +577,8 @@ dan katalog izin).
 
 ## Update aplikasi (admin)
 
-1. Buat dan unduh backup terbaru lebih dulu.
+1. Buat backup pengaman (jenis pengaman, berumur maksimal 24 jam)
+   dan unduh backup terbaru lebih dulu.
 2. Menu **Update Aplikasi**, unggah paket update resmi dari
    pemelihara rilis. Paket wajib bertanda tangan sah dan
    versinya harus lebih baru; paket lain ditolak.
@@ -553,11 +604,28 @@ dan katalog izin).
    masih kosong; beri peran **Operator Inventaris** kepada
    petugas pencatat aset desa (akun peran lama tidak otomatis
    dapat melihat inventaris dan nilai aset). Inventaris tidak
-   tampil di website publik.
+   tampil di website publik. Pada update ke versi 0.8.2, template
+   surat baku lama yang belum lengkap dilengkapi otomatis (redaksi
+   buatan desa tidak ditimpa), keluarga lama yang belum lengkap
+   tetap dapat dibuka untuk dilengkapi, dan nomor surat lama yang
+   terlanjur dobel tetap utuh sebagai arsip.
 
 Jangan mengekstrak zip rilis menimpa folder aplikasi yang sedang
 berjalan sebagai cara update; gunakan menu update agar data dan
 konfigurasi tidak tertimpa.
+
+## Log Aktivitas (admin)
+
+Menu **Log Aktivitas** menunjukkan siapa melakukan apa di panel,
+satu baris bahasa sederhana per kejadian. Catatan ini hanya dapat
+dibaca, tidak dapat diubah atau dihapus dari panel. Kotak
+pencarian menerima kata dari kalimat yang tampil, misalnya nama
+warga, nama aset, atau kata seperti "menghapus" dan "memulihkan",
+dan dapat digabung dengan saring pengguna, bagian, dan rentang
+tanggal. Bila kata pencarian terlalu banyak, halaman memberi tahu
+kata yang tidak dipakai: persempit dengan kata yang paling khas
+atau saring tanggalnya. Percobaan update yang gagal tercatat
+sebagai gagal beserta alasannya, bukan sebagai berhasil.
 
 ## Lupa kata sandi
 

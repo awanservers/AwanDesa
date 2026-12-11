@@ -83,7 +83,14 @@ class PendudukTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('penduduk.data', 1)
                 ->where('penduduk.data.0.id', $satu->id));
-        $this->actingAs($admin)->get("/admin/penduduk?q={$satu->nik}")
+        // NIK lengkap lewat POST, URL hasil hanya membawa token.
+        $cariNik = $this->actingAs($admin)
+            ->post('/admin/penduduk/cari', ['q' => $satu->nik]);
+        $cariNik->assertRedirect();
+        $this->assertStringNotContainsString(
+            $satu->nik, $cariNik->headers->get('Location'),
+        );
+        $this->actingAs($admin)->get($cariNik->headers->get('Location'))
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 1));
         $this->actingAs($admin)->get("/admin/penduduk?dusun_id={$satu->dusun_id}&status_aktif=aktif")
             ->assertInertia(fn (Assert $page) => $page
@@ -419,7 +426,9 @@ class PendudukTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/penduduk?q='.substr($penduduk->nik, 0, 12))
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 0));
-        $this->actingAs($admin)->get("/admin/penduduk?q={$penduduk->nik}")
+        $cariNik = $this->actingAs($admin)
+            ->post('/admin/penduduk/cari', ['q' => $penduduk->nik]);
+        $this->actingAs($admin)->get($cariNik->headers->get('Location'))
             ->assertInertia(fn (Assert $page) => $page->has('penduduk.data', 1));
     }
 
@@ -428,13 +437,18 @@ class PendudukTest extends TestCase
         $penduduk = Penduduk::factory()->create();
         $pengekspor = User::factory()->operatorDenganIzin(['penduduk.ekspor'])->create();
 
-        $this->actingAs($pengekspor)->get("/admin/penduduk/ekspor?q={$penduduk->nik}")
-            ->assertOk();
-        $audit = AuditLog::where('aksi', 'penduduk_diekspor')->firstOrFail();
-        $this->assertSame(
-            Penduduk::samarkan($penduduk->nik),
-            $audit->perubahan['filter'][1]['q'],
+        // q NIK utuh dialihkan bertoken, ekspor jalan dari token.
+        $alihan = $this->actingAs($pengekspor)
+            ->get("/admin/penduduk/ekspor?q={$penduduk->nik}");
+        $alihan->assertRedirect();
+        $this->assertStringNotContainsString(
+            $penduduk->nik, $alihan->headers->get('Location'),
         );
+        $this->actingAs($pengekspor)
+            ->get($alihan->headers->get('Location'))->assertOk();
+        $audit = AuditLog::where('aksi', 'penduduk_diekspor')->firstOrFail();
+        // Pencarian nomor lengkap tidak menyisakan kata cari di audit.
+        $this->assertSame('', $audit->perubahan['filter'][1]['q']);
         $this->assertStringNotContainsString(
             $penduduk->nik, json_encode($audit->perubahan),
         );
@@ -468,12 +482,12 @@ class PendudukTest extends TestCase
     {
         $keluarga = Keluarga::factory()->create(['alamat' => 'Jalan Autocomplete 1']);
         $tanpaIzin = User::factory()->operatorDenganIzin(['penduduk.lihat'])->create();
-        $this->actingAs($tanpaIzin)->get('/admin/penduduk/cari-keluarga?q=Autocomplete')
+        $this->actingAs($tanpaIzin)->postJson('/admin/penduduk/cari-keluarga', ['q' => 'Autocomplete'])
             ->assertForbidden();
 
         $berizin = User::factory()->operatorDenganIzin(['penduduk.tambah'])->create();
         $respons = $this->actingAs($berizin)
-            ->get('/admin/penduduk/cari-keluarga?q=Autocomplete');
+            ->postJson('/admin/penduduk/cari-keluarga', ['q' => 'Autocomplete']);
         $respons->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.nomor_kk_masked', Penduduk::samarkan($keluarga->nomor_kk))
             // Wilayah KK ikut dikirim agar form mengisi otomatis.
@@ -485,7 +499,7 @@ class PendudukTest extends TestCase
 
         // Nomor KK sebagian tidak menemukan apa pun.
         $this->actingAs($berizin)
-            ->get('/admin/penduduk/cari-keluarga?q='.substr($keluarga->nomor_kk, 0, 12))
+            ->postJson('/admin/penduduk/cari-keluarga', ['q' => substr($keluarga->nomor_kk, 0, 12)])
             ->assertOk()->assertJsonCount(0);
     }
 

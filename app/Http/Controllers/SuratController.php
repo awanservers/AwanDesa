@@ -9,6 +9,7 @@ use App\Models\PerangkatDesa;
 use App\Models\Surat;
 use App\Services\SuratService;
 use App\Support\Audit;
+use App\Support\CariNomor;
 use App\Support\PolaCari;
 use App\Support\RenderSurat;
 use App\Support\WaktuSurat;
@@ -43,8 +44,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Sumber tercatat juga wajib penduduk.lihat, di pratinjau maupun
  * store: surat.tambah saja tidak boleh memanen NIK/biodata dengan
  * menebak penduduk_id. Sumber manual tetap cukup surat.tambah,
- * dan pesan penolakan manual ber-NIK nonaktif dibuat generik
- * untuk yang tidak memegang penduduk.lihat (lihat SuratService).
+ * dan pesan penolakan manual ber-NIK dibuat generik dan identik
+ * untuk penduduk aktif maupun nonaktif bagi yang tidak memegang
+ * penduduk.lihat (lihat SuratService).
  */
 class SuratController extends Controller
 {
@@ -257,7 +259,15 @@ class SuratController extends Controller
     {
         $pengaturan = PengaturanDesa::current();
         $kepala = PerangkatDesa::kepalaDesaAktif();
-        $sekdes = PerangkatDesa::query()->aktif()
+        $kepalaTercatat = PerangkatDesa::kepalaDesaTercatatAktif();
+        $kepalaMasaLewat = $kepala === null
+            && $kepalaTercatat !== null
+            && $kepalaTercatat->masaJabatanLewat()
+            && (trim((string) $pengaturan->nama_kepala_desa) === ''
+                || trim((string) $pengaturan->nama_kepala_desa) === $kepalaTercatat->nama);
+        $sekdes = PerangkatDesa::query()->masihMenjabat()
+            ->where('jabatan_normalisasi', 'sekretaris desa')->first();
+        $sekdesTercatat = PerangkatDesa::query()->aktif()
             ->where('jabatan_normalisasi', 'sekretaris desa')->first();
 
         return Inertia::render('Surat/Buat', [
@@ -273,7 +283,7 @@ class SuratController extends Controller
                     'izinkan_nonaktif' => (bool) $j->izinkan_nonaktif,
                     'field_tambahan' => $this->definisiField($j),
                 ])->all(),
-            'perangkat' => PerangkatDesa::query()->aktif()
+            'perangkat' => PerangkatDesa::query()->masihMenjabat()
                 ->orderBy('urutan')->orderBy('nama')->get()
                 ->map(fn (PerangkatDesa $p): array => [
                     'id' => $p->id,
@@ -281,9 +291,22 @@ class SuratController extends Controller
                     'jabatan' => $p->jabatan,
                 ])->all(),
             'penandatangan' => [
-                'kepala_nama' => $kepala?->nama
-                    ?: (trim((string) $pengaturan->nama_kepala_desa) ?: null),
+                // Kepala masa lewat tidak ditawarkan; nama
+                // pengaturan yang sama bukan jalan pintasnya.
+                'kepala_nama' => PerangkatDesa::namaKepalaDesaSah(
+                    $pengaturan->nama_kepala_desa,
+                ),
+                'kepala_masa_lewat' => $kepalaMasaLewat,
+                'kepala_selesai' => $kepalaMasaLewat
+                    ? $kepalaTercatat->selesai?->format('Y-m-d') : null,
                 'sekdes_nama' => $sekdes?->nama,
+                'sekdes_masa_lewat' => $sekdes === null
+                    && $sekdesTercatat !== null
+                    && $sekdesTercatat->masaJabatanLewat(),
+                'sekdes_selesai' => $sekdes === null
+                    && $sekdesTercatat !== null
+                    && $sekdesTercatat->masaJabatanLewat()
+                    ? $sekdesTercatat->selesai?->format('Y-m-d') : null,
             ],
             'kop' => $this->kop($pengaturan),
             'tanggal_hari_ini' => WaktuSurat::sekarang()->format('Y-m-d'),
@@ -308,8 +331,8 @@ class SuratController extends Controller
      */
     public function cariPenduduk(Request $request): JsonResponse
     {
-        $qMentah = $request->query('q', '');
-        $q = is_string($qMentah) ? trim(mb_substr($qMentah, 0, 100)) : '';
+        // q dari badan POST agar NIK lengkap tidak masuk URL.
+        $q = trim(mb_substr(CariNomor::teks($request->input('q')), 0, 100));
         if ($q === '') {
             return response()->json([]);
         }
