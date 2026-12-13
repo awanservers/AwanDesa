@@ -70,6 +70,34 @@ class BackupService
     /** @param  (Closure(): void)|null  $migrator  pengganti `migrate` untuk tes */
     public function __construct(private ?Closure $migrator = null) {}
 
+    /** @var array<string, list<string>> */
+    private array $cacheKolomTurunan = [];
+
+    /**
+     * Kolom turunan otomatis (generated column) satu tabel, mis.
+     * nomor_kk_aktif, nik_aktif, jabatan_aktif_unik. Nilainya
+     * dihitung database sendiri; mengisinya eksplisit saat insert
+     * ditolak MariaDB maupun SQLite. Karena itu kolom ini tidak
+     * ditulis ke dump backup dan dilewati saat restore, termasuk
+     * restore paket lama yang dump-nya masih memuat kolom itu.
+     *
+     * @return list<string>
+     */
+    private function kolomTurunan(string $tabel): array
+    {
+        if (! isset($this->cacheKolomTurunan[$tabel])) {
+            $this->cacheKolomTurunan[$tabel] = array_values(array_map(
+                fn (array $kolom): string => $kolom['name'],
+                array_filter(
+                    Schema::getColumns($tabel),
+                    fn (array $kolom): bool => ($kolom['generation'] ?? null) !== null,
+                ),
+            ));
+        }
+
+        return $this->cacheKolomTurunan[$tabel];
+    }
+
     private function backupPath(): string
     {
         return rtrim((string) config('awandesa.backup_path'), '/');
@@ -185,6 +213,7 @@ class BackupService
                 $query->orderBy($kolom[0]);
             }
             $baris = $query->offset($tabel['offset'])->limit($barisPerPotongan)->get();
+            $turunan = $this->kolomTurunan($tabel['nama']);
             $tujuan = "{$kerja}/isi/database/{$tabel['nama']}.json";
             $handle = fopen($tujuan, $tabel['offset'] === 0 ? 'wb' : 'ab');
             foreach ($baris as $satu) {
@@ -194,7 +223,7 @@ class BackupService
                     fn (mixed $nilai): mixed => is_string($nilai) && ! mb_check_encoding($nilai, 'UTF-8')
                         ? ['__b64' => base64_encode($nilai)]
                         : $nilai,
-                    (array) $satu
+                    array_diff_key((array) $satu, array_flip($turunan))
                 );
                 fwrite($handle, json_encode($data, JSON_UNESCAPED_UNICODE)."\n");
             }
@@ -827,14 +856,15 @@ class BackupService
     {
         foreach ($tabel as $nama) {
             $kolom = Schema::getColumnListing($nama);
+            $turunan = $this->kolomTurunan($nama);
             $handle = fopen("{$dir}/{$nama}.json", 'wb');
-            DB::table($nama)->orderBy($kolom[0] ?? 'id')->chunk(1000, function ($baris) use ($handle): void {
+            DB::table($nama)->orderBy($kolom[0] ?? 'id')->chunk(1000, function ($baris) use ($handle, $turunan): void {
                 foreach ($baris as $satu) {
                     $data = array_map(
                         fn (mixed $nilai): mixed => is_string($nilai) && ! mb_check_encoding($nilai, 'UTF-8')
                             ? ['__b64' => base64_encode($nilai)]
                             : $nilai,
-                        (array) $satu
+                        array_diff_key((array) $satu, array_flip($turunan))
                     );
                     fwrite($handle, json_encode($data, JSON_UNESCAPED_UNICODE).'
 ');
@@ -1008,7 +1038,10 @@ class BackupService
 
                         continue;
                     }
-                    $kolom = Schema::getColumnListing($tabel);
+                    $kolom = array_values(array_diff(
+                        Schema::getColumnListing($tabel),
+                        $this->kolomTurunan($tabel),
+                    ));
                     $batch = [];
                     $handle = fopen("{$dir}/{$tabel}.json", 'rb');
                     while (($baris = fgets($handle)) !== false) {
