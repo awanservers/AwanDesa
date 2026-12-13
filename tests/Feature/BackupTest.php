@@ -8,9 +8,12 @@ use App\Models\AuditLog;
 use App\Models\Galeri;
 use App\Models\JenisSurat;
 use App\Models\KategoriReferensi;
+use App\Models\Keluarga;
 use App\Models\PeminjamanAset;
+use App\Models\Penduduk;
 use App\Models\Pengaduan;
 use App\Models\PengaturanDesa;
+use App\Models\PerangkatDesa;
 use App\Models\Permission;
 use App\Models\Surat;
 use App\Models\User;
@@ -297,6 +300,74 @@ class BackupTest extends TestCase
         $this->assertSame('Sukamaju', PengaturanDesa::current()->nama_desa);
         $this->assertSame('foto-asli', File::get("{$this->akar}/privat/foto-penduduk/1.jpg"));
         $this->assertDatabaseHas('audit_log', ['aksi' => 'backup.restore']);
+    }
+
+    public function test_restore_tabel_kolom_turunan_otomatis_tidak_gagal(): void
+    {
+        // Regresi 2026-12-12: restore backup web utama ke QA gagal
+        // di MariaDB karena dump ikut membawa kolom turunan otomatis
+        // (nomor_kk_aktif, nik_aktif, jabatan_aktif_unik,
+        // akun_aktif_unik) dan restore mengisinya eksplisit, padahal
+        // database menghitungnya sendiri dan menolak isian itu.
+        // Tes lama tidak menangkapnya karena tabel-tabel ini kosong.
+        $admin = User::factory()->admin()->create();
+        $keluarga = Keluarga::factory()->create();
+        $penduduk = Penduduk::factory()->create(['keluarga_id' => $keluarga->id]);
+        $perangkat = PerangkatDesa::factory()->kepalaDesaAktif()->create();
+        $nama = $this->buatBackup();
+
+        Penduduk::query()->forceDelete();
+        Keluarga::query()->forceDelete();
+        PerangkatDesa::query()->forceDelete();
+        $pengaman = $this->buatBackup('pengaman', 'sandi-pengaman-123');
+
+        $this->actingAs($admin)->post('/admin/pengaturan/backup/restore', [
+            'paket' => $this->unggahan("{$this->akar}/backup/{$nama}"),
+            'kata_sandi' => 'sandi-rahasia-123',
+            'konfirmasi' => 'PULIHKAN',
+            'backup_pengaman' => $pengaman,
+        ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('keluarga', [
+            'id' => $keluarga->id,
+            'nomor_kk' => $keluarga->nomor_kk,
+            'nomor_kk_aktif' => $keluarga->nomor_kk,
+        ]);
+        $this->assertDatabaseHas('penduduk', [
+            'id' => $penduduk->id,
+            'nik' => $penduduk->nik,
+            'nik_aktif' => $penduduk->nik,
+        ]);
+        $this->assertDatabaseHas('perangkat_desa', [
+            'id' => $perangkat->id,
+            'jabatan_aktif_unik' => 'kepala desa',
+        ]);
+    }
+
+    public function test_restore_paket_lama_yang_dumpnya_memuat_kolom_turunan(): void
+    {
+        // Paket buatan versi sebelum perbaikan (mis. backup web
+        // utama v0.9.1 yang sudah terlanjur dibuat) dump-nya masih
+        // memuat kolom turunan. Restore wajib melewatinya, bukan
+        // menuntut backup dibuat ulang.
+        $dir = "{$this->akar}/dump-lama";
+        File::ensureDirectoryExists($dir);
+        File::put("{$dir}/keluarga.json", json_encode([
+            'id' => 7,
+            'nomor_kk' => '3201490515010417',
+            'nomor_kk_aktif' => '3201490515010417',
+            'alamat' => 'Jalan Lama 1',
+            'domisili_luar' => 0,
+            'versi' => 1,
+        ])."\n");
+
+        $metode = new \ReflectionMethod(BackupService::class, 'gantiDatabase');
+        $metode->invoke(app(BackupService::class), $dir, ['keluarga']);
+
+        $this->assertDatabaseHas('keluarga', [
+            'id' => 7,
+            'nomor_kk_aktif' => '3201490515010417',
+        ]);
     }
 
     public function test_restore_mencabut_token_hp_aplikasi_android(): void
