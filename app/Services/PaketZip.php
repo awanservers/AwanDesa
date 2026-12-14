@@ -17,7 +17,7 @@ class PaketZip
     /**
      * @return array{zip: ZipArchive, manifest: array<string, mixed>}
      */
-    public static function bukaTervalidasi(string $path, ?string $kataSandi = null): array
+    public static function bukaTervalidasi(string $path, ?string $kataSandi = null, bool $wajibTerenkripsi = false): array
     {
         $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
@@ -48,6 +48,13 @@ class PaketZip
                 throw self::galat("Paket memuat entri ganda: {$nama}");
             }
             $namaEntri[$nama] = true;
+            // Paket backup wajib terenkripsi kata sandi; entri
+            // plaintext berarti paket dibuat/diubah tanpa kata
+            // sandi itu, checksum manifest saja bukan autentikasi.
+            if ($wajibTerenkripsi && (int) ($stat['encryption_method'] ?? 0) === 0) {
+                $zip->close();
+                throw self::galat('Paket backup tidak terenkripsi. Hanya paket backup resmi berkatasandi yang dapat dipulihkan.');
+            }
             $total += (int) $stat['size'];
             // Rasio kompresi ekstrem menandakan zip bomb.
             if ($stat['size'] > 1048576 && $stat['comp_size'] > 0
@@ -66,7 +73,9 @@ class PaketZip
             $zip->close();
             throw self::galat('Manifest paket tidak ada atau terlalu besar.');
         }
-        $manifestMentah = $zip->getFromName('manifest.json');
+        // Baca manifest streaming berbatas byte aktual: ukuran di
+        // header zip bisa bohong, getFromName memuat semuanya.
+        $manifestMentah = self::bacaEntriBerbatas($zip, 'manifest.json', 5242880);
         $manifest = is_string($manifestMentah) ? json_decode($manifestMentah, true) : null;
         if (! is_array($manifest) || ! is_array($manifest['berkas'] ?? null)) {
             $zip->close();
@@ -88,7 +97,7 @@ class PaketZip
         foreach ($manifest['berkas'] as $entri => $checksum) {
             if (! is_string($entri) || ! self::namaAman($entri)
                 || ! is_string($checksum)
-                || ! hash_equals(strtolower($checksum), self::checksumEntri($zip, $entri))) {
+                || ! hash_equals(strtolower($checksum), self::checksumEntri($zip, $entri, $maksTotal))) {
                 $zip->close();
                 throw self::galat("Checksum berkas {$entri} tidak cocok. Paket rusak atau diubah.");
             }
@@ -125,9 +134,31 @@ class PaketZip
             mkdir($dir, 0775, true);
         }
         $keluar = fopen($tujuan, 'wb');
-        if ($keluar === false || stream_copy_to_stream($aliran, $keluar) === false) {
+        if ($keluar === false) {
             fclose($aliran);
             throw self::galat("Gagal menulis berkas {$entri} ke server.");
+        }
+        // Hitung byte aktual: ukuran header bisa bohong, tanpa
+        // batas ini zip bomb mengisi disk staging.
+        $maksTotal = (int) config('awandesa.backup_maks_total_byte', 1073741824);
+        $tertulis = 0;
+        while (! feof($aliran)) {
+            $potongan = fread($aliran, 1048576);
+            if ($potongan === false) {
+                break;
+            }
+            $tertulis += strlen($potongan);
+            if ($tertulis > $maksTotal) {
+                fclose($aliran);
+                fclose($keluar);
+                unlink($tujuan);
+                throw self::galat('Ukuran isi paket melebihi batas '.round($maksTotal / 1048576).' MB.');
+            }
+            if (fwrite($keluar, $potongan) === false) {
+                fclose($aliran);
+                fclose($keluar);
+                throw self::galat("Gagal menulis berkas {$entri} ke server.");
+            }
         }
         fclose($aliran);
         fclose($keluar);
@@ -138,16 +169,55 @@ class PaketZip
         return ValidationException::withMessages(['paket' => $pesan]);
     }
 
-    private static function checksumEntri(ZipArchive $zip, string $entri): string
+    private static function checksumEntri(ZipArchive $zip, string $entri, int $maksByte): string
     {
         $aliran = $zip->getStream($entri);
         if ($aliran === false) {
             return '';
         }
         $konteks = hash_init('sha256');
-        hash_update_stream($konteks, $aliran);
+        $terbaca = 0;
+        while (! feof($aliran)) {
+            $potongan = fread($aliran, 1048576);
+            if ($potongan === false) {
+                break;
+            }
+            $terbaca += strlen($potongan);
+            if ($terbaca > $maksByte) {
+                fclose($aliran);
+                throw self::galat('Ukuran isi paket melebihi batas '.round($maksByte / 1048576).' MB.');
+            }
+            hash_update($konteks, $potongan);
+        }
         fclose($aliran);
 
         return hash_final($konteks);
+    }
+
+    /** Baca entri utuh dengan batas byte aktual; null bila gagal/lewat. */
+    private static function bacaEntriBerbatas(ZipArchive $zip, string $entri, int $maksByte): ?string
+    {
+        $aliran = $zip->getStream($entri);
+        if ($aliran === false) {
+            return null;
+        }
+        $isi = '';
+        while (! feof($aliran)) {
+            $potongan = fread($aliran, 1048576);
+            if ($potongan === false) {
+                fclose($aliran);
+
+                return null;
+            }
+            $isi .= $potongan;
+            if (strlen($isi) > $maksByte) {
+                fclose($aliran);
+
+                return null;
+            }
+        }
+        fclose($aliran);
+
+        return $isi;
     }
 }

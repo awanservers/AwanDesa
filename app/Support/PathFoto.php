@@ -61,6 +61,14 @@ class PathFoto
             }
         }
 
+        // Hanya gambar hasil re-encode yang sah; path .html/.svg/.php
+        // di DB (mis. dari restore rusak) tidak boleh disajikan
+        // seasal sebagai konten aktif.
+        $ekstensi = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (! in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            return false;
+        }
+
         return true;
     }
 }
