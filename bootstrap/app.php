@@ -192,5 +192,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin_password_confirmation',
             'turnstile_secret_key',
             'cf-turnstile-response',
+            'kata_sandi',
+            'kata_sandi_confirmation',
+            'token',
+            'password',
+            'password_confirmation',
+            'password_baru',
+            'password_baru_confirmation',
+            'password_saat_ini',
         ]);
     })->create();

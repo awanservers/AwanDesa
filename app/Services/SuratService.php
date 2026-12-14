@@ -603,7 +603,11 @@ class SuratService
     {
         $tanpaSpasiDepan = ltrim($nilai, " \t\r\n");
 
-        return preg_match('/^[=+\-@]/', $tanpaSpasiDepan) === 1
+        // Awalan rumus dinetralkan, termasuk segmen sesudah ";"
+        // atau tab: Excel locale Indonesia memakai ";" sebagai
+        // pemisah kolom sehingga segmen itu bisa dibaca rumus.
+        return preg_match('/^[=+\-@|%]/', $tanpaSpasiDepan) === 1
+            || preg_match('/[;\t]\s*[=+\-@|%]/', $nilai) === 1
             ? "'".$tanpaSpasiDepan : $nilai;
     }
 

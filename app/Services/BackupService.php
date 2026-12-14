@@ -565,7 +565,7 @@ class BackupService
     public function restore(string $pathPaket, string $kataSandi, ?string $namaPengaman, User $pengguna): void
     {
         $pengaman = $this->pastikanPengamanSegar($namaPengaman);
-        ['zip' => $zip, 'manifest' => $manifest] = PaketZip::bukaTervalidasi($pathPaket, $kataSandi);
+        ['zip' => $zip, 'manifest' => $manifest] = PaketZip::bukaTervalidasi($pathPaket, $kataSandi, wajibTerenkripsi: true);
         $rollback = null;
 
         try {
@@ -664,6 +664,11 @@ class BackupService
         }
         if (Schema::hasTable('personal_access_tokens')) {
             DB::table('personal_access_tokens')->delete();
+        }
+        // Cookie "ingat saya" dari masa backup tidak boleh hidup
+        // lagi sesudah restore; rotasi semua remember_token.
+        if (Schema::hasColumn('users', 'remember_token')) {
+            DB::table('users')->update(['remember_token' => null]);
         }
 
         // Akun pelaku mungkin tidak ada di database hasil restore;
