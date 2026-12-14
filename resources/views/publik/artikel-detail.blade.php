@@ -50,7 +50,33 @@
     .isi-artikel { font-size: 17px; line-height: 1.75; }
     .isi-artikel p { margin: 0 0 18px; overflow-wrap: break-word; }
     .isi-artikel p:last-child { margin-bottom: 0; }
-    .kembali-artikel { margin-top: 36px; font-weight: 700; }
+    /* Strip penulis tipis: garis atas pemisah isi, avatar inisial
+       sewarna aksen halaman, tanpa kotak bio besar. */
+    .penulis-artikel {
+        display: flex; align-items: center; gap: 14px;
+        margin-top: 36px; padding-top: 20px;
+        border-top: 1px solid var(--garis);
+    }
+    .penulis-artikel .avatar-penulis {
+        flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--aksen-muda); color: var(--aksen-gelap);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 20px; font-weight: 700;
+    }
+    .penulis-artikel .isi-penulis { min-width: 0; }
+    .penulis-artikel .label-penulis {
+        margin: 0; font-size: 12.5px; color: var(--tinta-lembut);
+    }
+    .penulis-artikel .nama-penulis {
+        margin: 1px 0; font-weight: 700; color: var(--navy);
+        overflow-wrap: break-word;
+    }
+    .penulis-artikel .jabatan-penulis {
+        margin: 0; font-size: 14px; color: var(--tinta-lembut);
+        overflow-wrap: break-word;
+    }
+    .kembali-artikel { margin-top: 20px; font-weight: 700; }
     .kembali-artikel a {
         display: inline-flex; align-items: center; min-height: 44px;
     }
@@ -123,7 +149,7 @@
             @endif
             <h1 id="judul-artikel">{{ $artikel['judul'] }}</h1>
             <p class="meta-artikel">
-                <span class="penulis">Pemerintah {{ $namaDesa }}</span>
+                <span class="penulis">{{ $artikel['penulis_nama'] ?? 'Pemerintah '.$namaDesa }}</span>
                 <span>
                     <time datetime="{{ $artikel['terbit_iso'] }}">{{ $artikel['terbit'] }} WIB</time>
                 </span>
@@ -142,6 +168,22 @@
                 {{-- Aman: IsiArtikel meng-escape teks operator sebelum
                      merender penanda penekanan sederhana. --}}
                 {!! $artikel['isi_html'] !!}
+            </div>
+            @php
+                $namaPenulis = $artikel['penulis_nama'] ?? 'Pemerintah '.$namaDesa;
+                $barisPenulis = $artikel['penulis_nama'] === null
+                    ? 'Portal resmi desa'
+                    : ($artikel['penulis_jabatan']
+                        ? $artikel['penulis_jabatan'].' · Pemerintah '.$namaDesa
+                        : 'Pemerintah '.$namaDesa);
+            @endphp
+            <div class="penulis-artikel">
+                <span class="avatar-penulis" aria-hidden="true">{{ mb_strtoupper(mb_substr($namaPenulis, 0, 1)) }}</span>
+                <div class="isi-penulis">
+                    <p class="label-penulis">Ditulis oleh</p>
+                    <p class="nama-penulis">{{ $namaPenulis }}</p>
+                    <p class="jabatan-penulis">{{ $barisPenulis }}</p>
+                </div>
             </div>
             <p class="kembali-artikel">
                 <a href="{{ route('publik.artikel') }}">&larr; Kembali ke daftar artikel</a>

@@ -29,6 +29,7 @@ class Artikel extends Model
     protected $fillable = [
         'kategori_artikel_id', 'judul', 'slug', 'ringkasan', 'isi',
         'foto_sampul_path', 'status', 'diterbitkan_pada',
+        'penulis_nama', 'penulis_jabatan',
     ];
 
     protected $attributes = [

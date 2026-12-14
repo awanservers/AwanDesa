@@ -136,9 +136,10 @@ class SeoPublik
     }
 
     /**
-     * JSON-LD Article detail artikel: penulis dan penerbit
-     * Pemerintah Desa (bukan nama operator), tanggal terbit jam
-     * Jakarta, gambar sampul absolut bila ada.
+     * JSON-LD Article detail artikel: penulis snapshot artikel
+     * bila ada (Person + jabatan), selain itu Pemerintah Desa
+     * seperti artikel lama; penerbit selalu Pemerintah Desa.
+     * Tanggal terbit jam Jakarta, gambar sampul absolut bila ada.
      *
      * @return array<string, mixed>
      */
@@ -152,6 +153,8 @@ class SeoPublik
         ?string $fotoUrl,
         ?CarbonInterface $diterbitkanPada,
         ?CarbonInterface $diperbaruiPada,
+        ?string $penulisNama = null,
+        ?string $penulisJabatan = null,
     ): array {
         $namaDesa = $desa?->nama_desa ? 'Desa '.$desa->nama_desa : 'Website Desa';
         $penerbit = [
@@ -176,11 +179,17 @@ class SeoPublik
                 '@type' => 'WebPage',
                 '@id' => $urlArtikel,
             ],
-            'author' => [
-                '@type' => 'Organization',
-                'name' => 'Pemerintah '.$namaDesa,
-                'url' => route('publik.beranda'),
-            ],
+            'author' => trim((string) $penulisNama) !== ''
+                ? array_filter([
+                    '@type' => 'Person',
+                    'name' => trim((string) $penulisNama),
+                    'jobTitle' => trim((string) $penulisJabatan) ?: null,
+                ])
+                : [
+                    '@type' => 'Organization',
+                    'name' => 'Pemerintah '.$namaDesa,
+                    'url' => route('publik.beranda'),
+                ],
             'publisher' => $penerbit,
         ];
         if ($kategori) {
