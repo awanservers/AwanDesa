@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Artikel;
 use App\Models\KategoriArtikel;
+use App\Models\PerangkatDesa;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\FotoKonten;
@@ -122,6 +123,7 @@ class KontenArtikelService
                 'nama' => $a->kategori->nama,
             ],
             'foto_sampul_url' => FotoKonten::url($a->foto_sampul_path),
+            'penulis' => $this->penulis($a),
             'diterbitkan_pada' => WaktuKonten::tampil($a->diterbitkan_pada),
         ];
     }
@@ -151,7 +153,26 @@ class KontenArtikelService
                 $artikel->diterbitkan_pada,
             ),
             'foto_sampul_url' => FotoKonten::url($artikel->foto_sampul_path),
+            'penulis' => $this->penulis($artikel),
         ];
+    }
+
+    /**
+     * Snapshot penulis untuk panel/API: null pada artikel lama
+     * yang dibuat sebelum kolom penulis ada.
+     *
+     * @return array{nama: string, jabatan: string|null}|null
+     */
+    private function penulis(Artikel $artikel): ?array
+    {
+        $nama = trim((string) $artikel->penulis_nama);
+        if ($nama === '') {
+            return null;
+        }
+
+        $jabatan = trim((string) $artikel->penulis_jabatan);
+
+        return ['nama' => $nama, 'jabatan' => $jabatan === '' ? null : $jabatan];
     }
 
     /** @return list<array{id: int, nama: string}> */
@@ -169,6 +190,15 @@ class KontenArtikelService
     public function buatArtikel(User $user, Request $request): array
     {
         $data = $this->validasiArtikel($request);
+        // Snapshot penulis saat dibuat: nama akun pembuat dan
+        // jabatan perangkat yang masih menjabat tertaut akun itu.
+        // Ubahan akun lain tidak menggantinya, dan snapshot
+        // bertahan walau akun kelak diganti nama atau dihapus.
+        $data['penulis_nama'] = mb_substr(trim($user->name), 0, 100) ?: null;
+        $jabatan = PerangkatDesa::query()->masihMenjabat()
+            ->where('user_id', $user->id)->value('jabatan');
+        $data['penulis_jabatan'] = $jabatan === null
+            ? null : (mb_substr(trim((string) $jabatan), 0, 100) ?: null);
         $foto = $this->simpanFoto($request);
 
         try {
@@ -185,6 +215,8 @@ class KontenArtikelService
             'status' => [null, $artikel->status],
             'diterbitkan_pada' => [null, WaktuKonten::teksAudit($artikel->diterbitkan_pada)],
             'foto_sampul_path' => [null, $artikel->foto_sampul_path],
+            'penulis_nama' => [null, $artikel->penulis_nama],
+            'penulis_jabatan' => [null, $artikel->penulis_jabatan],
             'isi' => [null, $this->ringkasIsi($artikel->isi)],
         ]);
 
@@ -553,6 +585,8 @@ class KontenArtikelService
             'status' => $artikel->status,
             'diterbitkan_pada' => WaktuKonten::teksAudit($artikel->diterbitkan_pada),
             'foto_sampul_path' => $artikel->foto_sampul_path,
+            'penulis_nama' => $artikel->penulis_nama,
+            'penulis_jabatan' => $artikel->penulis_jabatan,
             'isi' => $this->ringkasIsi($artikel->isi),
         ];
     }

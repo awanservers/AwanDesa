@@ -126,6 +126,8 @@ class ArtikelController extends KontrolerPublik
             FotoKonten::url($artikel->foto_sampul_path),
             $artikel->diterbitkan_pada,
             $artikel->updated_at,
+            $artikel->penulis_nama,
+            $artikel->penulis_jabatan,
         );
 
         return view('publik.artikel-detail', [
@@ -144,6 +146,10 @@ class ArtikelController extends KontrolerPublik
                 // baru merender penanda **tebal** dan *miring*.
                 'isi_html' => IsiArtikel::render($artikel->isi),
                 'foto_url' => FotoKonten::url($artikel->foto_sampul_path),
+                // Snapshot penulis; null pada artikel lama, tampilan
+                // jatuh ke Pemerintah Desa.
+                'penulis_nama' => trim((string) $artikel->penulis_nama) ?: null,
+                'penulis_jabatan' => trim((string) $artikel->penulis_jabatan) ?: null,
                 'terbit' => WaktuKonten::tampil($artikel->diterbitkan_pada),
                 'terbit_iso' => $artikel->diterbitkan_pada === null
                     ? null

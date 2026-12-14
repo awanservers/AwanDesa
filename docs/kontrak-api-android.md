@@ -339,6 +339,12 @@ Detail satu artikel/galeri/agenda/pengumuman untuk formulir ubah:
 `GET /konten/{submodul}/{id}` **(baru)**, izin `konten.lihat`; panel
 memuatnya di halaman ubah.
 
+Baris dan detail artikel menyertakan `penulis` (field tambahan,
+aman diabaikan app lama): `{"nama": "...", "jabatan": "..."|null}`
+snapshot akun pembuat + jabatan perangkat tertaut saat dibuat,
+atau `null` pada artikel lama. Mengubah artikel tidak mengganti
+penulisnya.
+
 ### 5.7 Pengaduan (kelola penuh)
 
 | Method | Path | Izin | Catatan |
